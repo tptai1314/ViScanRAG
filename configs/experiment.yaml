@@ -1,0 +1,59 @@
+seed: 42
+
+paths:
+  raw_pdfs_dir: "data/raw_pdfs"
+  real_scans_dir: "data/real_phone_scans"
+  pages_dir: "data/pages"
+  annotations_dir: "data/annotations"
+  qa_file: "data/annotations/qa_150.jsonl"
+  manifest_file: "data/annotations/docs_manifest.csv"
+  cache_dir: "artifacts_cache"
+  results_dir: "results"
+
+domains:
+  - "finance"
+  - "legal"
+  - "textbook"
+
+rendering:
+  clean_dpi: 200
+  max_pages_per_doc: 12   # Keep total ~350 pages across 45-50 PDFs
+  image_format: "png"
+
+degradation:
+  levels:
+    - "clean"
+    - "mild"
+    - "severe"
+  mild:
+    target_dpi: 135       # 120-150 DPI office scan
+    max_rotation_deg: 3.0
+    jpeg_quality: 60
+  severe:
+    target_dpi: 80        # 72-90 DPI old scan / phone capture
+    max_rotation_deg: 7.0
+    gaussian_blur_kernel: 3
+    noise_sigma: 14.0
+    jpeg_quality: 35
+
+retrieval:
+  top_k: 5
+  chunk_size_tokens: 512
+  chunk_overlap_tokens: 64
+  bge_model: "BAAI/bge-m3"
+  colqwen_model: "vidore/colqwen2-v1.0"
+  colqwen_load_in_4bit: true
+  rrf:
+    k: 60
+    default_weight_p2: 0.4
+    ablation_weights_p2: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+
+generation:
+  model: "gemini-2.5-flash"
+  top_k_context: 3
+  temperature: 0.0
+  max_output_tokens: 512
+
+evaluation:
+  anls_threshold: 0.5
+  judge_model: "gemini-2.5-flash"
