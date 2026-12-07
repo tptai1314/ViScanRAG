@@ -13,6 +13,7 @@ venv/
 data/pages/
 data/external/
 paper/references/*.pdf
+results/figures/degradation_samples.png
 artifacts_cache/
 *.pt
 *.npy

@@ -44,30 +44,25 @@
 
 ### Giai đoạn 2: Xây dựng & Chạy 3 Pipeline Retrieval P1, P2, P3 *(Tuần 2)*
 - [ ] **P1 (`PaddleOCR + BGE-M3`):**
-  - [ ] Viết `src/pipelines/p1_paddleocr.py` chạy `PaddleOCR (lang='vi')` trên `Clean / Mild / Severe`, cache văn bản OCR vào `artifacts_cache/ocr_p1/`
-  - [ ] Đo tốc độ lập chỉ mục (`s/ảnh`) và tính **Diacritic Error Rate (`DER`)** giữa OCR bản `Clean` vs `Mild`/`Severe` (trả lời RQ3)
-  - [ ] Encode văn bản P1 bằng `BAAI/bge-m3`, max-pooling về cấp ảnh, xuất `artifacts_cache/rankings_p1_{level}.jsonl` và tính `Recall@1/5, NDCG@5`
+  - [x] Viết `src/pipelines/common.py` và `src/pipelines/p1_paddleocr.py` (hỗ trợ cả PaddleOCR v2/v3, cache OCR từng ảnh, tự tính `DER` và xếp hạng `BGE-M3`)
+  - [ ] Chạy P1 trên `Clean / Mild / Severe`, cache văn bản OCR vào `artifacts_cache/ocr_p1/`, đo tốc độ (`s/ảnh`) và xuất `results/der_p1_summary.csv` + `artifacts_cache/rankings_p1_{level}.jsonl`
 - [ ] **P2 (`Docling + BGE-M3`):**
-  - [ ] Viết `src/pipelines/p2_docling.py` chạy `Docling` (`InputFormat.IMAGE` → Markdown giữ bảng/bố cục) trên `Clean / Mild / Severe`, cache vào `artifacts_cache/md_p2/`
-  - [ ] Encode Markdown P2 bằng `BAAI/bge-m3`, xuất `artifacts_cache/rankings_p2_{level}.jsonl`, đo `Recall@1/5, NDCG@5` và latency
+  - [x] Viết `src/pipelines/p2_docling.py` (`InputFormat.IMAGE` → Markdown, cache từng ảnh, tính `DER` và xếp hạng `BGE-M3`)
+  - [ ] Chạy P2 trên `Clean / Mild / Severe`, xuất `artifacts_cache/rankings_p2_{level}.jsonl` và `results/der_p2_summary.csv`
 - [ ] **P3 (`ColQwen2` 4-bit trên GPU T4 16GB):**
-  - [ ] Viết `src/pipelines/p3_colqwen2.py` và notebook chạy Colab/Kaggle `notebooks/run_p3_colqwen2_t4.ipynb`
-  - [ ] Encode toàn bộ ảnh `Clean / Mild / Severe` bằng `vidore/colqwen2-v1.0` (4-bit `nf4`), lưu embeddings ra đĩa, ghi log VRAM & `indexing_time (s/ảnh)`
-  - [ ] Chạy truy vấn MaxSim cho 280 câu hỏi × 3 mức nhiễu, xuất `artifacts_cache/rankings_p3_{level}.jsonl`, đo `query_latency (ms)` và `Recall@1/5, NDCG@5`
+  - [x] Viết `src/pipelines/p3_colqwen2.py` và notebook chạy trọn gói Colab/Kaggle `notebooks/run_viscanrag_t4.ipynb`
+  - [ ] Chạy P3 trên GPU T4 16GB: encode toàn bộ ảnh `Clean / Mild / Severe` (4-bit `nf4`), lưu embeddings, chạy MaxSim trên 280 QA và xuất `artifacts_cache/rankings_p3_{level}.jsonl` + log VRAM/latency
 
 ### Giai đoạn 3: Chạy Pipeline Đề xuất P4 (Hybrid RRF) & Ablation *(Đầu Tuần 3)*
-- [ ] Chạy `src/pipelines/p4_hybrid_rrf.py` kết hợp `P2 + P3` (`k=60`) trên `Clean / Mild / Severe`
-- [ ] Chạy **Ablation trọng số** $w \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ và so sánh tổ hợp `P1 + P3` vs `P2 + P3`
-- [ ] Tổng hợp bảng Retrieval toàn cục (`results/retrieval_summary.csv`), bảng theo từng miền tiếng Việt (`results/ablation_by_domain.csv`) và bảng đối chứng **EN vs. VI** (`results/en_vs_vi_control.csv`, `ViDoRe DocVQA` `Clean` vs `Severe`)
+- [x] Nâng cấp `src/pipelines/p4_hybrid_rrf.py` hỗ trợ chạy ablation trọng số $w \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ cho `P2 + P3` và `P1 + P3`, tự xuất 4 bảng CSV (`retrieval_summary.csv`, `rrf_ablation.csv`, `ablation_by_domain.csv`, `en_vs_vi_control.csv`)
+- [ ] Chạy `python -m src.pipelines.p4_hybrid_rrf --config configs/experiment.yaml` ngay sau khi có đủ `rankings_p1/p2/p3_*.jsonl`
 - [ ] *(Tùy chọn theo góp ý GVHD)* Thử nghiệm mở rộng **Quality-Aware Adaptive Fusion** (điều chỉnh trọng số $w$ tự động theo độ nét ảnh / điểm tin cậy OCR)
 
 ### Giai đoạn 4: Đánh giá End-to-End QA & Chi phí Hệ thống *(Cuối Tuần 3)*
-- [ ] Viết `src/generation/gemini_generator.py` gọi `Gemini 2.5 Flash` (`temperature=0.0`, `top_k_context=3`) cố định chung cho P1–P4
-- [ ] Chạy sinh câu trả lời cho toàn bộ P1–P4 trên `Clean / Mild / Severe`, cache output + log số token & chi phí API
-- [ ] Tính `ANLS` toàn bộ cấu hình bằng `src/eval/qa_metrics.py`
-- [ ] Chạy đánh giá `LLM-as-a-Judge (1–5)` bằng `Gemini 2.5 Flash` (ẩn danh tên pipeline)
-- [ ] Chấm tay độc lập **30 mẫu ngẫu nhiên** để đo độ đồng thuận người chấm vs LLM-as-a-Judge (Cohen's Kappa / Spearman)
-- [ ] Xuất bảng kết quả tổng hợp (`results/main_results.csv`) và bảng đánh đổi hiệu năng (`results/system_cost_latency.csv`: indexing time, query latency, VRAM, API cost)
+- [x] Viết `src/generation/gemini_generator.py` gọi `Gemini 2.5 Flash` (`temperature=0.0`, `top_k_context=3`), tính `ANLS`, `LLM-as-a-Judge (1–5)`, log token/latency và tự xuất `results/main_results.csv` + `results/human_eval_30_samples.csv`
+- [ ] Chạy `gemini_generator.py` cho P1–P4 trên `Clean / Mild / Severe` (yêu cầu `GEMINI_API_KEY`)
+- [ ] Chấm tay độc lập **30 mẫu ngẫu nhiên** trong `results/human_eval_30_samples.csv` để đo độ đồng thuận người chấm vs LLM-as-a-Judge (Cohen's Kappa / Spearman)
+- [ ] Hoàn thiện bảng đánh đổi hiệu năng (`results/system_cost_latency.csv`: indexing time, query latency, VRAM, API cost)
 
 ### Giai đoạn 5: Phân tích Lỗi, Kiểm định Thống kê & Vẽ Biểu đồ *(Đầu Tuần 4)*
 - [ ] Thực hiện kiểm định ý nghĩa thống kê (paired bootstrap / Wilcoxon signed-rank test) giữa P4 và các baseline P1–P3

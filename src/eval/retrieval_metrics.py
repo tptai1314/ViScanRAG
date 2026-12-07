@@ -1,11 +1,12 @@
-"""Page-level retrieval evaluation metrics: Recall@1, Recall@5, and NDCG@5."""
+"""Page-level retrieval evaluation metrics: Recall@1, Recall@5, NDCG@5, and significance tests."""
 
 from __future__ import annotations
 
 import math
-from typing import Iterable, Sequence
+import random
+from typing import Hashable, Iterable, Sequence
 
-PageKey = tuple[str, int]  # (doc_id, page_num)
+PageKey = Hashable  # Supports image_id (str) or legacy (doc_id, page_num) tuples
 
 
 def recall_at_k(
@@ -62,3 +63,28 @@ def evaluate_rankings(
         "ndcg@5": round(n5, 4),
         "num_queries": len(qids),
     }
+
+
+def paired_bootstrap_pvalue(
+    scores_a: Sequence[float],
+    scores_b: Sequence[float],
+    num_resamples: int = 10000,
+    seed: int = 42,
+) -> float:
+    """Two-sided paired bootstrap test for difference in mean(scores_a) vs mean(scores_b)."""
+    n = len(scores_a)
+    if n == 0 or n != len(scores_b):
+        return 1.0
+    diffs = [a - b for a, b in zip(scores_a, scores_b)]
+    obs = sum(diffs) / n
+    if obs == 0.0:
+        return 1.0
+
+    rng = random.Random(seed)
+    centered = [d - obs for d in diffs]
+    extreme = 0
+    for _ in range(num_resamples):
+        sample_mean = sum(centered[rng.randrange(n)] for _ in range(n)) / n
+        if abs(sample_mean) >= abs(obs):
+            extreme += 1
+    return round((extreme + 1) / float(num_resamples + 1), 5)
