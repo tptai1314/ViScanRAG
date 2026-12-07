@@ -18,6 +18,7 @@ import csv
 import io
 import json
 import random
+import re
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -29,13 +30,109 @@ import yaml
 from PIL import Image
 from tqdm import tqdm
 
-GENERIC_PATTERNS = (
-    "cuốn sách này tên gì",
-    "tên cuốn sách này là gì",
-    "tác giả của cuốn sách này là ai",
-    "nhà xuất bản của cuốn sách này là gì",
-    "sách này thuộc thể loại gì",
-    "màu nền là gì",
+VIOCRVQA_TITLE_PATTERNS = (
+    "tên gọi",
+    "tên đầy đủ",
+    "tựa đề",
+    "tiêu đề",
+    "tên cuốn sách",
+    "tên của cuốn sách",
+    "cuốn sách này tên",
+    "cuốn sách này có tên",
+    "tên sách",
+    "tựa sách",
+    "tên tác phẩm",
+)
+
+VIOCRVQA_GENRE_PATTERNS = (
+    "thể loại",
+    "phân loại",
+    "rơi vào loại",
+    "thuộc loại",
+)
+
+VIOCRVQA_DEICTIC_RE = re.compile(
+    r"\b(cuốn sách này|quyển sách này|tác phẩm này|sách này|cuốn sách|quyển sách|tác phẩm)\b",
+    re.IGNORECASE,
+)
+
+VITEXTVQA_BANNED_SUBSTRINGS = (
+    "này",
+    "đây là",
+    "trong ảnh",
+    "trong hình",
+    "hình ảnh",
+    "bức ảnh",
+    "bức hình",
+    "tấm hình",
+    "bên trái",
+    "bên phải",
+    "chính giữa",
+    "ở giữa",
+    "phía trên",
+    "phía dưới",
+    "phía trước",
+    "phía sau",
+    "trước mặt",
+    "đằng sau",
+    "đằng trước",
+    "bên dưới",
+    "bên trên",
+    "của cửa hàng",
+    "của của hàng",
+    "của tiệm",
+    "của quán",
+    "của nhà hàng",
+    "của tòa nhà",
+    "bảng hiệu",
+    "tấm bảng",
+    "biển hiệu",
+    "biển báo",
+    "bảng quảng cáo",
+    "người đàn ông",
+    "người phụ nữ",
+    "cô gái",
+    "chàng trai",
+    "mọi người",
+    "đứa trẻ",
+    "chiếc xe",
+    "cái xe",
+    "ngôi nhà",
+    "tòa nhà",
+    "màu gì",
+    "màu sắc",
+    "làm việc từ",
+    "mở cửa từ",
+    "đóng cửa",
+    "wedsite",
+    "website của",
+    "trang web của",
+    "địa chỉ ở đâu",
+    "số điện thoại là gì",
+    "số điện thoại ở",
+    "quảng cáo",
+    "khuyến mại",
+    "khuyến mãi",
+    "nói về gì",
+)
+
+VITEXTVQA_ENTITY_RE = re.compile(
+    r"\b(công ty|quán|tiệm|cửa hàng|nhà hàng|ngân hàng|bệnh viện|trường|khách sạn|"
+    r"trung tâm|siêu thị|nhà sách|đại học|học viện|bảo tàng|chùa|nhà thờ|phố|đường|"
+    r"quận|thành phố|tỉnh|cà phê|cafe|café|coffee|phở|bún|trà sữa|spa|salon|studio|"
+    r"clinic|mart|shop|store|hotel|bank|plaza|tower|center|centre)\s+"
+    r"(?!này|đó|kia|nào|gì|có|bán|là|ở|được|đang|tên|nằm|trong|trên|dưới|của|với|"
+    r"và|cho|từ|đến|mở|đóng|làm|mang|để|thuộc|do|bên|sau|trước|nói|nhỏ|lớn|đẹp|mới|"
+    r"cũ|đầu|cuối|chính|phụ|tổng|tập|về|khi|hay|hoặc|tại|theo|như|còn|chỉ|đều|cũng)"
+    r"[a-zA-ZÀ-ỹ0-9]{2,}",
+    re.IGNORECASE,
+)
+
+GENERIC_INFOGRAPHIC_PREFIXES = (
+    "nhãn hiệu sản phẩm",
+    "màu nền",
+    "bức ảnh này",
+    "hình ảnh này",
 )
 
 
@@ -44,14 +141,81 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
-def is_retrievable_query(question: str, min_chars: int = 28) -> bool:
-    q = " ".join(question.strip().lower().split())
-    if len(q) < min_chars:
+def _is_viocrvqa_title_q(question: str) -> bool:
+    q = question.strip().lower()
+    return any(p in q for p in VIOCRVQA_TITLE_PATTERNS)
+
+
+def _is_viocrvqa_genre_q(question: str) -> bool:
+    q = question.strip().lower()
+    return any(p in q for p in VIOCRVQA_GENRE_PATTERNS)
+
+
+def decontextualize_viocrvqa_question(
+    anns: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Ground a ViOCRVQA cover query (Author/Publisher/Translator) using its own GT title.
+
+    Uses only the official ground-truth title annotation of the exact same book image
+    so the query is unambiguously retrievable across a multi-document corpus while
+    preserving the original ground-truth answer verbatim.
+    """
+    title_ans: str | None = None
+    for a in anns:
+        if _is_viocrvqa_title_q(a["question"]):
+            cand = " ".join(a["answer"].strip().split())
+            if len(cand) >= 6:
+                title_ans = cand
+                break
+    if not title_ans:
+        return None
+
+    # Prefer printed cover metadata (Author / Publisher / Translator) over Genre,
+    # and prevent answer leakage when the answer string appears inside the book title.
+    candidates = [
+        a
+        for a in anns
+        if not _is_viocrvqa_title_q(a["question"])
+        and not _is_viocrvqa_genre_q(a["question"])
+        and a["answer"].strip().lower() not in title_ans.lower()
+    ]
+    if not candidates:
+        return None
+
+    chosen = candidates[0]
+    orig_q = " ".join(chosen["question"].strip().split())
+    replacement = f'cuốn sách "{title_ans}"'
+    if VIOCRVQA_DEICTIC_RE.search(orig_q):
+        grounded_q = VIOCRVQA_DEICTIC_RE.sub(replacement, orig_q, count=1)
+    else:
+        grounded_q = f'Đối với {replacement}, {orig_q}'
+    if not grounded_q.endswith("?"):
+        grounded_q = f"{grounded_q}?"
+
+    return {
+        "question": grounded_q,
+        "original_question": orig_q,
+        "book_title": title_ans,
+        "decontextualized": True,
+        "answer": chosen["answer"],
+    }
+
+
+def is_retrievable_vitextvqa(question: str, answer: str) -> bool:
+    q = " ".join(question.strip().split())
+    ql = q.lower()
+    if len(q) < 28 or len(answer.strip()) < 2:
         return False
-    for pat in GENERIC_PATTERNS:
-        if q.startswith(pat) or q == pat + "?" or q == pat + " ?":
-            return False
-    return True
+    if any(b in ql for b in VITEXTVQA_BANNED_SUBSTRINGS):
+        return False
+    return bool(VITEXTVQA_ENTITY_RE.search(q))
+
+
+def is_retrievable_infographic(question: str) -> bool:
+    q = " ".join(question.strip().lower().split())
+    if len(q) < 40:
+        return False
+    return not any(q.startswith(p) for p in GENERIC_INFOGRAPHIC_PREFIXES)
 
 
 def _save_image_bytes(raw_bytes: bytes, out_path: Path) -> tuple[int, int]:
@@ -88,17 +252,48 @@ def build_zip_vqa_subset(
             continue
         by_img[img_id].append({"question": q, "answer": ans, "ann_id": ann.get("id")})
 
-    # Prioritize images that have at least one retrievable query
-    good_img_ids = [
-        iid for iid, anns in by_img.items()
-        if any(is_retrievable_query(a["question"]) for a in anns)
-    ]
-    other_img_ids = [iid for iid in by_img if iid not in set(good_img_ids)]
-    rng.shuffle(good_img_ids)
-    rng.shuffle(other_img_ids)
+    # Prepare retrievable queries per image
+    best_query_by_img: dict[int, dict[str, Any]] = {}
+    used_titles: set[str] = set()
+
+    img_ids_all = list(by_img.keys())
+    rng.shuffle(img_ids_all)
+
+    for iid in img_ids_all:
+        anns = by_img[iid]
+        if name == "viocrvqa":
+            decon = decontextualize_viocrvqa_question(anns)
+            if decon is not None:
+                t_norm = decon["book_title"].lower()
+                if t_norm not in used_titles:
+                    used_titles.add(t_norm)
+                    best_query_by_img[iid] = decon
+        elif name == "vitextvqa":
+            retrievable = [
+                a for a in anns if is_retrievable_vitextvqa(a["question"], a["answer"])
+            ]
+            if retrievable:
+                best_query_by_img[iid] = {
+                    "question": " ".join(retrievable[0]["question"].strip().split()),
+                    "answer": retrievable[0]["answer"],
+                    "decontextualized": False,
+                }
+        else:
+            best_query_by_img[iid] = {
+                "question": " ".join(anns[0]["question"].strip().split()),
+                "answer": anns[0]["answer"],
+                "decontextualized": False,
+            }
+
+    # Prioritize images that have a verified retrievable query
+    good_img_ids = [iid for iid in img_ids_all if iid in best_query_by_img]
+    other_img_ids = [iid for iid in img_ids_all if iid not in best_query_by_img]
 
     selected_ids = (good_img_ids + other_img_ids)[:max_images]
     out_dir = out_clean_dir / name
+    if out_dir.exists():
+        for old_img in out_dir.glob("*.png"):
+            old_img.unlink()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     corpus_rows: list[dict[str, Any]] = []
@@ -129,21 +324,21 @@ def build_zip_vqa_subset(
                 }
             )
 
-            if len(qa_rows) < max_queries:
-                anns = by_img[iid]
-                retrievable = [a for a in anns if is_retrievable_query(a["question"])]
-                chosen = retrievable[0] if retrievable else anns[0]
-                qa_rows.append(
-                    {
-                        "qid": f"{name}_{len(qa_rows) + 1:03d}",
-                        "source_dataset": name,
-                        "domain": domain,
-                        "language": "vi",
-                        "question": chosen["question"],
-                        "answer": chosen["answer"],
-                        "evidence_images": [image_key],
-                    }
-                )
+            if len(qa_rows) < max_queries and iid in best_query_by_img:
+                chosen = best_query_by_img[iid]
+                qa_entry: dict[str, Any] = {
+                    "qid": f"{name}_{len(qa_rows) + 1:03d}",
+                    "source_dataset": name,
+                    "domain": domain,
+                    "language": "vi",
+                    "question": chosen["question"],
+                    "answer": chosen["answer"],
+                    "evidence_images": [image_key],
+                    "decontextualized": bool(chosen.get("decontextualized", False)),
+                }
+                if chosen.get("original_question"):
+                    qa_entry["original_question"] = chosen["original_question"]
+                qa_rows.append(qa_entry)
 
     return corpus_rows, qa_rows
 
@@ -163,12 +358,19 @@ def build_viinfographicvqa_subset(
         if img_path and it.get("question") and it.get("answer"):
             by_img[img_path].append(it)
 
+    # Prefer already-cached images among shuffled test split to keep build fast & reproducible
+    cached_names = {p.name for p in cache_images_dir.glob("*")} if cache_images_dir.exists() else set()
     img_paths = list(by_img.keys())
     rng.shuffle(img_paths)
-    selected_paths = img_paths[:max_images]
+    cached_paths = [p for p in img_paths if Path(p).name in cached_names]
+    uncached_paths = [p for p in img_paths if Path(p).name not in cached_names]
+    selected_paths = (cached_paths + uncached_paths)[:max_images]
 
     cache_images_dir.mkdir(parents=True, exist_ok=True)
     out_dir = out_clean_dir / "viinfographicvqa"
+    if out_dir.exists():
+        for old_img in out_dir.glob("*.png"):
+            old_img.unlink()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     corpus_rows: list[dict[str, Any]] = []
@@ -198,7 +400,9 @@ def build_viinfographicvqa_subset(
             print(f"[WARN] Corrupt image {cached}: {exc}")
             continue
 
-        chosen = by_img[rel_path][0]
+        anns_img = by_img[rel_path]
+        retrievable = [a for a in anns_img if is_retrievable_infographic(str(a["question"]))]
+        chosen = retrievable[0] if retrievable else anns_img[0]
         element = chosen.get("element", "Infographic")
         corpus_rows.append(
             {
@@ -213,16 +417,17 @@ def build_viinfographicvqa_subset(
             }
         )
 
-        if len(qa_rows) < max_queries:
+        if len(qa_rows) < max_queries and retrievable:
             qa_rows.append(
                 {
                     "qid": f"viinfo_{len(qa_rows) + 1:03d}",
                     "source_dataset": "viinfographicvqa",
                     "domain": f"infographic:{element}",
                     "language": "vi",
-                    "question": str(chosen["question"]).strip(),
+                    "question": " ".join(str(chosen["question"]).strip().split()),
                     "answer": str(chosen["answer"]).strip(),
                     "evidence_images": [image_key],
+                    "decontextualized": False,
                 }
             )
 
@@ -244,6 +449,9 @@ def build_vidore_en_control(
     selected = indices[:max_images]
 
     out_dir = out_clean_dir / "vidore_docvqa_en"
+    if out_dir.exists():
+        for old_img in out_dir.glob("*.png"):
+            old_img.unlink()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     corpus_rows: list[dict[str, Any]] = []
@@ -283,6 +491,7 @@ def build_vidore_en_control(
                     "question": query,
                     "answer": "" if ans is None else str(ans),
                     "evidence_images": [image_key],
+                    "decontextualized": False,
                 }
             )
 
