@@ -1,0 +1,141 @@
+% ViScanRAG Manuscript Scaffold for TAIMMA 2027 (Springer CCIS / LNCS, 8-10 pages)
+% Note: Replace \documentclass{article} with \documentclass[runningheads]{llncs}
+% once the official Springer LNCS/CCIS llncs.cls package is downloaded from Springer.
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
+
+\title{\textbf{ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Documents}}
+\author{Anonymous Authors\\ \small (Double-Blind Submission for TAIMMA 2027)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+OCR-free visual document retrieval systems such as ColPali and VisRAG have recently achieved strong results on clean English document benchmarks, prompting a widespread assumption that direct image-patch retrieval universally outperforms OCR-based pipelines. However, this assumption remains untested for Vietnamese documents---characterized by dense diacritical marks that carry lexical and tonal meaning---under real-world scan degradation (low DPI, skew, Gaussian blur, noise, and illumination shadows). We present \textbf{ViScanRAG}, a reproducible evaluation framework built strictly from the test splits of four peer-reviewed benchmarks (\textit{ViOCRVQA}, \textit{ViInfographicVQA}, \textit{ViTextVQA}, and the English control \textit{ViDoRe DocVQA}; 550 corpus images and 280 queries) subjected to deterministic scan degradation (\texttt{Clean} $\rightarrow$ \texttt{Mild} $\rightarrow$ \texttt{Severe}). We systematically compare four pipelines under a controlled generator (\texttt{Gemini 2.5 Flash}): Traditional OCR (\texttt{PaddleOCR+BGE-M3}), Layout-Aware OCR (\texttt{Docling+BGE-M3}), OCR-Free Visual Retrieval (\texttt{ColQwen2} 4-bit), and a zero-training \textbf{Weighted Reciprocal Rank Fusion (RRF)} hybrid. Alongside retrieval (\texttt{Recall@1/5}, \texttt{NDCG@5}) and end-to-end QA (\texttt{ANLS}, \texttt{LLM-as-a-Judge}), we quantify Vietnamese-specific \textbf{Diacritic Error Rate (DER)} and compare degradation slopes against English. \tbd{Insert key numerical findings after T4 experimental run.}
+\end{abstract}
+
+\section{Introduction}
+Multimodal Retrieval-Augmented Generation (RAG) enables question answering over large collections of visually rich documents containing mixed typography, tables, charts, and scene text. While classical pipelines rely on Optical Character Recognition (OCR) followed by dense text embedding~\cite{chen2024bgem3,livathinos2024docling}, recent OCR-free vision-language retrievers such as ColPali~\cite{faysse2025colpali} and VisRAG~\cite{yu2025visrag} encode entire document pages directly into visual embeddings and demonstrate strong gains on clean English PDFs~\cite{mathew2021docvqa}.
+
+In the Vietnamese document ecosystem, two critical research gaps remain unaddressed:
+\begin{enumerate}
+    \item \textbf{From Single-Image VQA to Multi-Document RAG:} Existing Vietnamese benchmarks such as ViOCRVQA~\cite{pham2025viocrvqa}, ViTextVQA~\cite{nguyen2025vitextvqa}, ViInfographicVQA~\cite{vandinh2026viinfographicvqa}, and Vietnamese VLM evaluations such as Vintern-1B~\cite{doan2024vintern} focus on single-image VQA where the target image is given a priori, leaving page-level retrieval over multi-document corpora unexamined.
+    \item \textbf{Scan Degradation and Diacritic Sensitivity:} Vietnamese orthography relies heavily on stacked vowel and tone diacritics; mild blur or downscaling that preserves English word shapes can strip Vietnamese diacritics and alter lexical meaning, yet no quantitative study compares OCR-based and OCR-free degradation curves on Vietnamese versus English documents.
+\end{enumerate}
+
+To address these gaps, we investigate three research questions:
+\begin{itemize}
+    \item \textbf{RQ1 (Clean Performance):} On clean Vietnamese document images, does OCR-free visual retrieval (\texttt{ColQwen2}) outperform OCR-based pipelines (\texttt{PaddleOCR} and \texttt{Docling} + \texttt{BGE-M3})?
+    \item \textbf{RQ2 (Degradation Robustness \& Language Gap):} As scan quality degrades across \texttt{Clean} $\rightarrow$ \texttt{Mild} $\rightarrow$ \texttt{Severe}, which architecture degrades more gracefully, and how much steeper is Vietnamese degradation compared to the English \texttt{ViDoRe DocVQA} control?
+    \item \textbf{RQ3 (Domain Effects, Diacritics \& Hybrid Fusion):} How do architectures vary across typography, charts/layouts, and scene text, what is the role of OCR Diacritic Error Rate (\texttt{DER}), and does lightweight \textbf{Weighted RRF} overcome individual pipeline weaknesses?
+\end{itemize}
+
+\section{Related Work}
+\paragraph{OCR-Based vs. OCR-Free Multimodal RAG.}
+Conventional document RAG pipelines convert page images to plain text or layout-preserving Markdown (e.g., Docling~\cite{livathinos2024docling}) before indexing with multilingual dense encoders such as BGE-M3~\cite{chen2024bgem3}. Conversely, ColPali~\cite{faysse2025colpali} and VisRAG~\cite{yu2025visrag} eliminate OCR by projecting document images into patch-level multi-vector representations matched via MaxSim late interaction. Rank fusion methods such as Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf} offer a training-free way to combine heterogeneous retrievers.
+
+\paragraph{Vietnamese Visual-Text Benchmarks.}
+Recent Vietnamese benchmarks span book-cover typography (ViOCRVQA~\cite{pham2025viocrvqa}), scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), and data-rich infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}), alongside Vietnamese VLMs~\cite{doan2024vintern}. ViScanRAG builds strictly on the published test splits of these benchmarks to evaluate full retrieval-augmented robustness under controlled scan noise.
+
+\section{ViScanRAG Benchmark and Methodology}
+
+\subsection{Published-Benchmark Conversion Protocol}
+To ensure reproducibility and avoid unverified private data, ViScanRAG converts the official test splits of four peer-reviewed benchmarks under a fixed seed (\texttt{seed=42}), summarized in Table~\ref{tab:datasets}. For ViOCRVQA, where single-image VQA questions refer deictically to ``this book,'' we apply deterministic \emph{Query De-contextualization} by substituting the exact ground-truth title annotation of the same cover image into non-title cover questions (Author, Publisher, Translator) while preventing answer-in-title leakage and preserving original answers verbatim. For ViTextVQA and ViInfographicVQA, deterministic filters remove ambiguous deictic queries lacking named entities.
+
+\begin{table}[t]
+\centering
+\caption{Summary of the four peer-reviewed published datasets in ViScanRAG (\texttt{seed=42}).}
+\label{tab:datasets}
+\small
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Dataset & Domain / Role & Corpus & Queries & Degradation \\
+\midrule
+ViOCRVQA~\cite{pham2025viocrvqa} & Typography \& book covers (VI) & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViInfographicVQA~\cite{vandinh2026viinfographicvqa} & Charts, tables \& layout (VI) & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViTextVQA~\cite{nguyen2025vitextvqa} & Scene text in the wild (VI) & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViDoRe DocVQA~\cite{faysse2025colpali,mathew2021docvqa} & English PDF control (EN) & 100 & 100 & Clean $\rightarrow$ Severe \\
+\midrule
+\textbf{Total} & \textbf{4 peer-reviewed benchmarks} & \textbf{550} & \textbf{280} & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Controlled Scan Degradation Model}
+Each clean page (standardized at 200 DPI) is deterministically degraded using a per-page SHA-256 seed derived from \texttt{seed=42}:
+\begin{itemize}
+    \item \textbf{Mild (Office Scan):} Downscaled to 135 DPI and restored, random skew $\in [-3^\circ, +3^\circ]$, JPEG quality 60.
+    \item \textbf{Severe (Aged Scan / Phone Capture):} Downscaled to 80 DPI, $3\times 3$ Gaussian blur, random skew $\in [-7^\circ, +7^\circ]$, directional shadow/illumination gradient, Gaussian noise ($\sigma=14$), and JPEG quality 35.
+\end{itemize}
+
+\subsection{Compared Architectures (P1--P4) and Metrics}
+We compare four image-level retrieval pipelines under a fixed VLM generator (\texttt{Gemini 2.5 Flash}, temperature $0.0$, top-3 retrieved pages):
+\begin{itemize}
+    \item \textbf{P1 (Traditional OCR):} \texttt{PaddleOCR} + overlapping chunking + \texttt{BAAI/bge-m3} with page-level max-pooling.
+    \item \textbf{P2 (Layout-Aware OCR):} \texttt{Docling} (Image $\rightarrow$ Markdown) + \texttt{BAAI/bge-m3} with page-level max-pooling.
+    \item \textbf{P3 (OCR-Free Visual):} \texttt{ColQwen2} (\texttt{vidore/colqwen2-v1.0}, 4-bit NF4 quantization) with MaxSim late interaction.
+    \item \textbf{P4 (Proposed Hybrid Fusion):} Weighted Reciprocal Rank Fusion combining P2 and P3:
+    \begin{equation}
+        \text{Score}_{\text{RRF}}(d) = \frac{w}{k + r_{\text{P2}}(d)} + \frac{1 - w}{k + r_{\text{P3}}(d)}, \quad k = 60, \; w \in \{0.2, 0.3, \dots, 0.7\}.
+    \end{equation}
+\end{itemize}
+
+We evaluate retrieval via \texttt{Recall@1}, \texttt{Recall@5}, and \texttt{NDCG@5} (within-language pools: 450 VI pages / 100 EN pages), QA quality via \texttt{ANLS} (threshold 0.5) and anonymized \texttt{LLM-as-a-Judge} (1--5, validated against 30 human-rated samples), and Vietnamese OCR degradation via word-level \textbf{Diacritic Error Rate (DER)}: the proportion of diacritic-bearing words in clean OCR whose diacritic-stripped base string appears in degraded OCR with missing or altered diacritics. Statistical significance is assessed via two-sided paired bootstrap testing ($5{,}000$ resamples).
+
+\section{Experimental Setup}
+All experiments run on a single 16GB NVIDIA T4 GPU (Google Colab / Kaggle) using 4-bit NF4 quantization for \texttt{ColQwen2} (batch size 2) and \texttt{BAAI/bge-m3} for dense text retrieval. End-to-end generation and LLM judging use \texttt{Gemini 2.5 Flash} via API with zero temperature and deterministic caching.
+
+\section{Results and Analysis}
+
+\subsection{RQ1 \& RQ2: Clean Retrieval vs. Scan Degradation Robustness}
+\tbd{Populate Table~\ref{tab:main_results} from \texttt{results/retrieval\_summary.csv} and \texttt{results/main\_results.csv}, and discuss Figure 2 (\texttt{fig2\_degradation\_curves.pdf}).}
+
+\begin{table}[t]
+\centering
+\caption{Main Vietnamese Retrieval (\texttt{Recall@1}, \texttt{NDCG@5}) and End-to-End QA (\texttt{ANLS}) across scan degradation levels.}
+\label{tab:main_results}
+\small
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Clean}} & \multicolumn{3}{c}{\textbf{Mild}} & \multicolumn{3}{c}{\textbf{Severe}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
+Pipeline & R@1 & NDCG@5 & ANLS & R@1 & NDCG@5 & ANLS & R@1 & NDCG@5 & ANLS \\
+\midrule
+P1 (PaddleOCR + BGE-M3) & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} \\
+P2 (Docling + BGE-M3)   & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} \\
+P3 (ColQwen2 4-bit)     & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} \\
+P4 (Hybrid RRF, Ours)   & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} & \tbd{-} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ3: Domain Breakdown, Diacritic Error Rate (DER), and RRF Ablation}
+\tbd{Populate from \texttt{results/ablation\_by\_domain.csv}, \texttt{results/der\_p1\_summary.csv}, \texttt{results/der\_p2\_summary.csv}, and \texttt{results/rrf\_ablation.csv}; include \texttt{fig3\_domain\_and\_ablation.pdf} and \texttt{fig4\_der\_and\_tradeoff.pdf}.}
+
+\subsection{System Efficiency and Error Taxonomy}
+\tbd{Report indexing time, query latency, peak VRAM, API cost from \texttt{results/system\_cost\_latency.csv}, paired bootstrap $p$-values from \texttt{results/significance\_tests.csv}, human-judge agreement from \texttt{results/judge\_human\_agreement.json}, and the 30-case error taxonomy from \texttt{results/error\_cases\_30.csv}.}
+
+\section{Limitations and Conclusion}
+\paragraph{Limitations.}
+First, our degradation levels are synthetically simulated rather than captured physically from real scanners; extending ViScanRAG with an authenticated real-world Vietnamese scan corpus remains valuable future work. Second, while 550 corpus pages and 280 queries enable controlled cross-pipeline evaluation on accessible 16GB T4 GPUs, scaling to multi-thousand-page enterprise archives warrants further study.
+
+\paragraph{Conclusion.}
+\tbd{Summarize verified conclusions once experimental results are finalized.}
+
+% Switch to \bibliographystyle{splncs04} when Springer llncs/CCIS style files are added
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

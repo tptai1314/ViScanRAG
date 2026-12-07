@@ -65,24 +65,17 @@
 - [ ] Hoàn thiện bảng đánh đổi hiệu năng (`results/system_cost_latency.csv`: indexing time, query latency, VRAM, API cost)
 
 ### Giai đoạn 5: Phân tích Lỗi, Kiểm định Thống kê & Vẽ Biểu đồ *(Đầu Tuần 4)*
-- [ ] Thực hiện kiểm định ý nghĩa thống kê (paired bootstrap / Wilcoxon signed-rank test) giữa P4 và các baseline P1–P3
-- [ ] Trích và phân loại **30 ca sai điển hình** lập bảng **Error Taxonomy** (lỗi mất/nhầm dấu `DER`, vỡ bố cục/biểu đồ, ảnh mờ vượt ngưỡng, lỗi Generator)
-- [ ] Vẽ bộ hình ảnh chuẩn bài báo (300 DPI / PDF vector) lưu vào `results/figures/`:
-  - [ ] **Figure 1:** Sơ đồ kiến trúc ViScanRAG (4 Pipeline P1–P4 + quy trình suy giảm bản scan)
-  - [ ] **Figure 2:** Degradation Curve (`Clean → Mild → Severe`) so sánh P1–P4 và đối chứng độ dốc tụt hiệu năng **Tiếng Việt vs. Tiếng Anh**
-  - [ ] **Figure 3:** Hiệu năng theo từng miền (`ViOCRVQA`, `ViInfographicVQA`, `ViTextVQA`) & đường cong Ablation trọng số $w$ của RRF
-  - [ ] **Figure 4:** Case study định tính minh họa lỗi dấu OCR (`DER`) vs ColQwen2 vs Hybrid RRF
+- [x] Viết `src/eval/analyze_results.py` (kiểm định paired bootstrap `significance_tests.csv`, độ dốc EN vs VI `en_vs_vi_slope.csv`, bảng `system_cost_latency.csv`, đồng thuận người chấm–LLM và tự lọc 30 ca lỗi `error_cases_30.csv`)
+- [x] Viết `src/eval/plot_paper_figures.py` tự động xuất 300 DPI PNG + PDF vector cho Figure 2 (Degradation Curves + EN vs VI), Figure 3 (Domain Breakdown + RRF Ablation), Figure 4 (DER + Accuracy–Latency Trade-Off)
+- [ ] Chạy `analyze_results.py` và `plot_paper_figures.py` trên kết quả thực nghiệm thật sau khi xong Giai đoạn 2–4
+- [ ] Rà soát & dán nhãn thủ công **30 ca sai điển hình** trong `results/error_cases_30.csv` lập bảng **Error Taxonomy**
+- [ ] Vẽ **Figure 1** (sơ đồ kiến trúc tổng quan 4 Pipeline P1–P4 + quy trình suy giảm bản scan) và **Case study định tính**
 
 ### Giai đoạn 6: Viết Bản thảo LaTeX TAIMMA 2027 (8–10 trang) *(Giữa Tuần 4)*
-- [ ] Tải template chính thức **Springer CCIS / LNCS** và xác nhận quy định ẩn danh (double-blind), giới hạn trang & hạn nộp trên `taimma-conf.org`
-- [ ] Dựng `paper/main.tex` và `paper/references.bib` (trích dẫn đầy đủ DOI chính thức: *ViOCRVQA*, *ViTextVQA*, *ViInfographicVQA*, *ColPali/ViDoRe*, *DocVQA*, *VisRAG*, *Docling*, *PaddleOCR*, *BGE-M3*, *Augraphy*, *Vintern-1B*)
-- [ ] Viết **Section 1 — Introduction:** Bối cảnh, 2 khoảng trống tiếng Việt, RQ1–RQ3, tóm tắt 3 đóng góp chính
-- [ ] Viết **Section 2 — Related Work:** OCR-based vs OCR-free Multimodal RAG, Document Degradation Robustness, Vietnamese VQA/OCR Benchmarks
-- [ ] Viết **Section 3 — Benchmark & Methodology:** Chuyển đổi 4 bộ dữ liệu công bố, Query De-contextualization, mô hình suy giảm 3 mức, kiến trúc P1–P4, Weighted RRF & chỉ số `DER`
-- [ ] Viết **Section 4 — Experimental Setup:** Cấu hình mô hình, 4-bit quantization, kiểm soát biến, phần cứng & chi phí
-- [ ] Viết **Section 5 — Results & Analysis:** Trả lời trực tiếp RQ1, RQ2, RQ3; Ablation RRF; đối chứng EN vs VI; bảng Latency–VRAM–Cost; Error Taxonomy (30 ca)
-- [ ] Viết **Section 6 — Limitations & Conclusion:** Thảo luận giới hạn (nhiễu giả lập vs bản chụp thật, quy mô mẫu) và hướng phát triển
-- [ ] Viết **Abstract** sau cùng (đủ bối cảnh, phương pháp, số liệu nổi bật) và biên dịch sạch `paper/main.pdf` (0 lỗi, 0 overflow)
+- [x] Tạo khung bản thảo `paper/main.tex` và file trích dẫn đã kiểm chứng DOI/arXiv `paper/references.bib` (10 tài liệu lõi)
+- [ ] Tải template chính thức **Springer CCIS / LNCS** (`llncs.cls`) và xác nhận quy định ẩn danh (double-blind), giới hạn trang & hạn nộp trên `taimma-conf.org`
+- [ ] Điền số liệu thực nghiệm thật vào `paper/main.tex` (thay toàn bộ mốc `[TBD]`), viết sâu Section 5 (Results & Analysis) trả lời trực tiếp RQ1–RQ3, Ablation RRF, EN vs VI, Latency–VRAM–Cost và Error Taxonomy
+- [ ] Hoàn thiện Abstract, Limitations & Conclusion, biên dịch sạch `paper/main.pdf` (8–10 trang, 0 lỗi, 0 overflow)
 
 ### Giai đoạn 7: Rà soát Phản biện, Đóng gói Tái lập & Nộp bài *(Cuối Tuần 4)*
 - [ ] Đối chiếu chéo 100% số liệu giữa `results/*.csv`, bảng LaTeX, biểu đồ và văn bản (không sai lệch chữ số)
