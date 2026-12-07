@@ -28,13 +28,13 @@ Các benchmark Multimodal RAG hàng đầu hiện nay (như **ViDoRe**, **DocVQA
 *Tổng cộng: **550 ảnh corpus** và **280 câu hỏi QA** (`seed=42`), 100% từ tập `test` của các bộ dữ liệu có bài báo công bố chính thức.*
 
 ### 4 Pipelines Thực nghiệm
-- **P1 (Traditional OCR):** `PaddleOCR (vi)` + `BGE-M3`
-- **P2 (Layout-Aware OCR):** `Docling` (Image → Markdown) + `BGE-M3`
-- **P3 (OCR-Free Visual Retrieval):** `ColQwen2` (4-bit trên T4 16GB)
-- **P4 (Đề xuất — Hybrid):** Weighted Reciprocal Rank Fusion (`P2 + P3`)
-- **Generator cố định:** `Gemini 2.5 Flash` (hoặc `Qwen2.5-VL-7B`)
+- **P1 (Traditional OCR):** `PaddleOCR (vi/en)` + `BGE-M3` + đo lỗi dấu `DER`
+- **P2 (Layout-Aware OCR):** `Docling` (Image → Markdown) + `BGE-M3` + đo lỗi dấu `DER`
+- **P3 (OCR-Free Visual Retrieval):** `ColQwen2` (4-bit NF4 trên T4 16GB)
+- **P4 (Đề xuất — Hybrid):** Weighted RRF (`P2 + P3`) & **P4-Adaptive** (Quality-Aware RRF điều chỉnh trọng số theo độ nét Laplacian)
+- **Generator cố định:** `Gemini 2.5 Flash` (`temperature=0.0`, `top_k_context=3`)
 
-> Xem kế hoạch triển khai chi tiết 4 tuần tại [PLAN.md](PLAN.md).
+> Xem kế hoạch checklist chi tiết đến khi nộp bài tại [PLAN.md](PLAN.md).
 
 ---
 
@@ -43,36 +43,55 @@ Các benchmark Multimodal RAG hàng đầu hiện nay (như **ViDoRe**, **DocVQA
 ```text
 ViScanRAG/
 ├── configs/
-│   └── experiment.yaml            # Cấu hình tập con benchmark, 3 mức nhiễu, RRF & models
+│   └── experiment.yaml            # Cấu hình 4 dataset công bố, 3 mức nhiễu, RRF & models
 ├── data/
 │   ├── external/                  # Dataset gốc đã tải (ignored by git)
 │   ├── pages/                     # Tập ảnh test đã trích & sinh nhiễu: clean/, mild/, severe/
-│   └── annotations/               # benchmark_corpus.csv & benchmark_qa.jsonl
+│   └── annotations/               # benchmark_corpus.csv (550 ảnh) & benchmark_qa.jsonl (280 QA)
 ├── src/
 │   ├── data/                      # download_external.py, build_public_benchmark.py, degrade.py
-│   ├── pipelines/                 # P1, P2, P3, P4 (p4_hybrid_rrf.py)
-│   ├── generation/                # Wrapper gọi Gemini 2.5 Flash API
-│   └── eval/                      # retrieval_metrics.py, qa_metrics.py (ANLS, DER), plotting
-├── notebooks/                     # Notebook tối ưu chạy GPU T4 16GB (Colab / Kaggle)
-├── artifacts_cache/               # Cache OCR text, embeddings, retrieval rankings
-├── results/                       # Bảng CSV tổng hợp, error analysis, hình vẽ bài báo
-├── paper/                         # Mã nguồn LaTeX bản thảo TAIMMA 2027 (8-10 trang)
-└── PLAN.md                        # Kế hoạch thực thi chi tiết 4 tuần
+│   ├── pipelines/                 # common.py, p1_paddleocr.py, p2_docling.py, p3_colqwen2.py, p4_hybrid_rrf.py
+│   ├── generation/                # gemini_generator.py (Gemini 2.5 Flash QA + LLM-as-a-Judge)
+│   └── eval/                      # retrieval_metrics.py, qa_metrics.py, analyze_results.py,
+│                                  # plot_degradation_samples.py, plot_paper_figures.py,
+│                                  # plot_architecture_and_cases.py, export_latex_tables.py
+├── notebooks/
+│   └── run_viscanrag_t4.ipynb     # Notebook chạy trọn gói P1-P4 + QA + phân tích trên GPU T4 16GB
+├── tests/
+│   └── test_end_to_end_mock.py    # Bộ kiểm thử đầu-cuối (P4, thống kê, vẽ hình, xuất bảng LaTeX)
+├── artifacts_cache/               # Cache OCR text, Markdown, embeddings, rankings (ignored by git)
+├── results/                       # Bảng CSV tổng hợp, error analysis, hình vẽ 300 DPI/PDF
+├── paper/                         # main.tex, references.bib, figures/, tables/, proposal_summary.tex/.pdf
+└── PLAN.md                        # Checklist thực thi chi tiết tới khi nộp bài TAIMMA 2027
 ```
 
 ---
 
-## Hướng dẫn Chạy nhanh (Quick Start)
+## Hướng dẫn Chạy trọn gói (Quick Start)
 
-1. **Cài đặt thư viện:**
+1. **Cài đặt thư viện & chạy test kiểm chứng mã nguồn:**
    ```bash
    pip install -r requirements.txt
+   python -m tests.test_end_to_end_mock
    ```
-2. **Tạo tập benchmark chuẩn hóa (từ các dataset công bố trong `data/external/`):**
+2. **Tạo tập Benchmark v1.0 & sinh 2 mức nhiễu `Mild` / `Severe` (`seed=42`):**
    ```bash
    python -m src.data.build_public_benchmark --config configs/experiment.yaml
-   ```
-3. **Sinh 2 mức nhiễu Mild & Severe (cố định seed `42`):**
-   ```bash
    python -m src.data.degrade --config configs/experiment.yaml
+   python -m src.eval.plot_degradation_samples --config configs/experiment.yaml
+   ```
+3. **Chạy thực nghiệm P1–P4 & Gemini QA (khuyên dùng [run_viscanrag_t4.ipynb](notebooks/run_viscanrag_t4.ipynb) trên GPU T4 16GB):**
+   ```bash
+   python -m src.pipelines.p1_paddleocr --config configs/experiment.yaml --levels clean mild severe
+   python -m src.pipelines.p2_docling --config configs/experiment.yaml --levels clean mild severe
+   python -m src.pipelines.p3_colqwen2 --config configs/experiment.yaml --levels clean mild severe
+   python -m src.pipelines.p4_hybrid_rrf --config configs/experiment.yaml --levels clean mild severe
+   python -m src.generation.gemini_generator --config configs/experiment.yaml --judge
+   ```
+4. **Phân tích thống kê, trích 30 ca lỗi, vẽ toàn bộ hình bài báo & xuất bảng LaTeX:**
+   ```bash
+   python -m src.eval.analyze_results --config configs/experiment.yaml
+   python -m src.eval.plot_paper_figures --results-dir results --out-dir results/figures
+   python -m src.eval.plot_architecture_and_cases --config configs/experiment.yaml
+   python -m src.eval.export_latex_tables --results-dir results --out-dir paper/tables
    ```

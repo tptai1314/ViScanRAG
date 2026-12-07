@@ -54,9 +54,8 @@
   - [ ] Chạy P3 trên GPU T4 16GB: encode toàn bộ ảnh `Clean / Mild / Severe` (4-bit `nf4`), lưu embeddings, chạy MaxSim trên 280 QA và xuất `artifacts_cache/rankings_p3_{level}.jsonl` + log VRAM/latency
 
 ### Giai đoạn 3: Chạy Pipeline Đề xuất P4 (Hybrid RRF) & Ablation *(Đầu Tuần 3)*
-- [x] Nâng cấp `src/pipelines/p4_hybrid_rrf.py` hỗ trợ chạy ablation trọng số $w \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ cho `P2 + P3` và `P1 + P3`, tự xuất 4 bảng CSV (`retrieval_summary.csv`, `rrf_ablation.csv`, `ablation_by_domain.csv`, `en_vs_vi_control.csv`)
+- [x] Nâng cấp `src/pipelines/p4_hybrid_rrf.py` hỗ trợ chạy ablation trọng số $w \in \{0.2, 0.3, 0.4, 0.5, 0.6, 0.7\}$ cho `P2 + P3` và `P1 + P3`, kèm biến thể **Quality-Aware Adaptive RRF (`p4_adaptive`)** theo độ nét Laplacian, tự xuất 4 bảng CSV (`retrieval_summary.csv`, `rrf_ablation.csv`, `ablation_by_domain.csv`, `en_vs_vi_control.csv`)
 - [ ] Chạy `python -m src.pipelines.p4_hybrid_rrf --config configs/experiment.yaml` ngay sau khi có đủ `rankings_p1/p2/p3_*.jsonl`
-- [ ] *(Tùy chọn theo góp ý GVHD)* Thử nghiệm mở rộng **Quality-Aware Adaptive Fusion** (điều chỉnh trọng số $w$ tự động theo độ nét ảnh / điểm tin cậy OCR)
 
 ### Giai đoạn 4: Đánh giá End-to-End QA & Chi phí Hệ thống *(Cuối Tuần 3)*
 - [x] Viết `src/generation/gemini_generator.py` gọi `Gemini 2.5 Flash` (`temperature=0.0`, `top_k_context=3`), tính `ANLS`, `LLM-as-a-Judge (1–5)`, log token/latency và tự xuất `results/main_results.csv` + `results/human_eval_30_samples.csv`
@@ -67,9 +66,10 @@
 ### Giai đoạn 5: Phân tích Lỗi, Kiểm định Thống kê & Vẽ Biểu đồ *(Đầu Tuần 4)*
 - [x] Viết `src/eval/analyze_results.py` (kiểm định paired bootstrap `significance_tests.csv`, độ dốc EN vs VI `en_vs_vi_slope.csv`, bảng `system_cost_latency.csv`, đồng thuận người chấm–LLM và tự lọc 30 ca lỗi `error_cases_30.csv`)
 - [x] Viết `src/eval/plot_paper_figures.py` tự động xuất 300 DPI PNG + PDF vector cho Figure 2 (Degradation Curves + EN vs VI), Figure 3 (Domain Breakdown + RRF Ablation), Figure 4 (DER + Accuracy–Latency Trade-Off)
-- [ ] Chạy `analyze_results.py` và `plot_paper_figures.py` trên kết quả thực nghiệm thật sau khi xong Giai đoạn 2–4
+- [x] Viết `src/eval/plot_architecture_and_cases.py` và xuất xong **Figure 1** (`paper/figures/fig1_architecture.{pdf,png}`) + script vẽ tự động **Figure 5** (Case study định tính từ `error_cases_30.csv`)
+- [x] Viết `src/eval/export_latex_tables.py` tự động xuất 4 bảng LaTeX booktabs (`paper/tables/tab_*.tex`, tự in đậm giá trị tốt nhất và gắn `$^*$` cho `p < 0.05`)
+- [ ] Chạy `analyze_results.py`, `plot_paper_figures.py`, `plot_architecture_and_cases.py` và `export_latex_tables.py` trên kết quả thực nghiệm thật sau khi xong Giai đoạn 2–4
 - [ ] Rà soát & dán nhãn thủ công **30 ca sai điển hình** trong `results/error_cases_30.csv` lập bảng **Error Taxonomy**
-- [ ] Vẽ **Figure 1** (sơ đồ kiến trúc tổng quan 4 Pipeline P1–P4 + quy trình suy giảm bản scan) và **Case study định tính**
 
 ### Giai đoạn 6: Viết Bản thảo LaTeX TAIMMA 2027 (8–10 trang) *(Giữa Tuần 4)*
 - [x] Tạo khung bản thảo `paper/main.tex` và file trích dẫn đã kiểm chứng DOI/arXiv `paper/references.bib` (10 tài liệu lõi)

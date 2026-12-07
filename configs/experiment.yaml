@@ -66,6 +66,8 @@ retrieval:
     k: 60
     default_weight_p2: 0.4
     ablation_weights_p2: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+    adaptive_w_min: 0.15
+    adaptive_w_max: 0.55
 
 generation:
   model: "gemini-2.5-flash"

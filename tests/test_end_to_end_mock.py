@@ -17,13 +17,19 @@ from src.eval.analyze_results import (
     compute_significance_tests,
     mine_error_cases,
 )
+from src.eval.export_latex_tables import (
+    export_domain_table,
+    export_en_vs_vi_table,
+    export_main_table,
+    export_system_table,
+)
 from src.eval.plot_paper_figures import (
     plot_fig2_degradation,
     plot_fig3_domain_and_ablation,
     plot_fig4_der_and_tradeoff,
 )
 from src.pipelines.common import evaluate_ranking_records, save_rankings
-from src.pipelines.p4_hybrid_rrf import fuse_ranking_files
+from src.pipelines.p4_hybrid_rrf import fuse_ranking_files, quality_aware_rrf_fuse
 
 
 def _make_mock_rankings(
@@ -200,6 +206,24 @@ def run_test() -> None:
         for stem in ("fig2_degradation_curves", "fig3_domain_and_ablation", "fig4_der_and_tradeoff"):
             assert (fig_dir / f"{stem}.png").exists()
             assert (fig_dir / f"{stem}.pdf").exists()
+
+        # Verify Quality-Aware Adaptive RRF & LaTeX table exporter
+        q_fused = quality_aware_rrf_fuse(
+            ["doc_ocr", "doc_vis"],
+            ["doc_vis", "doc_ocr"],
+            quality_by_page={"doc_ocr": 0.1, "doc_vis": 0.1},
+            w_min=0.15,
+            w_max=0.55,
+            k=60,
+        )
+        assert q_fused[0][0] == "doc_vis"
+
+        tex_dir = root / "tables"
+        t_main = export_main_table(res_dir, tex_dir)
+        t_dom = export_domain_table(res_dir, tex_dir)
+        t_envi = export_en_vs_vi_table(res_dir, tex_dir)
+        t_sys = export_system_table(res_dir, tex_dir)
+        assert all(p is not None and p.exists() for p in (t_main, t_dom, t_envi, t_sys))
 
     print("[PASS] End-to-end mock integration test passed 100%!")
 
