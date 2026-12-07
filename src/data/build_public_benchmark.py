@@ -1,11 +1,11 @@
-"""Build the 100% published-dataset ViScanRAG benchmark corpus and QA JSONL.
+"""Build the 100% peer-reviewed published-dataset ViScanRAG v2.0 benchmark.
 
-Converts test splits of peer-reviewed published benchmarks into a unified
-Multimodal RAG evaluation suite (following the ViDoRe / VisRAG conversion protocol):
-  - ViOCRVQA (Multimedia Systems 2025 — Vietnamese typography / book covers)
-  - ViInfographicVQA (AAAIW 2026 — Vietnamese charts / tables / visual layouts)
-  - ViTextVQA (Expert Systems with Applications 2025 — Vietnamese scene text)
-  - ViDoRe DocVQA (ICLR 2025 / WACV 2021 — English PDF control benchmark)
+Converts official test splits into a unified Multimodal RAG evaluation suite with:
+  - 500 corpus images & 200 QA per domain (60 Dev / 140 Test split, seed=42)
+  - Strict series/title deduplication & zero answer-leakage for ViOCRVQA
+  - Domain-matched EN InfographicVQA control (`vidore/infovqa_test_subsampled`)
+  - Optional authentic MC-OCR 2021 (IEEE-RIVF 2021) real-world smartphone receipts
+  - Export of 100 ViOCRVQA queries for manual uniqueness audit
 
 Usage:
     python -m src.data.build_public_benchmark --config configs/experiment.yaml
@@ -53,6 +53,12 @@ VIOCRVQA_GENRE_PATTERNS = (
 
 VIOCRVQA_DEICTIC_RE = re.compile(
     r"\b(cuốn sách này|quyển sách này|tác phẩm này|sách này|cuốn sách|quyển sách|tác phẩm)\b",
+    re.IGNORECASE,
+)
+
+# Strip volume/part indicators when deduplicating book series across the corpus
+SERIES_VOL_RE = re.compile(
+    r"\b(tập|quyển|phần|vol\.?|volume|book|part|số|kỳ)\s*[0-9ivxlcdm]+\b|\([^)]*\)",
     re.IGNORECASE,
 )
 
@@ -141,6 +147,14 @@ def load_config(config_path: str | Path) -> dict[str, Any]:
         return yaml.safe_load(f)
 
 
+def _normalize_series_key(title: str) -> str:
+    """Canonical series key to avoid selecting multiple volumes of the same book series."""
+    base = SERIES_VOL_RE.sub(" ", title.lower())
+    base = re.sub(r"[^\w\s]", " ", base)
+    tokens = base.split()
+    return " ".join(tokens[:6])
+
+
 def _is_viocrvqa_title_q(question: str) -> bool:
     q = question.strip().lower()
     return any(p in q for p in VIOCRVQA_TITLE_PATTERNS)
@@ -156,9 +170,7 @@ def decontextualize_viocrvqa_question(
 ) -> dict[str, Any] | None:
     """Ground a ViOCRVQA cover query (Author/Publisher/Translator) using its own GT title.
 
-    Uses only the official ground-truth title annotation of the exact same book image
-    so the query is unambiguously retrievable across a multi-document corpus while
-    preserving the original ground-truth answer verbatim.
+    Prevents answer-in-title leakage and preserves verbatim ground-truth answers.
     """
     title_ans: str | None = None
     for a in anns:
@@ -170,8 +182,6 @@ def decontextualize_viocrvqa_question(
     if not title_ans:
         return None
 
-    # Prefer printed cover metadata (Author / Publisher / Translator) over Genre,
-    # and prevent answer leakage when the answer string appears inside the book title.
     candidates = [
         a
         for a in anns
@@ -188,16 +198,24 @@ def decontextualize_viocrvqa_question(
     if VIOCRVQA_DEICTIC_RE.search(orig_q):
         grounded_q = VIOCRVQA_DEICTIC_RE.sub(replacement, orig_q, count=1)
     else:
-        grounded_q = f'Đối với {replacement}, {orig_q}'
+        grounded_q = f"Đối với {replacement}, {orig_q}"
     if not grounded_q.endswith("?"):
         grounded_q = f"{grounded_q}?"
+
+    # Collect all GT cover metadata text for GT-OCR upper-bound ablation
+    gt_text_parts = [title_ans]
+    for a in anns:
+        if not _is_viocrvqa_genre_q(a["question"]):
+            gt_text_parts.append(a["answer"].strip())
 
     return {
         "question": grounded_q,
         "original_question": orig_q,
         "book_title": title_ans,
+        "series_key": _normalize_series_key(title_ans),
         "decontextualized": True,
         "answer": chosen["answer"],
+        "gt_ocr_text": " | ".join(dict.fromkeys(gt_text_parts)),
     }
 
 
@@ -226,6 +244,30 @@ def _save_image_bytes(raw_bytes: bytes, out_path: Path) -> tuple[int, int]:
         return rgb.size
 
 
+def assign_dev_test_splits(
+    qa_rows: list[dict[str, Any]], dev_ratio: float, seed: int
+) -> list[dict[str, Any]]:
+    """Assign deterministic stratified Dev (30%) / Test (70%) split per source_dataset."""
+    by_ds: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for r in qa_rows:
+        by_ds[r["source_dataset"]].append(r)
+
+    rng = random.Random(seed + 999)
+    for ds, items in sorted(by_ds.items()):
+        if ds == "mcocr_2021_real":
+            # Real-world validation subset is strictly held-out evaluation
+            for it in items:
+                it["split"] = "test"
+            continue
+        idxs = list(range(len(items)))
+        rng.shuffle(idxs)
+        n_dev = int(round(len(items) * dev_ratio))
+        dev_set = set(idxs[:n_dev])
+        for i, it in enumerate(items):
+            it["split"] = "dev" if i in dev_set else "test"
+    return qa_rows
+
+
 def build_zip_vqa_subset(
     name: str,
     domain: str,
@@ -239,7 +281,6 @@ def build_zip_vqa_subset(
     data = json.loads(split_json.read_text(encoding="utf-8"))
     id_to_fname = {int(im["id"]): im["filename"] for im in data["images"]}
 
-    # Group annotations by image_id, preferring retrievable queries
     by_img: dict[int, list[dict[str, Any]]] = defaultdict(list)
     for ann in data["annotations"]:
         img_id = int(ann["image_id"])
@@ -247,15 +288,17 @@ def build_zip_vqa_subset(
             continue
         q = str(ann.get("question", "")).strip()
         ans_list = ann.get("answers", [])
-        ans = str(ans_list[0]).strip() if isinstance(ans_list, list) and ans_list else str(ans_list).strip()
+        ans = (
+            str(ans_list[0]).strip()
+            if isinstance(ans_list, list) and ans_list
+            else str(ans_list).strip()
+        )
         if not q or not ans:
             continue
         by_img[img_id].append({"question": q, "answer": ans, "ann_id": ann.get("id")})
 
-    # Prepare retrievable queries per image
     best_query_by_img: dict[int, dict[str, Any]] = {}
-    used_titles: set[str] = set()
-
+    used_series: set[str] = set()
     img_ids_all = list(by_img.keys())
     rng.shuffle(img_ids_all)
 
@@ -264,9 +307,9 @@ def build_zip_vqa_subset(
         if name == "viocrvqa":
             decon = decontextualize_viocrvqa_question(anns)
             if decon is not None:
-                t_norm = decon["book_title"].lower()
-                if t_norm not in used_titles:
-                    used_titles.add(t_norm)
+                skey = decon["series_key"]
+                if skey and skey not in used_series:
+                    used_series.add(skey)
                     best_query_by_img[iid] = decon
         elif name == "vitextvqa":
             retrievable = [
@@ -285,11 +328,11 @@ def build_zip_vqa_subset(
                 "decontextualized": False,
             }
 
-    # Prioritize images that have a verified retrievable query
+    # Ensure distractor books in ViOCRVQA also avoid series duplication where possible
     good_img_ids = [iid for iid in img_ids_all if iid in best_query_by_img]
     other_img_ids = [iid for iid in img_ids_all if iid not in best_query_by_img]
-
     selected_ids = (good_img_ids + other_img_ids)[:max_images]
+
     out_dir = out_clean_dir / name
     if out_dir.exists():
         for old_img in out_dir.glob("*.png"):
@@ -311,6 +354,18 @@ def build_zip_vqa_subset(
             out_img = out_dir / f"{image_key}.png"
             w, h = _save_image_bytes(zf.read(member), out_img)
 
+            gt_ocr = ""
+            if iid in best_query_by_img:
+                gt_ocr = best_query_by_img[iid].get("gt_ocr_text", "")
+            elif name == "viocrvqa":
+                gt_ocr = " | ".join(
+                    dict.fromkeys(
+                        a["answer"].strip()
+                        for a in by_img[iid]
+                        if not _is_viocrvqa_genre_q(a["question"])
+                    )
+                )
+
             corpus_rows.append(
                 {
                     "image_id": image_key,
@@ -321,6 +376,7 @@ def build_zip_vqa_subset(
                     "clean_image": out_img.as_posix(),
                     "width": w,
                     "height": h,
+                    "gt_ocr_text": gt_ocr,
                 }
             )
 
@@ -338,6 +394,8 @@ def build_zip_vqa_subset(
                 }
                 if chosen.get("original_question"):
                     qa_entry["original_question"] = chosen["original_question"]
+                if chosen.get("book_title"):
+                    qa_entry["book_title"] = chosen["book_title"]
                 qa_rows.append(qa_entry)
 
     return corpus_rows, qa_rows
@@ -358,13 +416,27 @@ def build_viinfographicvqa_subset(
         if img_path and it.get("question") and it.get("answer"):
             by_img[img_path].append(it)
 
-    # Prefer already-cached images among shuffled test split to keep build fast & reproducible
-    cached_names = {p.name for p in cache_images_dir.glob("*")} if cache_images_dir.exists() else set()
+    cached_names = (
+        {p.name for p in cache_images_dir.glob("*")}
+        if cache_images_dir.exists()
+        else set()
+    )
     img_paths = list(by_img.keys())
     rng.shuffle(img_paths)
+    # Prioritize cached images first, then images with retrievable queries
     cached_paths = [p for p in img_paths if Path(p).name in cached_names]
-    uncached_paths = [p for p in img_paths if Path(p).name not in cached_names]
-    selected_paths = (cached_paths + uncached_paths)[:max_images]
+    uncached_good = [
+        p
+        for p in img_paths
+        if Path(p).name not in cached_names
+        and any(is_retrievable_infographic(str(a["question"])) for a in by_img[p])
+    ]
+    uncached_other = [
+        p
+        for p in img_paths
+        if Path(p).name not in cached_names and p not in set(uncached_good)
+    ]
+    selected_paths = (cached_paths + uncached_good + uncached_other)[:max_images]
 
     cache_images_dir.mkdir(parents=True, exist_ok=True)
     out_dir = out_clean_dir / "viinfographicvqa"
@@ -401,9 +473,12 @@ def build_viinfographicvqa_subset(
             continue
 
         anns_img = by_img[rel_path]
-        retrievable = [a for a in anns_img if is_retrievable_infographic(str(a["question"]))]
+        retrievable = [
+            a for a in anns_img if is_retrievable_infographic(str(a["question"]))
+        ]
         chosen = retrievable[0] if retrievable else anns_img[0]
         element = chosen.get("element", "Infographic")
+
         corpus_rows.append(
             {
                 "image_id": image_key,
@@ -414,6 +489,7 @@ def build_viinfographicvqa_subset(
                 "clean_image": out_img.as_posix(),
                 "width": w,
                 "height": h,
+                "gt_ocr_text": "",
             }
         )
 
@@ -434,21 +510,27 @@ def build_viinfographicvqa_subset(
     return corpus_rows, qa_rows
 
 
-def build_vidore_en_control(
+def build_vidore_infovqa_en(
     parquet_file: Path,
     out_clean_dir: Path,
     max_images: int,
     max_queries: int,
     rng: random.Random,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build domain-matched English InfographicVQA control (500 imgs / 200 QA)."""
     if not parquet_file.exists():
+        print(
+            f"[WARN] Missing {parquet_file}. Run: "
+            "python -m src.data.download_external --datasets vidore_infovqa"
+        )
         return [], []
+
     df = pd.read_parquet(parquet_file)
     indices = list(range(len(df)))
     rng.shuffle(indices)
     selected = indices[:max_images]
 
-    out_dir = out_clean_dir / "vidore_docvqa_en"
+    out_dir = out_clean_dir / "vidore_infovqa_en"
     if out_dir.exists():
         for old_img in out_dir.glob("*.png"):
             old_img.unlink()
@@ -456,40 +538,47 @@ def build_vidore_en_control(
 
     corpus_rows: list[dict[str, Any]] = []
     qa_rows: list[dict[str, Any]] = []
+    seen_imgs: set[str] = set()
 
-    for idx in tqdm(selected, desc="Extracting ViDoRe DocVQA (EN Control)"):
+    for idx in tqdm(selected, desc="Extracting ViDoRe InfoVQA (EN Control)"):
         row = df.iloc[idx]
         img_obj = row["image"]
         raw_bytes = img_obj["bytes"] if isinstance(img_obj, dict) else img_obj
-        qid_raw = str(row.get("questionId", idx))
-        image_key = f"vidore_en_{qid_raw}"
+        fname = str(row.get("image_filename") or row.get("questionId") or idx)
+        stem = re.sub(r"[^\w-]", "_", Path(fname).stem)
+        image_key = f"vidore_infovqa_{idx:04d}_{stem[:24]}"
+        if image_key in seen_imgs:
+            continue
+        seen_imgs.add(image_key)
+
         out_img = out_dir / f"{image_key}.png"
         w, h = _save_image_bytes(raw_bytes, out_img)
 
         corpus_rows.append(
             {
                 "image_id": image_key,
-                "source_dataset": "vidore_docvqa_en",
-                "domain": "en_docvqa_control",
+                "source_dataset": "vidore_infovqa_en",
+                "domain": "en_infographic_control",
                 "language": "en",
                 "degrade": True,
                 "clean_image": out_img.as_posix(),
                 "width": w,
                 "height": h,
+                "gt_ocr_text": "",
             }
         )
 
-        query = str(row.get("query", "")).strip()
+        query = " ".join(str(row.get("query", "")).strip().split())
+        ans = row.get("answer")
         if query and len(qa_rows) < max_queries:
-            ans = row.get("answer")
             qa_rows.append(
                 {
-                    "qid": f"vidore_en_{len(qa_rows) + 1:03d}",
-                    "source_dataset": "vidore_docvqa_en",
-                    "domain": "en_docvqa_control",
+                    "qid": f"vidore_info_{len(qa_rows) + 1:03d}",
+                    "source_dataset": "vidore_infovqa_en",
+                    "domain": "en_infographic_control",
                     "language": "en",
                     "question": query,
-                    "answer": "" if ans is None else str(ans),
+                    "answer": "" if ans is None else str(ans).strip(),
                     "evidence_images": [image_key],
                     "decontextualized": False,
                 }
@@ -498,12 +587,146 @@ def build_vidore_en_control(
     return corpus_rows, qa_rows
 
 
+def build_mcocr_2021_official(
+    csv_file: Path,
+    images_dir: Path,
+    out_real_dir: Path,
+    max_images: int,
+    max_queries: int,
+    rng: random.Random,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build authentic MC-OCR 2021 (IEEE-RIVF 2021) real-world receipt validation subset.
+
+    Expects official RIVF 2021 CSV schema (`img_id`, `anno_texts`, `anno_labels`) with
+    standard 4 fields: SELLER, ADDRESS, TIMESTAMP, TOTAL_COST.
+    """
+    if not csv_file.exists() or not images_dir.exists():
+        print(
+            f"[INFO] Authentic MC-OCR 2021 not found at {csv_file}; skipping optional real-world subset."
+        )
+        return [], []
+
+    df = pd.read_csv(csv_file)
+    if not {"img_id", "anno_texts", "anno_labels"}.issubset(set(df.columns)):
+        print(f"[WARN] {csv_file} does not match official MC-OCR 2021 RIVF schema; skipping.")
+        return [], []
+
+    rows_valid = []
+    used_sellers: set[str] = set()
+    idxs = list(range(len(df)))
+    rng.shuffle(idxs)
+
+    for idx in idxs:
+        r = df.iloc[idx]
+        img_name = str(r["img_id"]).strip()
+        src_img = images_dir / img_name
+        if not src_img.exists():
+            continue
+        texts = str(r["anno_texts"]).split("|||")
+        labels = str(r["anno_labels"]).split("|||")
+        kv: dict[str, list[str]] = defaultdict(list)
+        for t, lb in zip(texts, labels):
+            kv[lb.strip()].append(t.strip())
+        seller = " ".join(kv.get("SELLER", [])).strip()
+        total = " ".join(kv.get("TOTAL_COST", [])).strip()
+        ts = " ".join(kv.get("TIMESTAMP", [])).strip()
+        if not seller or not total:
+            continue
+        s_key = f"{seller.lower()}|{ts.lower()}"
+        if s_key in used_sellers:
+            continue
+        used_sellers.add(s_key)
+        rows_valid.append((src_img, seller, ts, total, " ".join(texts)))
+        if len(rows_valid) >= max_images:
+            break
+
+    out_dir = out_real_dir / "mcocr_2021_real"
+    if out_dir.exists():
+        for old_img in out_dir.glob("*.png"):
+            old_img.unlink()
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    corpus_rows: list[dict[str, Any]] = []
+    qa_rows: list[dict[str, Any]] = []
+
+    for i, (src_img, seller, ts, total, full_gt) in enumerate(
+        tqdm(rows_valid, desc="Extracting MC-OCR 2021 (Official Real Scans)"), start=1
+    ):
+        image_key = f"mcocr_real_{i:03d}"
+        out_img = out_dir / f"{image_key}.png"
+        w, h = _save_image_bytes(src_img.read_bytes(), out_img)
+        corpus_rows.append(
+            {
+                "image_id": image_key,
+                "source_dataset": "mcocr_2021_real",
+                "domain": "real_receipt_vi",
+                "language": "vi",
+                "degrade": False,
+                "clean_image": out_img.as_posix(),
+                "width": w,
+                "height": h,
+                "gt_ocr_text": full_gt,
+            }
+        )
+        if len(qa_rows) < max_queries:
+            ts_part = f" ngày/giờ {ts}" if ts else ""
+            qa_rows.append(
+                {
+                    "qid": f"mcocr_real_{len(qa_rows) + 1:03d}",
+                    "source_dataset": "mcocr_2021_real",
+                    "domain": "real_receipt_vi",
+                    "language": "vi",
+                    "question": f'Tổng số tiền thanh toán trên hóa đơn của "{seller}"{ts_part} là bao nhiêu?',
+                    "answer": total,
+                    "evidence_images": [image_key],
+                    "decontextualized": False,
+                }
+            )
+    return corpus_rows, qa_rows
+
+
+def export_manual_audit_sheet(
+    qa_rows: list[dict[str, Any]], out_csv: Path, max_rows: int = 100
+) -> None:
+    viocr = [r for r in qa_rows if r["source_dataset"] == "viocrvqa"][:max_rows]
+    if not viocr:
+        return
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    fields = [
+        "qid",
+        "split",
+        "evidence_image",
+        "book_title",
+        "question",
+        "answer",
+        "unique_answer_image_ok",
+        "notes",
+    ]
+    with open(out_csv, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        for r in viocr:
+            w.writerow(
+                {
+                    "qid": r["qid"],
+                    "split": r.get("split", ""),
+                    "evidence_image": r["evidence_images"][0],
+                    "book_title": r.get("book_title", ""),
+                    "question": r["question"],
+                    "answer": r["answer"],
+                    "unique_answer_image_ok": "",
+                    "notes": "",
+                }
+            )
+
+
 def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
     seed = int(cfg.get("seed", 42))
-    rng = random.Random(seed)
+    dev_ratio = float(cfg.get("dev_ratio", 0.30))
 
     pages_dir = Path(cfg["paths"]["pages_dir"])
     clean_dir = pages_dir / "clean"
+    real_dir = pages_dir / "real_scans"
     corpus_file = Path(cfg["paths"]["corpus_file"])
     qa_file = Path(cfg["paths"]["qa_file"])
     corpus_file.parent.mkdir(parents=True, exist_ok=True)
@@ -512,7 +735,8 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
     all_corpus: list[dict[str, Any]] = []
     all_qa: list[dict[str, Any]] = []
 
-    if pb["viocrvqa"]["enabled"]:
+    # Use per-dataset independent deterministic RNGs so editing one subset never perturbs others
+    if pb.get("viocrvqa", {}).get("enabled"):
         c, q = build_zip_vqa_subset(
             name="viocrvqa",
             domain="typography",
@@ -521,12 +745,12 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
             out_clean_dir=clean_dir,
             max_images=int(pb["viocrvqa"]["max_images"]),
             max_queries=int(pb["viocrvqa"]["max_queries"]),
-            rng=rng,
+            rng=random.Random(seed + 1),
         )
         all_corpus.extend(c)
         all_qa.extend(q)
 
-    if pb["vitextvqa"]["enabled"]:
+    if pb.get("vitextvqa", {}).get("enabled"):
         c, q = build_zip_vqa_subset(
             name="vitextvqa",
             domain="scene_text",
@@ -535,33 +759,47 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
             out_clean_dir=clean_dir,
             max_images=int(pb["vitextvqa"]["max_images"]),
             max_queries=int(pb["vitextvqa"]["max_queries"]),
-            rng=rng,
+            rng=random.Random(seed + 2),
         )
         all_corpus.extend(c)
         all_qa.extend(q)
 
-    if pb["viinfographicvqa"]["enabled"] and not skip_viinfo_download:
+    if pb.get("viinfographicvqa", {}).get("enabled") and not skip_viinfo_download:
         c, q = build_viinfographicvqa_subset(
             split_json=Path(pb["viinfographicvqa"]["split_json"]),
             cache_images_dir=Path(pb["viinfographicvqa"]["images_dir"]),
             out_clean_dir=clean_dir,
             max_images=int(pb["viinfographicvqa"]["max_images"]),
             max_queries=int(pb["viinfographicvqa"]["max_queries"]),
-            rng=rng,
+            rng=random.Random(seed + 3),
         )
         all_corpus.extend(c)
         all_qa.extend(q)
 
-    if pb["vidore_docvqa_en"]["enabled"]:
-        c, q = build_vidore_en_control(
-            parquet_file=Path(pb["vidore_docvqa_en"]["parquet_file"]),
+    if pb.get("vidore_infovqa_en", {}).get("enabled"):
+        c, q = build_vidore_infovqa_en(
+            parquet_file=Path(pb["vidore_infovqa_en"]["parquet_file"]),
             out_clean_dir=clean_dir,
-            max_images=int(pb["vidore_docvqa_en"]["max_images"]),
-            max_queries=int(pb["vidore_docvqa_en"]["max_queries"]),
-            rng=rng,
+            max_images=int(pb["vidore_infovqa_en"]["max_images"]),
+            max_queries=int(pb["vidore_infovqa_en"]["max_queries"]),
+            rng=random.Random(seed + 4),
         )
         all_corpus.extend(c)
         all_qa.extend(q)
+
+    if pb.get("mcocr_2021_real", {}).get("enabled"):
+        c, q = build_mcocr_2021_official(
+            csv_file=Path(pb["mcocr_2021_real"]["csv_file"]),
+            images_dir=Path(pb["mcocr_2021_real"]["images_dir"]),
+            out_real_dir=real_dir,
+            max_images=int(pb["mcocr_2021_real"]["max_images"]),
+            max_queries=int(pb["mcocr_2021_real"]["max_queries"]),
+            rng=random.Random(seed + 5),
+        )
+        all_corpus.extend(c)
+        all_qa.extend(q)
+
+    all_qa = assign_dev_test_splits(all_qa, dev_ratio=dev_ratio, seed=seed)
 
     fieldnames = [
         "image_id",
@@ -572,6 +810,7 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
         "clean_image",
         "width",
         "height",
+        "gt_ocr_text",
     ]
     with open(corpus_file, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -582,22 +821,24 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
         for row in all_qa:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
+    export_manual_audit_sheet(
+        all_qa,
+        Path(cfg["paths"]["annotations_dir"]) / "viocrvqa_manual_audit_100.csv",
+        max_rows=100,
+    )
+
     print(
-        f"[DONE] Built published benchmark: {len(all_corpus)} corpus images -> {corpus_file}, "
-        f"{len(all_qa)} QA queries -> {qa_file}"
+        f"[DONE] Built ViScanRAG v2.0 benchmark: {len(all_corpus)} corpus images -> {corpus_file}, "
+        f"{len(all_qa)} QA queries (Dev/Test 30/70) -> {qa_file}"
     )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build 100% published-dataset ViScanRAG benchmark."
+        description="Build 100% peer-reviewed ViScanRAG v2.0 benchmark."
     )
     parser.add_argument("--config", default="configs/experiment.yaml")
-    parser.add_argument(
-        "--skip-viinfo-download",
-        action="store_true",
-        help="Skip downloading ViInfographicVQA test images.",
-    )
+    parser.add_argument("--skip-viinfo-download", action="store_true")
     args = parser.parse_args()
     cfg = load_config(args.config)
     build_all(cfg, skip_viinfo_download=args.skip_viinfo_download)

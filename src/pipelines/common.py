@@ -52,9 +52,13 @@ def load_qa(qa_jsonl: str | Path) -> list[dict[str, Any]]:
 def resolve_image_path(
     corpus_row: dict[str, Any], pages_dir: str | Path, level: str
 ) -> Path:
-    """Resolve the image path for a corpus item at degradation level clean/mild/severe."""
+    """Resolve the image path for a corpus item at degradation level clean/mild/severe[_sN].
+
+    Real-world smartphone images (`degrade=False`, e.g. MC-OCR 2021) always resolve to
+    their original unaltered image path regardless of `level`.
+    """
     clean_path = Path(corpus_row["clean_image"])
-    if level == "clean":
+    if level == "clean" or not corpus_row.get("degrade", True):
         return clean_path
     pages_root = Path(pages_dir)
     clean_root = pages_root / "clean"
@@ -150,10 +154,12 @@ class BGEM3Retriever:
         for idx, iid in enumerate(chunk_image_ids):
             img_to_chunk_idxs[iid].append(idx)
 
+        # Search within each dataset pool (500 imgs per domain) so EN vs VI comparisons
+        # have strictly identical corpus size (N=500) and random-chance baseline.
         all_image_ids = [row["image_id"] for row in corpus_rows]
-        by_lang_ids: dict[str, list[str]] = defaultdict(list)
-        for iid in all_image_ids:
-            by_lang_ids[image_lang[iid]].append(iid)
+        by_ds_ids: dict[str, list[str]] = defaultdict(list)
+        for row in corpus_rows:
+            by_ds_ids[row["source_dataset"]].append(row["image_id"])
 
         t_q0 = time.perf_counter()
         query_texts = [q["question"] for q in qa_rows]
@@ -166,7 +172,7 @@ class BGEM3Retriever:
         for q_idx, q in enumerate(qa_rows):
             scores_row = sim_matrix[q_idx]
             cand_ids = (
-                by_lang_ids[q["language"]] if within_language else all_image_ids
+                by_ds_ids[q["source_dataset"]] if within_language else all_image_ids
             )
             page_scores: list[tuple[str, float]] = []
             for iid in cand_ids:
@@ -182,6 +188,7 @@ class BGEM3Retriever:
             ranking_records.append(
                 {
                     "qid": q["qid"],
+                    "split": q.get("split", "test"),
                     "source_dataset": q["source_dataset"],
                     "language": q["language"],
                     "evidence_images": q["evidence_images"],
@@ -222,13 +229,19 @@ def load_rankings(path: str | Path) -> list[dict[str, Any]]:
 
 def evaluate_ranking_records(
     records: Sequence[dict[str, Any]],
+    split: str | None = None,
 ) -> dict[str, dict[str, float]]:
-    """Compute overall VI, overall EN, per-dataset, and all-query retrieval metrics."""
+    """Compute overall VI, overall EN, per-dataset, and all-query retrieval metrics.
+
+    Pass `split='dev'` or `split='test'` to restrict evaluation strictly to that split.
+    """
     preds: dict[str, list[str]] = {}
     golds: dict[str, list[str]] = {}
     groups: dict[str, list[str]] = defaultdict(list)
 
     for rec in records:
+        if split is not None and rec.get("split", "test") != split:
+            continue
         qid = rec["qid"]
         preds[qid] = [item["image_id"] for item in rec["results"]]
         golds[qid] = list(rec["evidence_images"])

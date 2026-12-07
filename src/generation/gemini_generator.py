@@ -109,10 +109,10 @@ def generate_for_pipeline(
     cache_dir = Path(cfg["paths"]["cache_dir"])
     pages_dir = Path(cfg["paths"]["pages_dir"])
     gen_cfg = cfg["generation"]
-    model_name = gen_cfg["model"]
+    model_name = gen_cfg.get("api_model", gen_cfg.get("model", "gemini-2.5-flash"))
     top_k_ctx = int(gen_cfg.get("top_k_context", 3))
     temperature = float(gen_cfg.get("temperature", 0.0))
-    max_tokens = int(gen_cfg.get("max_output_tokens", 512))
+    max_tokens = int(gen_cfg.get("max_output_tokens", 256))
     anls_thr = float(cfg["evaluation"].get("anls_threshold", 0.5))
     judge_model = cfg["evaluation"].get("judge_model", model_name)
 
@@ -121,7 +121,7 @@ def generate_for_pipeline(
         print(f"[SKIP] Missing rankings file: {rank_path}")
         return []
 
-    rankings = load_rankings(rank_path)
+    rankings = [r for r in load_rankings(rank_path) if r.get("split", "test") == "test"]
     if limit:
         rankings = rankings[:limit]
 
@@ -281,13 +281,13 @@ def export_main_results(
         writer.writerows(rows)
     print(f"[DONE] Saved QA summary -> {out_csv}")
 
-    # Export 30 stratified samples for human agreement check
+    # Export 100 stratified samples for two-rater human agreement check (Cohen's kappa)
     vi_items = [r for r in all_records if r["language"] == "vi"]
     rng = random.Random(seed)
     rng.shuffle(vi_items)
-    sample_30 = vi_items[:30]
-    if sample_30:
-        human_csv = results_dir / "human_eval_30_samples.csv"
+    sample_100 = vi_items[:100]
+    if sample_100:
+        human_csv = results_dir / "human_eval_100_samples.csv"
         fields = [
             "qid",
             "pipeline",
@@ -298,13 +298,14 @@ def export_main_results(
             "prediction",
             "anls",
             "judge_score",
-            "human_score_1_5",
+            "human_rater1_1_5",
+            "human_rater2_1_5",
             "error_category",
         ]
         with open(human_csv, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fields)
             writer.writeheader()
-            for r in sample_30:
+            for r in sample_100:
                 writer.writerow(
                     {
                         "qid": r["qid"],
@@ -316,32 +317,104 @@ def export_main_results(
                         "prediction": r["prediction"],
                         "anls": r["anls"],
                         "judge_score": r.get("judge_score", ""),
-                        "human_score_1_5": "",
+                        "human_rater1_1_5": "",
+                        "human_rater2_1_5": "",
                         "error_category": "",
                     }
                 )
-        print(f"[DONE] Saved 30 human-audit samples -> {human_csv}")
+        print(f"[DONE] Saved 100 two-rater human-audit samples -> {human_csv}")
+
+
+def judge_external_outputs(
+    client: Any,
+    cfg: dict[str, Any],
+    input_dir: Path,
+    out_dir: Path,
+) -> list[dict[str, Any]]:
+    """Cross-family LLM-as-a-Judge: grade open-source Qwen2.5-VL outputs using Gemini 2.5 Flash."""
+    from google.genai import types
+
+    judge_model = cfg["evaluation"].get("judge_model", "gemini-2.5-flash")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    all_judged: list[dict[str, Any]] = []
+
+    for src_file in sorted(input_dir.glob("*.jsonl")):
+        dst_file = out_dir / src_file.name
+        existing: dict[str, dict[str, Any]] = {}
+        if dst_file.exists():
+            for line in dst_file.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    r = json.loads(line)
+                    existing[r["qid"]] = r
+
+        rows = [json.loads(l) for l in src_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+        for rec in tqdm(rows, desc=f"Cross-family Judge [{src_file.stem}]"):
+            if rec["qid"] in existing and existing[rec["qid"]].get("judge_score") is not None:
+                all_judged.append(existing[rec["qid"]])
+                continue
+            jp = JUDGE_PROMPT_TEMPLATE.format(
+                question=rec["question"],
+                ground_truth=rec["ground_truth"],
+                prediction=rec["prediction"],
+            )
+            j_resp = _call_with_retry(
+                lambda: client.models.generate_content(
+                    model=judge_model,
+                    contents=jp,
+                    config=types.GenerateContentConfig(temperature=0.0, max_output_tokens=160),
+                )
+            )
+            j_txt = (j_resp.text or "").strip()
+            m = re.search(r"\{.*\}", j_txt, re.S)
+            if m:
+                try:
+                    parsed = json.loads(m.group(0))
+                    rec["judge_score"] = int(parsed.get("score", 0))
+                    rec["judge_reason"] = str(parsed.get("reason", ""))
+                except Exception:
+                    rec["judge_score"] = None
+            all_judged.append(rec)
+            with open(dst_file, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    return all_judged
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Gemini 2.5 Flash Generator & Judge.")
+    parser = argparse.ArgumentParser(description="Run Gemini 2.5 Flash Generator & Cross-Family Judge.")
     parser.add_argument("--config", default="configs/experiment.yaml")
-    parser.add_argument("--pipelines", nargs="+", default=["p1", "p2", "p3", "p4"])
+    parser.add_argument("--pipelines", nargs="+", default=["p1", "p2", "p2b", "p3", "p4", "p4_adaptive"])
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument(
         "--context-mode",
         choices=["image", "text", "native"],
-        default="image",
-        help="image=fair VLM isolation (pass top-k page images); native=P1/P2 text, P3/P4 image.",
+        default="native",
+        help="image=fair VLM isolation; native=P1/P2/P2b text, P3/P4 image.",
     )
     parser.add_argument("--judge", action="store_true", help="Also run LLM-as-a-Judge.")
+    parser.add_argument(
+        "--judge-open-outputs",
+        action="store_true",
+        help="Cross-family mode: judge cached Qwen2.5-VL outputs under artifacts_cache/qa_outputs_open/.",
+    )
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    client = _get_genai_client()
+
+    if args.judge_open_outputs:
+        cache_dir = Path(cfg["paths"]["cache_dir"])
+        judged = judge_external_outputs(
+            client, cfg, cache_dir / "qa_outputs_open", cache_dir / "qa_outputs_open_judged"
+        )
+        export_main_results(
+            judged, Path(cfg["paths"]["results_dir"]), seed=int(cfg.get("seed", 42))
+        )
+        return
+
     corpus_by_id = {r["image_id"]: r for r in load_corpus(cfg["paths"]["corpus_file"])}
     qa_by_qid = {q["qid"]: q for q in load_qa(cfg["paths"]["qa_file"])}
-    client = _get_genai_client()
 
     all_records: list[dict[str, Any]] = []
     for p in args.pipelines:

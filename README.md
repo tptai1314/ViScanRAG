@@ -1,13 +1,11 @@
-# ViScanRAG
+# ViScanRAG (v2.0)
 
-**ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Documents**  
-*(Mục tiêu: TAIMMA 2027 | Multimodal RAG & Document AI)*
+**ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images**  
+*(Mục tiêu: TAIMMA 2027 — Springer CCIS | Benchmark & Phân tích Thực nghiệm)*
 
 ## Giới thiệu Dự án
 
-Các benchmark Multimodal RAG hàng đầu hiện nay (như **ViDoRe**, **DocVQA**) chủ yếu đánh giá trên tài liệu **tiếng Anh sạch**, khiến cộng đồng mặc định rằng truy xuất trực tiếp bằng ảnh (OCR-free như ColPali/ColQwen2) luôn vượt trội hơn OCR-based.
-
-**ViScanRAG** là khung thực nghiệm sử dụng **100% các bộ dữ liệu học thuật đã công bố bài báo** để đánh giá độ bền của các kiến trúc Multimodal RAG trên **tài liệu & ảnh chứa chữ tiếng Việt** (đặc thù dấu thanh, nhiều font chữ, biểu đồ/infographic và chữ trên nền tự nhiên) dưới **3 mức độ suy giảm bản scan có kiểm soát (`Clean → Mild → Severe`)**, đồng thời đề xuất cơ chế **Hybrid Fusion (RRF)** tối ưu giữa độ chính xác, độ trễ và chi phí.
+**ViScanRAG v2.0** là khung thực nghiệm chuẩn hóa sử dụng **100% các bộ dữ liệu có bài báo phản biện đã công bố** (`500 ảnh / 200 QA` mỗi miền, chia cố định `Dev 30% / Test 70%`, `seed=42`, suy giảm ảnh 3 seeds độc lập) nhằm đánh giá công bằng giữa **OCR truyền thống**, **VLM-OCR hiện đại**, **OCR-free thế hệ mới (`ColQwen2.5`)**, **BM25**, và **Training-Free Fusion Suite** trên ảnh chứa chữ tiếng Việt — kèm đối chứng **cùng miền 1-đối-1** với tiếng Anh (`ViInfographicVQA` vs. `ViDoRe InfoVQA`), thí nghiệm nhân quả tước dấu (`Clean-NoDiacritics`), và kiểm chứng trên ảnh chụp điện thoại thật (`MC-OCR 2021`).
 
 ### Câu hỏi nghiên cứu (Research Questions)
 - **RQ1 (Hiệu năng gốc):** Trên ảnh tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?

@@ -178,13 +178,12 @@ def degrade_severe(
     return out
 
 
-def run_degradation(cfg: dict[str, Any]) -> None:
-    base_seed = int(cfg.get("seed", 42))
+def run_degradation(cfg: dict[str, Any], seeds: list[int] | None = None) -> None:
+    primary_seed = int(cfg.get("seed", 42))
+    seed_list = seeds or [int(s) for s in cfg.get("degradation", {}).get("seeds", [primary_seed])]
     clean_dpi = int(cfg["rendering"]["clean_dpi"])
     pages_root = Path(cfg["paths"]["pages_dir"])
     clean_dir = pages_root / "clean"
-    mild_dir = pages_root / "mild"
-    severe_dir = pages_root / "severe"
 
     clean_images = sorted(clean_dir.glob("*/*.png")) + sorted(
         clean_dir.glob("*/*.jpg")
@@ -193,45 +192,59 @@ def run_degradation(cfg: dict[str, Any]) -> None:
         print(f"[WARN] No clean page images found under {clean_dir}.")
         return
 
-    print(
-        f"[INFO] Generating Mild & Severe degradations for {len(clean_images)} pages "
-        f"(Augraphy={'ON' if HAS_AUGRAPHY else 'OFF/OpenCV-fallback'})"
-    )
-
-    for img_path in tqdm(clean_images, desc="Degrading pages"):
-        rel = img_path.relative_to(clean_dir)
-        img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
-        if img is None:
-            print(f"[WARN] Could not read {img_path}, skipping.")
-            continue
-
-        mild_out = mild_dir / rel
-        severe_out = severe_dir / rel
-        mild_out.parent.mkdir(parents=True, exist_ok=True)
-        severe_out.parent.mkdir(parents=True, exist_ok=True)
-
-        seed_mild = deterministic_seed(base_seed, f"mild:{rel.as_posix()}")
-        seed_severe = deterministic_seed(base_seed, f"severe:{rel.as_posix()}")
-
-        img_mild = degrade_mild(img, clean_dpi, cfg["degradation"]["mild"], seed_mild)
-        img_severe = degrade_severe(
-            img, clean_dpi, cfg["degradation"]["severe"], seed_severe
+    for base_seed in seed_list:
+        suffix = "" if base_seed == primary_seed else f"_s{base_seed}"
+        mild_dir = pages_root / f"mild{suffix}"
+        severe_dir = pages_root / f"severe{suffix}"
+        print(
+            f"[INFO] Seed={base_seed}: generating Mild -> {mild_dir} & Severe -> {severe_dir} "
+            f"for {len(clean_images)} pages (Augraphy={'ON' if HAS_AUGRAPHY else 'OFF/OpenCV'})"
         )
 
-        cv2.imwrite(str(mild_out), img_mild)
-        cv2.imwrite(str(severe_out), img_severe)
+        for img_path in tqdm(clean_images, desc=f"Degrading [seed={base_seed}]"):
+            rel = img_path.relative_to(clean_dir)
+            mild_out = mild_dir / rel
+            severe_out = severe_dir / rel
+            if mild_out.exists() and severe_out.exists():
+                continue
 
-    print(f"[DONE] Saved Mild -> {mild_dir} and Severe -> {severe_dir}")
+            img = cv2.imread(str(img_path), cv2.IMREAD_COLOR)
+            if img is None:
+                print(f"[WARN] Could not read {img_path}, skipping.")
+                continue
+
+            mild_out.parent.mkdir(parents=True, exist_ok=True)
+            severe_out.parent.mkdir(parents=True, exist_ok=True)
+
+            seed_mild = deterministic_seed(base_seed, f"mild:{rel.as_posix()}")
+            seed_severe = deterministic_seed(base_seed, f"severe:{rel.as_posix()}")
+
+            img_mild = degrade_mild(img, clean_dpi, cfg["degradation"]["mild"], seed_mild)
+            img_severe = degrade_severe(
+                img, clean_dpi, cfg["degradation"]["severe"], seed_severe
+            )
+
+            cv2.imwrite(str(mild_out), img_mild)
+            cv2.imwrite(str(severe_out), img_severe)
+
+        print(f"[DONE] Saved seed={base_seed}: Mild -> {mild_dir} and Severe -> {severe_dir}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate Mild and Severe scan images.")
+    parser = argparse.ArgumentParser(description="Generate Mild and Severe degraded images.")
     parser.add_argument(
         "--config", default="configs/experiment.yaml", help="Path to YAML config."
     )
+    parser.add_argument(
+        "--seeds",
+        nargs="+",
+        type=int,
+        default=None,
+        help="Optional seed list override (defaults to degradation.seeds in config).",
+    )
     args = parser.parse_args()
     cfg = load_config(args.config)
-    run_degradation(cfg)
+    run_degradation(cfg, seeds=args.seeds)
 
 
 if __name__ == "__main__":

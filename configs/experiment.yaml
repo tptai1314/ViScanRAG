@@ -1,4 +1,5 @@
 seed: 42
+dev_ratio: 0.30             # 30% Dev (hyperparameter tuning) / 70% Test (held-out reporting)
 
 paths:
   external_dir: "data/external"
@@ -9,72 +10,85 @@ paths:
   cache_dir: "artifacts_cache"
   results_dir: "results"
 
-# 100% Published Benchmarks Conversion Config
+# 100% Peer-Reviewed Published Benchmarks Conversion Config (v2.0)
+# Scale: 500 corpus images / 200 QA per domain (60 Dev / 140 Test) + optional real-world MC-OCR 2021
 public_benchmark:
   viocrvqa:
     enabled: true
     split_json: "data/external/viocrvqa/test.json"
     images_zip: "data/external/viocrvqa/images.zip"
-    max_images: 150
-    max_queries: 60
+    max_images: 500
+    max_queries: 200
   viinfographicvqa:
     enabled: true
     split_json: "data/external/viinfographicvqa/single_test.json"
     images_dir: "data/external/viinfographicvqa/images"
-    max_images: 150
-    max_queries: 60
+    max_images: 500
+    max_queries: 200
   vitextvqa:
     enabled: true
     split_json: "data/external/vitextvqa/test.json"
     images_zip: "data/external/vitextvqa/images.zip"
-    max_images: 150
-    max_queries: 60
-  vidore_docvqa_en:
+    max_images: 500
+    max_queries: 200
+  vidore_infovqa_en:
     enabled: true
-    parquet_file: "data/external/vidore_docvqa/test.parquet"
+    parquet_file: "data/external/vidore_infovqa/test.parquet"
+    max_images: 500
+    max_queries: 200        # Domain-matched EN InfographicVQA control (Clean/Mild/Severe)
+  mcocr_2021_real:
+    enabled: true           # Auto-skipped gracefully if official RIVF 2021 CSV/images are not present
+    csv_file: "data/external/mcocr_2021_official/mcocr_train_df.csv"
+    images_dir: "data/external/mcocr_2021_official/mcocr_train_data/train_images"
     max_images: 100
     max_queries: 100
+    degrade: false          # Authentic smartphone-captured Vietnamese receipts (no synthetic noise)
 
 rendering:
   clean_dpi: 200
   image_format: "png"
 
 degradation:
+  seeds: [42, 102, 202]     # 3 independent seeds for variance reporting (primary seed = 42)
   levels:
     - "clean"
     - "mild"
     - "severe"
   mild:
-    target_dpi: 135         # 120-150 DPI office scan
+    target_dpi: 135         # 120-150 DPI office scan / moderate capture degradation
     max_rotation_deg: 3.0
     jpeg_quality: 60
   severe:
-    target_dpi: 80          # 72-90 DPI old scan / phone capture
+    target_dpi: 80          # 72-90 DPI aged scan / handheld phone degradation
     max_rotation_deg: 7.0
     gaussian_blur_kernel: 3
     noise_sigma: 14.0
     jpeg_quality: 35
 
 retrieval:
-  top_k: 5
-  chunk_size_tokens: 512
-  chunk_overlap_tokens: 64
+  top_k: 20
+  chunk_size_words: 384
+  chunk_overlap_words: 64
   bge_model: "BAAI/bge-m3"
-  colqwen_model: "vidore/colqwen2-v1.0"
+  vlm_ocr_model: "Qwen/Qwen2.5-VL-3B-Instruct"
+  colqwen_model: "vidore/colqwen2.5-v0.2"
   colqwen_load_in_4bit: true
   rrf:
     k: 60
-    default_weight_p2: 0.4
-    ablation_weights_p2: [0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
-    adaptive_w_min: 0.15
-    adaptive_w_max: 0.55
+    ablation_weights_ocr: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+    adaptive_w_min_grid: [0.10, 0.15, 0.20, 0.25]
+    adaptive_w_max_grid: [0.45, 0.55, 0.65, 0.75]
 
 generation:
-  model: "gemini-2.5-flash"
+  open_model: "Qwen/Qwen2.5-VL-3B-Instruct"
+  api_model: "gemini-2.5-flash"
   top_k_context: 3
   temperature: 0.0
-  max_output_tokens: 512
+  max_output_tokens: 256
 
 evaluation:
   anls_threshold: 0.5
   judge_model: "gemini-2.5-flash"
+  human_audit_samples: 100
+  bootstrap_resamples: 5000
+  alpha: 0.05

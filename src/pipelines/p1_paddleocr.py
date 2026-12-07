@@ -21,7 +21,7 @@ from typing import Any
 
 from tqdm import tqdm
 
-from src.eval.qa_metrics import vietnamese_diacritic_error_rate
+from src.eval.qa_metrics import ocr_quality_metrics
 from src.pipelines.common import (
     BGEM3Retriever,
     evaluate_ranking_records,
@@ -164,22 +164,22 @@ def compute_der_summary(
     degraded_texts_by_level: dict[str, dict[str, str]],
     out_csv: Path,
 ) -> list[dict[str, Any]]:
-    """Compute Vietnamese Diacritic Error Rate (DER) on Mild/Severe vs Clean OCR."""
+    """Compute Vietnamese OCR quality metrics (CER, WER, CER no-diacritics, DER) vs Clean."""
     vi_rows = [r for r in corpus_rows if r["language"] == "vi"]
     summary_rows: list[dict[str, Any]] = []
 
     for level, deg_texts in degraded_texts_by_level.items():
-        by_ds: dict[str, list[float]] = {}
-        all_scores: list[float] = []
+        by_ds: dict[str, list[dict[str, float]]] = {}
+        all_scores: list[dict[str, float]] = []
         for r in vi_rows:
             iid = r["image_id"]
             ref = clean_texts.get(iid, "")
             hyp = deg_texts.get(iid, "")
             if not ref.strip():
                 continue
-            der = vietnamese_diacritic_error_rate(ref, hyp)
-            by_ds.setdefault(r["source_dataset"], []).append(der)
-            all_scores.append(der)
+            m = ocr_quality_metrics(ref, hyp)
+            by_ds.setdefault(r["source_dataset"], []).append(m)
+            all_scores.append(m)
 
         for ds, vals in sorted(by_ds.items()):
             summary_rows.append(
@@ -188,7 +188,12 @@ def compute_der_summary(
                     "level": level,
                     "scope": ds,
                     "num_images": len(vals),
-                    "mean_der": round(sum(vals) / max(1, len(vals)), 4),
+                    "mean_cer": round(sum(x["cer"] for x in vals) / len(vals), 4),
+                    "mean_wer": round(sum(x["wer"] for x in vals) / len(vals), 4),
+                    "mean_cer_no_diacritics": round(
+                        sum(x["cer_no_diacritics"] for x in vals) / len(vals), 4
+                    ),
+                    "mean_der": round(sum(x["der"] for x in vals) / len(vals), 4),
                 }
             )
         if all_scores:
@@ -198,7 +203,12 @@ def compute_der_summary(
                     "level": level,
                     "scope": "all_vi",
                     "num_images": len(all_scores),
-                    "mean_der": round(sum(all_scores) / len(all_scores), 4),
+                    "mean_cer": round(sum(x["cer"] for x in all_scores) / len(all_scores), 4),
+                    "mean_wer": round(sum(x["wer"] for x in all_scores) / len(all_scores), 4),
+                    "mean_cer_no_diacritics": round(
+                        sum(x["cer_no_diacritics"] for x in all_scores) / len(all_scores), 4
+                    ),
+                    "mean_der": round(sum(x["der"] for x in all_scores) / len(all_scores), 4),
                 }
             )
 

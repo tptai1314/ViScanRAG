@@ -1,9 +1,11 @@
-# Checklist Kế hoạch Hoàn thành Bài báo: ViScanRAG (TAIMMA 2027)
+# Checklist Kế hoạch Hoàn thành Bài báo: ViScanRAG v2.0 (TAIMMA 2027)
 
-- **Đề tài:** *ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Documents*
-- **Nguyên tắc dữ liệu:** Sử dụng **100% bộ dữ liệu có bài báo phản biện đã công bố** (chuyển đổi sang chuẩn Retrieval-QA giống *ViDoRe* / *VisRAG* ICLR 2025), **không dùng dữ liệu tự thu thập hay nguồn chưa xác thực**.
-- **Mục tiêu:** Hội nghị quốc tế **TAIMMA 2027** (8–10 trang, kỷ yếu dự kiến **Springer CCIS** — xác minh CFP & deadline tại `taimma-conf.org`).
-- **Hạ tầng tối ưu:** GPU T4 16GB (Google Colab / Kaggle miễn phí) + `Gemini 2.5 Flash API`.
+- **Đề tài:** *ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images*
+- **Định vị:** **Benchmark + Phân tích Thực nghiệm** (Fusion P4 là đóng góp thực nghiệm bổ trợ, tune 100% trên `Dev 30%`, báo cáo trên `Test 70%`).
+- **Quy mô v2.0 (`seed=42`):** `500 ảnh / 200 QA` mỗi miền (`ViOCRVQA`, `ViInfographicVQA`, `ViTextVQA`, đối chứng cùng miền `ViDoRe InfoVQA` — đủ 3 mức `Clean/Mild/Severe`, 3 seeds nhiễu) + tập phụ ảnh chụp thật `MC-OCR 2021` (IEEE-RIVF 2021).
+- **Trạng thái mã nguồn v2.0:** Đã hoàn thiện & kiểm thử pass 100% (`25` file Python + `test_end_to_end_mock.py` + `22` trích dẫn `references.bib` + `run_viscanrag_t4.ipynb` kèm **smoke-test 20 ảnh thật trên T4**).
+- **Mục tiêu:** Hội nghị quốc tế **TAIMMA 2027** (8–10 trang, kỷ yếu dự kiến **Springer CCIS** — xác minh CFP & double-blind tại `taimma-conf.org`).
+- **Hạ tầng tối ưu:** GPU T4 16GB (`float16`, Google Colab / Kaggle) + `Qwen2.5-VL-3B-Instruct` (mã nguồn mở) + `Gemini 2.5 Flash` (Cross-Family Judge).
 
 ---
 

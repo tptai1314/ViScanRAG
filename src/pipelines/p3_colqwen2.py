@@ -1,14 +1,16 @@
-"""Pipeline P3: OCR-Free Visual Retrieval (ColQwen2 4-bit on GPU T4 16GB).
+"""Pipeline P3: OCR-Free Visual Retrieval (ColQwen2.5-v0.2 / ColQwen2, 4-bit NF4 on T4).
 
-Features:
-  - Loads `vidore/colqwen2-v1.0` with 4-bit NF4 quantization (`bitsandbytes`) for 16GB T4
-  - Encodes document page images in small batches and caches multi-vector embeddings
-    to `artifacts_cache/colqwen2_p3/{level}_doc_embs.pt`
-  - Computes MaxSim scores (`processor.score_multi_vector`) within each language pool
-  - Logs peak GPU VRAM (MB), indexing time (s/image), and query latency (ms/query)
+Features (v2.0):
+  - Supports `vidore/colqwen2.5-v0.2` (Qwen2.5-VL-3B backbone, dynamic resolution)
+    with graceful fallback to `ColQwen2` for legacy checkpoints
+  - Strictly uses `torch.float16` (safe on Turing T4 16GB which lacks native `bf16`)
+  - Searches within each dataset pool (500 imgs per domain) for domain-matched EN vs. VI
+  - Built-in `--quant-audit-n 100` mode comparing FP16 vs. 4-bit NF4 retrieval rankings
+    (NDCG@5 delta + mean Spearman rank correlation) to verify quantization fidelity
 
 Usage:
     python -m src.pipelines.p3_colqwen2 --config configs/experiment.yaml --levels clean mild severe
+    python -m src.pipelines.p3_colqwen2 --config configs/experiment.yaml --quant-audit-n 100
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
+from scipy.stats import spearmanr
 from tqdm import tqdm
 
 from src.pipelines.common import (
@@ -33,10 +36,17 @@ from src.pipelines.common import (
 )
 
 
-def load_colqwen2(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
+def load_colqwen(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
     import torch
-    from colpali_engine.models import ColQwen2, ColQwen2Processor
     from transformers import BitsAndBytesConfig
+
+    is_v25 = "2.5" in model_name or "2_5" in model_name
+    if is_v25:
+        from colpali_engine.models import ColQwen2_5 as ModelCls
+        from colpali_engine.models import ColQwen2_5_Processor as ProcCls
+    else:
+        from colpali_engine.models import ColQwen2 as ModelCls
+        from colpali_engine.models import ColQwen2Processor as ProcCls
 
     quant_cfg = None
     if load_in_4bit and torch.cuda.is_available():
@@ -47,13 +57,13 @@ def load_colqwen2(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]
             bnb_4bit_use_double_quant=True,
         )
 
-    model = ColQwen2.from_pretrained(
+    model = ModelCls.from_pretrained(
         model_name,
         torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
         device_map="auto" if torch.cuda.is_available() else "cpu",
         quantization_config=quant_cfg,
     ).eval()
-    processor = ColQwen2Processor.from_pretrained(model_name)
+    processor = ProcCls.from_pretrained(model_name)
     return model, processor
 
 
@@ -63,16 +73,17 @@ def encode_documents(
     corpus_rows: list[dict[str, Any]],
     pages_dir: Path,
     level: str,
-    cache_file: Path,
+    cache_file: Path | None,
     batch_size: int = 2,
 ) -> tuple[list[str], list[Any], dict[str, float]]:
     import torch
 
-    if cache_file.exists():
+    if cache_file and cache_file.exists():
         payload = torch.load(cache_file, map_location="cpu", weights_only=False)
         return payload["image_ids"], payload["embeddings"], payload["timing"]
 
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    if cache_file:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
 
@@ -81,7 +92,7 @@ def encode_documents(
     t0 = time.perf_counter()
 
     for start in tqdm(
-        range(0, len(corpus_rows), batch_size), desc=f"P3 ColQwen2 encode [{level}]"
+        range(0, len(corpus_rows), batch_size), desc=f"P3 ColQwen encode [{level}]"
     ):
         batch_rows = corpus_rows[start : start + batch_size]
         pil_imgs = []
@@ -112,14 +123,15 @@ def encode_documents(
         "index_sec_per_image": round(elapsed / max(1, len(corpus_rows)), 4),
         "peak_vram_mb": peak_vram_mb,
     }
-    torch.save(
-        {"image_ids": image_ids, "embeddings": doc_embs, "timing": timing},
-        cache_file,
-    )
+    if cache_file:
+        torch.save(
+            {"image_ids": image_ids, "embeddings": doc_embs, "timing": timing},
+            cache_file,
+        )
     return image_ids, doc_embs, timing
 
 
-def retrieve_colqwen2(
+def retrieve_colqwen(
     model: Any,
     processor: Any,
     corpus_rows: list[dict[str, Any]],
@@ -128,21 +140,21 @@ def retrieve_colqwen2(
     qa_rows: list[dict[str, Any]],
     query_batch_size: int = 8,
     top_k: int = 20,
-    within_language: bool = True,
+    within_dataset: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, float]]:
     import torch
 
     id_to_idx = {iid: idx for idx, iid in enumerate(image_ids)}
-    lang_to_ids: dict[str, list[str]] = defaultdict(list)
+    ds_to_ids: dict[str, list[str]] = defaultdict(list)
     for row in corpus_rows:
         if row["image_id"] in id_to_idx:
-            lang_to_ids[row["language"]].append(row["image_id"])
+            ds_to_ids[row["source_dataset"]].append(row["image_id"])
 
     t0 = time.perf_counter()
     query_embs: list[Any] = []
     questions = [q["question"] for q in qa_rows]
     for start in tqdm(
-        range(0, len(questions), query_batch_size), desc="P3 ColQwen2 queries"
+        range(0, len(questions), query_batch_size), desc="P3 ColQwen queries"
     ):
         batch_q = questions[start : start + query_batch_size]
         q_in = processor.process_queries(batch_q).to(model.device)
@@ -152,19 +164,17 @@ def retrieve_colqwen2(
             query_embs.append(vec.to(dtype=torch.float16, device="cpu"))
         del q_in, q_out
 
-    # Score within each language group using MaxSim
     ranking_records: list[dict[str, Any]] = []
-    if within_language:
-        q_by_lang: dict[str, list[int]] = defaultdict(list)
+    if within_dataset:
+        q_by_ds: dict[str, list[int]] = defaultdict(list)
         for qi, q in enumerate(qa_rows):
-            q_by_lang[q["language"]].append(qi)
+            q_by_ds[q["source_dataset"]].append(qi)
 
         scores_by_qidx: dict[int, list[tuple[str, float]]] = {}
-        for lang, q_idxs in q_by_lang.items():
-            cand_ids = lang_to_ids[lang]
+        for ds, q_idxs in q_by_ds.items():
+            cand_ids = ds_to_ids[ds]
             cand_embs = [doc_embs[id_to_idx[iid]] for iid in cand_ids]
             sub_q_embs = [query_embs[qi] for qi in q_idxs]
-            # Shape: (len(sub_q_embs), len(cand_embs))
             score_mat = processor.score_multi_vector(sub_q_embs, cand_embs)
             for local_i, qi in enumerate(q_idxs):
                 row_scores = score_mat[local_i].tolist()
@@ -181,6 +191,7 @@ def retrieve_colqwen2(
             ranking_records.append(
                 {
                     "qid": q["qid"],
+                    "split": q.get("split", "test"),
                     "source_dataset": q["source_dataset"],
                     "language": q["language"],
                     "evidence_images": q["evidence_images"],
@@ -201,6 +212,7 @@ def retrieve_colqwen2(
             ranking_records.append(
                 {
                     "qid": q["qid"],
+                    "split": q.get("split", "test"),
                     "source_dataset": q["source_dataset"],
                     "language": q["language"],
                     "evidence_images": q["evidence_images"],
@@ -216,14 +228,84 @@ def retrieve_colqwen2(
     return ranking_records, timing
 
 
+def run_quantization_audit(
+    cfg: dict[str, Any],
+    corpus_rows: list[dict[str, Any]],
+    qa_rows: list[dict[str, Any]],
+    n_images: int = 100,
+) -> dict[str, Any]:
+    """Compare FP16 vs. 4-bit NF4 on a 100-image subset to validate quantization fidelity."""
+    import torch
+
+    pages_dir = Path(cfg["paths"]["pages_dir"])
+    results_dir = Path(cfg["paths"]["results_dir"])
+    model_name = cfg["retrieval"]["colqwen_model"]
+
+    sub_corpus = [r for r in corpus_rows if r["language"] == "vi"][:n_images]
+    sub_ids = {r["image_id"] for r in sub_corpus}
+    sub_qa = [q for q in qa_rows if any(e in sub_ids for e in q["evidence_images"])]
+
+    results_by_mode: dict[str, list[dict[str, Any]]] = {}
+    vram_by_mode: dict[str, float] = {}
+
+    for mode, use_4bit in (("fp16", False), ("nf4_4bit", True)):
+        model, proc = load_colqwen(model_name, load_in_4bit=use_4bit)
+        img_ids, embs, t_idx = encode_documents(
+            model, proc, sub_corpus, pages_dir, "clean", cache_file=None, batch_size=2
+        )
+        recs, _ = retrieve_colqwen(
+            model, proc, sub_corpus, img_ids, embs, sub_qa, top_k=len(sub_corpus), within_dataset=False
+        )
+        results_by_mode[mode] = recs
+        vram_by_mode[mode] = t_idx["peak_vram_mb"]
+        del model, proc
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    ev_fp16 = evaluate_ranking_records(results_by_mode["fp16"])["all"]
+    ev_4bit = evaluate_ranking_records(results_by_mode["nf4_4bit"])["all"]
+
+    # Rank correlation across queries
+    fp16_by_q = {r["qid"]: {it["image_id"]: it["score"] for it in r["results"]} for r in results_by_mode["fp16"]}
+    nf4_by_q = {r["qid"]: {it["image_id"]: it["score"] for it in r["results"]} for r in results_by_mode["nf4_4bit"]}
+    rhos = []
+    for qid in fp16_by_q:
+        common = sorted(set(fp16_by_q[qid]) & set(nf4_by_q[qid]))
+        if len(common) >= 5:
+            rho, _ = spearmanr([fp16_by_q[qid][i] for i in common], [nf4_by_q[qid][i] for i in common])
+            rhos.append(float(rho))
+
+    report = {
+        "model": model_name,
+        "num_images": len(sub_corpus),
+        "num_queries": len(sub_qa),
+        "fp16_metrics": ev_fp16,
+        "nf4_4bit_metrics": ev_4bit,
+        "ndcg5_abs_diff": round(abs(ev_fp16["ndcg@5"] - ev_4bit["ndcg@5"]), 4),
+        "mean_score_spearman_rho": round(sum(rhos) / max(1, len(rhos)), 4),
+        "vram_mb": vram_by_mode,
+    }
+    results_dir.mkdir(parents=True, exist_ok=True)
+    out_path = results_dir / "p3_quantization_audit.json"
+    out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(f"[DONE] Quantization audit saved -> {out_path}")
+    return report
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run Pipeline P3 (ColQwen2 4-bit).")
+    parser = argparse.ArgumentParser(description="Run Pipeline P3 (ColQwen2.5-v0.2 4-bit).")
     parser.add_argument("--config", default="configs/experiment.yaml")
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument("--batch-size", type=int, default=2)
     parser.add_argument("--query-batch-size", type=int, default=8)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument(
+        "--quant-audit-n",
+        type=int,
+        default=0,
+        help="If >0, run FP16 vs 4-bit NF4 fidelity audit on N clean Vietnamese images.",
+    )
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -232,6 +314,11 @@ def main() -> None:
 
     corpus_rows = load_corpus(cfg["paths"]["corpus_file"])
     qa_rows = load_qa(cfg["paths"]["qa_file"])
+
+    if args.quant_audit_n > 0:
+        run_quantization_audit(cfg, corpus_rows, qa_rows, n_images=args.quant_audit_n)
+        return
+
     active_corpus = corpus_rows[: args.limit] if args.limit else corpus_rows
     active_ids = {r["image_id"] for r in active_corpus}
     active_qa = [
@@ -239,11 +326,13 @@ def main() -> None:
     ]
 
     model_name = cfg["retrieval"]["colqwen_model"]
-    use_4bit = bool(cfg["retrieval"].get("colqwen_load_in_4bit", True)) and not args.no_4bit
-    model, processor = load_colqwen2(model_name, load_in_4bit=use_4bit)
+    use_4bit = (
+        bool(cfg["retrieval"].get("colqwen_load_in_4bit", True)) and not args.no_4bit
+    )
+    model, processor = load_colqwen(model_name, load_in_4bit=use_4bit)
 
     for level in args.levels:
-        emb_cache = cache_dir / "colqwen2_p3" / f"{level}_doc_embs.pt"
+        emb_cache = cache_dir / "colqwen25_p3" / f"{level}_doc_embs.pt"
         img_ids, doc_embs, idx_timing = encode_documents(
             model=model,
             processor=processor,
@@ -253,7 +342,7 @@ def main() -> None:
             cache_file=emb_cache,
             batch_size=args.batch_size,
         )
-        records, q_timing = retrieve_colqwen2(
+        records, q_timing = retrieve_colqwen(
             model=model,
             processor=processor,
             corpus_rows=active_corpus,
@@ -262,20 +351,20 @@ def main() -> None:
             qa_rows=active_qa,
             query_batch_size=args.query_batch_size,
             top_k=20,
-            within_language=True,
+            within_dataset=True,
         )
         rank_path = cache_dir / f"rankings_p3_{level}.jsonl"
         save_rankings(records, rank_path)
 
-        metrics = evaluate_ranking_records(records)
+        metrics = evaluate_ranking_records(records, split="test")
         meta = {
-            "pipeline": "p3_colqwen2",
+            "pipeline": "p3_colqwen25",
             "level": level,
             "model": model_name,
             "load_in_4bit": use_4bit,
             "index_timing": idx_timing,
             "query_timing": q_timing,
-            "metrics": metrics,
+            "metrics_test": metrics,
         }
         (cache_dir / f"metrics_p3_{level}.json").write_text(
             json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8"

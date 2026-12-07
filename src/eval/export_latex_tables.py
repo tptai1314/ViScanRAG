@@ -20,12 +20,26 @@ from typing import Any
 
 PIPELINE_DISPLAY = {
     "p1": "P1 (PaddleOCR + BGE-M3)",
-    "p2": "P2 (Docling + BGE-M3)",
-    "p3": "P3 (ColQwen2 4-bit)",
-    "p4": "P4 (Hybrid RRF, Fixed)",
+    "p2": "P2a (Docling/RapidOCR + BGE-M3)",
+    "p2b": "P2b (Qwen2.5-VL OCR + BGE-M3)",
+    "p3": "P3 (ColQwen2.5 4-bit)",
+    "combsum_minmax": "Fusion: CombSUM (Min-Max)",
+    "combsum_zscore": "Fusion: CombSUM (Z-Score)",
+    "p4": "P4 (Weighted RRF, Fixed)",
+    "p4_oracle_level": "P4 (Oracle-by-Level RRF)",
     "p4_adaptive": "P4-Adaptive (Quality-Aware RRF)",
 }
-PIPELINE_ORDER = ["p1", "p2", "p3", "p4", "p4_adaptive"]
+PIPELINE_ORDER = [
+    "p1",
+    "p2",
+    "p2b",
+    "p3",
+    "combsum_minmax",
+    "combsum_zscore",
+    "p4",
+    "p4_oracle_level",
+    "p4_adaptive",
+]
 
 
 def _read_csv(path: Path) -> list[dict[str, Any]]:
@@ -78,7 +92,8 @@ def export_main_table(results_dir: Path, out_dir: Path) -> Path | None:
             and r["pipeline_b"] in ("p1", "p2", "p3")
         ]
         if p4_vs_singles and all(
-            str(r["significant_005"]).lower() == "true" and float(r["delta_a_minus_b"]) > 0
+            str(r.get("significant_holm_005", r.get("significant_005", "false"))).lower() == "true"
+            and float(r["delta_a_minus_b"]) > 0
             for r in p4_vs_singles
         ):
             sig_p4_levels.add(lvl)

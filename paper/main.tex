@@ -15,8 +15,8 @@
 
 \newcommand{\tbd}[1]{\textcolor{red}{[TBD: #1]}}
 
-\title{\textbf{ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Documents}}
-\author{Anonymous Authors\\ \small (Double-Blind Submission for TAIMMA 2027)}
+\title{\textbf{ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images}}
+\author{Anonymous Authors\\ \small (Double-Blind Submission for TAIMMA 2027 --- Code: \texttt{anonymous-repo-url})}
 \date{}
 
 \begin{document}
@@ -46,8 +46,10 @@ To address these gaps, we investigate three research questions:
 \paragraph{OCR-Based vs. OCR-Free Multimodal RAG.}
 Conventional document RAG pipelines convert page images to plain text or layout-preserving Markdown (e.g., Docling~\cite{livathinos2024docling}) before indexing with multilingual dense encoders such as BGE-M3~\cite{chen2024bgem3}. Conversely, ColPali~\cite{faysse2025colpali} and VisRAG~\cite{yu2025visrag} eliminate OCR by projecting document images into patch-level multi-vector representations matched via MaxSim late interaction. Rank fusion methods such as Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf} offer a training-free way to combine heterogeneous retrievers.
 
+Recent studies have begun quantifying cascading OCR errors in RAG (OHRBench~\cite{zhang2025ohrbench}) and cross-lingual visual retrieval (ViDoRe v2~\cite{mace2025vidorev2}), building on foundational RAG~\cite{lewis2020rag}, lexical BM25~\cite{robertson2009bm25}, and score/rank fusion methods~\cite{fox1994combsum,cormack2009rrf}. Meanwhile, modern open-source VLMs such as Qwen2.5-VL~\cite{bai2025qwen25vl} and 4-bit NF4 quantization~\cite{dettmers2023qlora} enable both stronger VLM-based OCR and accessible visual retrieval (\texttt{ColQwen2.5}).
+
 \paragraph{Vietnamese Visual-Text Benchmarks.}
-Recent Vietnamese benchmarks span book-cover typography (ViOCRVQA~\cite{pham2025viocrvqa}), scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), and data-rich infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}), alongside Vietnamese VLMs~\cite{doan2024vintern}. ViScanRAG builds strictly on the published test splits of these benchmarks to evaluate full retrieval-augmented robustness under controlled scan noise.
+Recent Vietnamese benchmarks span book-cover typography (ViOCRVQA~\cite{pham2025viocrvqa}), scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), data-rich infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}), and real smartphone-captured receipts (MC-OCR 2021~\cite{vu2021mcocr}), alongside Vietnamese VLMs~\cite{doan2024vintern}. For domain-matched cross-lingual control, we pair ViInfographicVQA against English InfographicVQA~\cite{mathew2022infographicvqa} in ViDoRe~\cite{faysse2025colpali}, evaluating with ANLS~\cite{biten2019stvqa}, Holm--Bonferroni multiple-comparison correction~\cite{holm1979simple}, and Cohen's $\kappa$~\cite{cohen1960kappa}.
 
 \section{ViScanRAG Benchmark and Methodology}
 
