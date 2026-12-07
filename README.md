@@ -7,24 +7,25 @@
 
 Các benchmark Multimodal RAG hàng đầu hiện nay (như **ViDoRe**, **DocVQA**) chủ yếu đánh giá trên tài liệu **tiếng Anh sạch**, khiến cộng đồng mặc định rằng truy xuất trực tiếp bằng ảnh (OCR-free như ColPali/ColQwen2) luôn vượt trội hơn OCR-based.
 
-**ViScanRAG** là khung thực nghiệm sử dụng **100% các bộ dữ liệu học thuật đã công bố** để đánh giá độ bền của các kiến trúc Multimodal RAG trên **tài liệu & ảnh chứa chữ tiếng Việt** (đặc thù dấu thanh, nhiều font chữ, biểu đồ/infographic và hóa đơn chụp thực tế) dưới **3 mức độ suy giảm bản scan có kiểm soát (`Clean → Mild → Severe`)**, đồng thời đề xuất cơ chế **Hybrid Fusion (RRF)** tối ưu giữa độ chính xác, độ trễ và chi phí.
+**ViScanRAG** là khung thực nghiệm sử dụng **100% các bộ dữ liệu học thuật đã công bố bài báo** để đánh giá độ bền của các kiến trúc Multimodal RAG trên **tài liệu & ảnh chứa chữ tiếng Việt** (đặc thù dấu thanh, nhiều font chữ, biểu đồ/infographic và chữ trên nền tự nhiên) dưới **3 mức độ suy giảm bản scan có kiểm soát (`Clean → Mild → Severe`)**, đồng thời đề xuất cơ chế **Hybrid Fusion (RRF)** tối ưu giữa độ chính xác, độ trễ và chi phí.
 
 ### Câu hỏi nghiên cứu (Research Questions)
 - **RQ1 (Hiệu năng gốc):** Trên ảnh tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?
 - **RQ2 (Độ bền dưới nhiễu scan):** Khi chất lượng ảnh giảm từ `Clean` → `Mild` → `Severe`, kiến trúc nào giữ phong độ tốt hơn và khoảng cách hiệu năng thay đổi ra sao (kèm đối chứng với tiếng Anh `ViDoRe`)?
-- **RQ3 (Đặc thù nội dung & tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở miền nào (*Văn bản in/font — ViOCRVQA*, *Biểu đồ/Bố cục — ViInfographicVQA*, *Scene text — ViTextVQA*, *Hóa đơn chụp thật — MC-OCR 2021*), và tỷ lệ lỗi do **mất dấu tiếng Việt (`DER`)** chiếm bao nhiêu?
+- **RQ3 (Đặc thù nội dung & tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở miền nào (*Văn bản in/font — ViOCRVQA*, *Biểu đồ/Bố cục — ViInfographicVQA*, *Scene text — ViTextVQA*), và tỷ lệ lỗi do **mất dấu tiếng Việt (`DER`)** chiếm bao nhiêu?
 
 ---
 
-## Bộ dữ liệu 100% Công bố (Published Benchmarks)
+## Bộ dữ liệu 100% Công bố (Peer-Reviewed Published Benchmarks)
 
-| Vai trò | Dataset đã công bố | Nguồn công khai | Quy mô dùng cho RAG Benchmark |
+| Vai trò | Dataset & Bài báo công bố | Nguồn chính thức của tác giả | Quy mô dùng trong ViScanRAG |
 | :--- | :--- | :--- | :--- |
-| **Miền 1: Văn bản & Font in ấn** | **ViOCRVQA** *(UIT, 2024)* | `nhonhoccode/ViOCRVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
-| **Miền 2: Biểu đồ, Bảng & Bố cục** | **ViInfographicVQA** *(UIT, 2024/2025)* | `duytranus/ViInfographicVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
-| **Miền 3: Chữ nền phức tạp** | **ViTextVQA** *(UIT, 2024)* | `nhonhoccode/ViTextVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
-| **Miền 4: Nhiễu chụp thật (Sim-to-Real)** | **MC-OCR 2021** *(RIVF 2021)* | `DThai/mcocr` | 50–100 hóa đơn chụp điện thoại thật (không giả lập nhiễu) |
-| **Đối chứng tiếng Anh (Control)** | **ViDoRe DocVQA** *(ICLR 2025)* | `vidore/docvqa_test_subsampled` | 100 mẫu Clean vs. Severe để đo chênh lệch tụt hiệu năng EN vs. VI |
+| **Miền 1: Văn bản & Font in ấn** | **ViOCRVQA** *(Multimedia Systems, Springer 2025 — UIT, `DOI: 10.1007/s00530-025-01696-7`)* | `qhnhynmm/ViOCRVQA-Dataset` / `huyhuy123/ViOCRVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
+| **Miền 2: Biểu đồ, Bảng & Bố cục** | **ViInfographicVQA** *(AAAIW 2026 — AI VIETNAM Lab & NEU, `arXiv:2512.12424`)* | `duytranus/ViInfographicVQA` / `duongtruongbinh/ViInfographicVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
+| **Miền 3: Chữ nền phức tạp** | **ViTextVQA** *(Expert Systems with Applications, Elsevier 2025 — UIT, `DOI: 10.1016/j.eswa.2025.130839`)* | `minhquan6203/ViTextVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
+| **Đối chứng tiếng Anh (Control)** | **ViDoRe DocVQA** *(ICLR 2025 / WACV 2021)* | `vidore/docvqa_test_subsampled` | 100 ảnh `test` + 100 QA gốc (`Clean → Severe`) |
+
+*Tổng cộng: **550 ảnh corpus** và **280 câu hỏi QA** (`seed=42`), 100% từ tập `test` của các bộ dữ liệu có bài báo công bố chính thức.*
 
 ### 4 Pipelines Thực nghiệm
 - **P1 (Traditional OCR):** `PaddleOCR (vi)` + `BGE-M3`

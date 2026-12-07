@@ -24,21 +24,20 @@ Tuy nhiên, trong bối cảnh **tiếng Việt**, vẫn tồn tại hai khoản
 ## 3. Câu hỏi nghiên cứu (Research Questions)
 - **RQ1 (Hiệu năng gốc):** Trên ảnh tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?
 - **RQ2 (Độ bền dưới nhiễu scan):** Khi chất lượng ảnh suy giảm theo 3 mức `Clean → Mild → Severe`, kiến trúc nào giữ hiệu năng ổn định hơn và tiếng Việt bị tụt mạnh hơn tiếng Anh (`ViDoRe`) bao nhiêu phần trăm?
-- **RQ3 (Đặc thù miền nội dung & lỗi tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở loại nội dung nào (*văn bản in, biểu đồ/bố cục, scene text, hóa đơn chụp thật*), tỷ lệ lỗi dấu tiếng Việt (`DER`) chiếm bao nhiêu, và kiến trúc **Hybrid RRF** có khắc phục được điểm yếu của từng nhánh đơn lẻ hay không?
+- **RQ3 (Đặc thù miền nội dung & lỗi tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở loại nội dung nào (*văn bản in, biểu đồ/bố cục, scene text*), tỷ lệ lỗi dấu tiếng Việt (`DER`) chiếm bao nhiêu, và kiến trúc **Hybrid RRF** có khắc phục được điểm yếu của từng nhánh đơn lẻ hay không?
 
 ---
 
-## 4. Thiết kế Dữ liệu (100% từ các Dataset đã công bố)
-Để đảm bảo tính khách quan và khả năng tái lập cao (không dùng dữ liệu tự thu thập), em áp dụng quy trình chuyển đổi chuẩn VQA → Multimodal RAG (tương tự *ViDoRe* / *VisRAG*) trên tập `test` của **5 bộ dữ liệu đã công bố**, cố định `seed=42`:
+## 4. Thiết kế Dữ liệu (100% từ các Dataset đã công bố bài báo)
+Để đảm bảo tính khách quan và khả năng tái lập cao (không dùng dữ liệu tự thu thập hay nguồn chưa qua phản biện), em áp dụng quy trình chuyển đổi chuẩn VQA → Multimodal RAG (tương tự *ViDoRe* / *VisRAG*) trên tập `test` của **4 bộ dữ liệu đã công bố chính thức**, cố định `seed=42`:
 
-| Dataset công bố | Vai trò / Miền nội dung | Số ảnh Corpus | Số câu hỏi QA | Chế độ nhiễu |
+| Dataset công bố (Paper chính thức) | Vai trò / Miền nội dung | Số ảnh Corpus | Số câu hỏi QA | Chế độ nhiễu |
 | :--- | :--- | :---: | :---: | :--- |
-| **ViOCRVQA** *(UIT, 2024)* | Văn bản in & đa dạng font tiếng Việt | 150 | 60 | `Clean → Mild → Severe` |
-| **ViInfographicVQA** *(UIT, 2024/2025)* | Biểu đồ, bảng biểu & bố cục phức tạp | 150 | 60 | `Clean → Mild → Severe` |
-| **ViTextVQA** *(UIT, 2024)* | Chữ tiếng Việt trên nền tự nhiên | 150 | 60 | `Clean → Mild → Severe` |
-| **MC-OCR 2021** *(RIVF 2021)* | Hóa đơn chụp điện thoại thật *(Sim-to-Real)* | 23 | 23 | Giữ nguyên ảnh thật |
-| **ViDoRe DocVQA** *(ICLR 2025)* | Tài liệu PDF tiếng Anh *(Control EN vs. VI)* | 100 | 100 | `Clean → Severe` |
-| **Tổng cộng** | | **573** | **303** | |
+| **ViOCRVQA** *(Multimedia Systems 2025, UIT)* | Văn bản in & đa dạng font tiếng Việt | 150 | 60 | `Clean → Mild → Severe` |
+| **ViInfographicVQA** *(AAAIW 2026, AI VIETNAM Lab & NEU)* | Biểu đồ, bảng biểu & bố cục phức tạp | 150 | 60 | `Clean → Mild → Severe` |
+| **ViTextVQA** *(Expert Systems with Applications 2025, UIT)* | Chữ tiếng Việt trên nền tự nhiên | 150 | 60 | `Clean → Mild → Severe` |
+| **ViDoRe DocVQA** *(ICLR 2025 / WACV 2021)* | Tài liệu PDF tiếng Anh *(Control EN vs. VI)* | 100 | 100 | `Clean → Severe` |
+| **Tổng cộng** | | **550** | **280** | |
 
 - **Mô hình suy giảm bản scan (`Augraphy` + `OpenCV`, cố định seed):**
   - **Clean:** Ảnh gốc chuẩn hóa (200 DPI).
@@ -66,13 +65,13 @@ Tuy nhiên, trong bối cảnh **tiếng Việt**, vẫn tồn tại hai khoản
 
 ## 6. Đóng góp dự kiến & Tiến độ hiện tại
 - **Đóng góp chính:** (1) Bộ thực nghiệm chuẩn hóa đầu tiên đánh giá độ bền OCR-based vs. OCR-free Multimodal RAG cho tiếng Việt dưới nhiễu scan; (2) Phân tích định lượng ngưỡng sụp đổ của OCR, vai trò của dấu thanh (`DER`) và chênh lệch suy giảm tiếng Việt vs. tiếng Anh; (3) Giải pháp **Hybrid RRF** gọn nhẹ cải thiện độ bền trên cả ảnh mờ lẫn bố cục biểu đồ.
-- **Tiến độ đã hoàn thành (Tuần 1):** Đã dựng xong mã nguồn cơ sở trên GitHub (`https://github.com/tptai1314/ViScanRAG`), tải và xác thực đủ 5 bộ dữ liệu công bố, đóng gói hoàn chỉnh **573 ảnh corpus + 303 QA** và sẵn sàng chạy sinh nhiễu + thực nghiệm P1–P4 trong 3 tuần tiếp theo (tổng lộ trình **4 tuần**, chạy trên GPU T4 16GB Colab/Kaggle + Gemini API).
+- **Tiến độ đã hoàn thành (Tuần 1):** Đã dựng xong mã nguồn cơ sở trên GitHub (`https://github.com/tptai1314/ViScanRAG`), tải và xác thực đủ 4 bộ dữ liệu công bố có bài báo phản biện, đóng gói hoàn chỉnh **550 ảnh corpus + 280 QA** và sẵn sàng chạy sinh nhiễu + thực nghiệm P1–P4 trong 3 tuần tiếp theo (tổng lộ trình **4 tuần**, chạy trên GPU T4 16GB Colab/Kaggle + Gemini API).
 
 ---
 
 ## 7. Nội dung xin ý kiến Thầy/Cô
 1. Tên đề tài và phạm vi 3 câu hỏi nghiên cứu (RQ1–RQ3) như trên đã đủ chặt chẽ và phù hợp với hội nghị TAIMMA 2027 chưa ạ?
-2. Việc kết hợp **3 bộ dữ liệu tiếng Việt (có giả lập nhiễu) + MC-OCR 2021 (nhiễu chụp thật) + ViDoRe DocVQA (đối chứng tiếng Anh)** có hợp lý và đủ thuyết phục về mặt dữ liệu không ạ?
+2. Việc kết hợp **3 bộ dữ liệu tiếng Việt đã công bố (`ViOCRVQA`, `ViInfographicVQA`, `ViTextVQA`, giả lập nhiễu `Clean → Mild → Severe`) + `ViDoRe DocVQA` (đối chứng tiếng Anh)** đã đủ thuyết phục về mặt dữ liệu chưa, hay Thầy/Cô đề xuất bổ sung thêm tập ảnh chụp thật (ví dụ bản chính thức của *MC-OCR 2021 — IEEE RIVF 2021*) ạ?
 3. Ở phần đóng góp phương pháp (**P4**), Thầy/Cô khuyên em nên giữ ở mức **Weighted RRF gọn nhẹ + phân tích đánh đổi Accuracy–Latency–Cost**, hay mở rộng thêm cơ chế tự động điều chỉnh trọng số theo độ mờ ảnh (Quality-Aware Adaptive Fusion) ạ?
 
 Em rất mong nhận được góp ý từ Thầy/Cô để triển khai giai đoạn thực nghiệm. Em xin cảm ơn Thầy/Cô!
@@ -90,7 +89,7 @@ Em rất mong nhận được góp ý từ Thầy/Cô để triển khai giai đ
 | **OCR-Free / Vision-First (`P3`)** | Bỏ qua bước OCR; dùng mô hình thị giác–ngôn ngữ (`ColQwen2`) cắt ảnh thành các ô (*patches*), mã hóa trực tiếp thành vector và so khớp với câu hỏi qua cơ chế **MaxSim**. |
 | **Hybrid Fusion / Weighted RRF (`P4`)** | Gộp thứ hạng của `P2` và `P3` bằng công thức **Reciprocal Rank Fusion** có trọng số $w$, tận dụng ưu điểm của cả nhánh OCR lẫn nhánh nhìn ảnh mà không cần huấn luyện lại. |
 | **Scan Degradation** | Giả lập suy giảm chất lượng bản scan/chụp điện thoại (`Clean → Mild → Severe`): hạ độ phân giải (DPI), xoay nghiêng, mờ Gaussian, nén JPEG, nhiễu hạt và bóng đổ. |
-| **Sim-to-Real & Control** | **Sim-to-Real:** kiểm chứng xu hướng nhiễu giả lập trên ảnh chụp điện thoại thật (`MC-OCR 2021`). **Control:** đối chứng với tiếng Anh (`ViDoRe DocVQA`) trong cùng mức nhiễu. |
+| **Control Benchmark (EN vs. VI)** | Tập đối chứng tiếng Anh (`ViDoRe DocVQA`, ICLR 2025) chịu cùng kịch bản suy giảm ảnh để tách biệt mức tụt hiệu năng do đặc thù chữ/dấu tiếng Việt so với tiếng Anh. |
 | **Recall@k & NDCG@5** | **Recall@k:** tỷ lệ câu hỏi tìm được đúng ảnh đáp án trong top $k$. **NDCG@5:** chấm thêm chất lượng thứ hạng (tìm đúng ở vị trí #1 điểm cao hơn #5). |
 | **ANLS & LLM-as-a-Judge** | **ANLS:** đo độ tương đồng chuỗi ký tự với đáp án chuẩn (chuẩn DocVQA). **LLM-as-a-Judge:** dùng `Gemini 2.5 Flash` chấm điểm câu trả lời thang 1–5 (có kiểm tra chéo người chấm). |
 | **DER** (*Diacritic Error Rate*) | Tỷ lệ từ tiếng Việt bị OCR đọc đúng chữ cái gốc nhưng **sai hoặc mất dấu thanh/dấu mũ** (ví dụ *"báo cáo"* → *"bao cao"*). |

@@ -1,12 +1,11 @@
 """Build the 100% published-dataset ViScanRAG benchmark corpus and QA JSONL.
 
-Converts test splits of published benchmarks into a unified Multimodal RAG
-evaluation suite (following the ViDoRe / VisRAG conversion protocol):
-  - ViOCRVQA (Vietnamese typography / book covers)
-  - ViInfographicVQA (Vietnamese charts / tables / visual layouts)
-  - ViTextVQA (Vietnamese scene text)
-  - MC-OCR 2021 (Real-world smartphone-captured Vietnamese receipts, no synthetic noise)
-  - ViDoRe DocVQA (English PDF control benchmark for EN vs. VI degradation comparison)
+Converts test splits of peer-reviewed published benchmarks into a unified
+Multimodal RAG evaluation suite (following the ViDoRe / VisRAG conversion protocol):
+  - ViOCRVQA (Multimedia Systems 2025 — Vietnamese typography / book covers)
+  - ViInfographicVQA (AAAIW 2026 — Vietnamese charts / tables / visual layouts)
+  - ViTextVQA (Expert Systems with Applications 2025 — Vietnamese scene text)
+  - ViDoRe DocVQA (ICLR 2025 / WACV 2021 — English PDF control benchmark)
 
 Usage:
     python -m src.data.build_public_benchmark --config configs/experiment.yaml
@@ -230,71 +229,6 @@ def build_viinfographicvqa_subset(
     return corpus_rows, qa_rows
 
 
-def build_mcocr_real_subset(
-    external_mcocr_dir: Path,
-    out_real_dir: Path,
-    max_images: int,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    dfs = []
-    for split in ("test", "validation", "train"):
-        p = external_mcocr_dir / f"{split}.parquet"
-        if p.exists():
-            dfs.append(pd.read_parquet(p))
-    if not dfs:
-        return [], []
-
-    df = pd.concat(dfs, ignore_index=True).head(max_images)
-    out_dir = out_real_dir / "mcocr_2021"
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    corpus_rows: list[dict[str, Any]] = []
-    qa_rows: list[dict[str, Any]] = []
-
-    for idx, row in tqdm(df.iterrows(), total=len(df), desc="Extracting MC-OCR 2021"):
-        img_obj = row["image"]
-        raw_bytes = img_obj["bytes"] if isinstance(img_obj, dict) else img_obj
-        image_key = f"mcocr_{idx + 1:03d}"
-        out_img = out_dir / f"{image_key}.png"
-        w, h = _save_image_bytes(raw_bytes, out_img)
-
-        corpus_rows.append(
-            {
-                "image_id": image_key,
-                "source_dataset": "mcocr_2021",
-                "domain": "real_receipt",
-                "language": "vi",
-                "degrade": False,
-                "clean_image": out_img.as_posix(),
-                "width": w,
-                "height": h,
-            }
-        )
-
-        try:
-            gt = json.loads(row["ground_truth"]).get("gt_parse", {})
-        except Exception:
-            gt = {}
-
-        so_hd = gt.get("sohoadon")
-        mst = gt.get("MST")
-        tong_tien = gt.get("TongTienAVAT")
-        if so_hd and tong_tien is not None:
-            id_desc = f"số {so_hd}" + (f" (MST {mst})" if mst else "")
-            qa_rows.append(
-                {
-                    "qid": f"mcocr_{len(qa_rows) + 1:03d}",
-                    "source_dataset": "mcocr_2021",
-                    "domain": "real_receipt",
-                    "language": "vi",
-                    "question": f"Tổng tiền thanh toán (đã gồm VAT) trên hóa đơn {id_desc} là bao nhiêu?",
-                    "answer": str(tong_tien),
-                    "evidence_images": [image_key],
-                }
-            )
-
-    return corpus_rows, qa_rows
-
-
 def build_vidore_en_control(
     parquet_file: Path,
     out_clean_dir: Path,
@@ -361,7 +295,6 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
 
     pages_dir = Path(cfg["paths"]["pages_dir"])
     clean_dir = pages_dir / "clean"
-    real_dir = pages_dir / "real_scans"
     corpus_file = Path(cfg["paths"]["corpus_file"])
     qa_file = Path(cfg["paths"]["qa_file"])
     corpus_file.parent.mkdir(parents=True, exist_ok=True)
@@ -406,15 +339,6 @@ def build_all(cfg: dict[str, Any], skip_viinfo_download: bool = False) -> None:
             max_images=int(pb["viinfographicvqa"]["max_images"]),
             max_queries=int(pb["viinfographicvqa"]["max_queries"]),
             rng=rng,
-        )
-        all_corpus.extend(c)
-        all_qa.extend(q)
-
-    if pb["mcocr_2021"]["enabled"]:
-        c, q = build_mcocr_real_subset(
-            external_mcocr_dir=Path(pb["mcocr_2021"]["parquet_file"]).parent,
-            out_real_dir=real_dir,
-            max_images=int(pb["mcocr_2021"]["max_images"]),
         )
         all_corpus.extend(c)
         all_qa.extend(q)

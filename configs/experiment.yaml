@@ -29,11 +29,6 @@ public_benchmark:
     images_zip: "data/external/vitextvqa/images.zip"
     max_images: 150
     max_queries: 60
-  mcocr_2021:
-    enabled: true
-    parquet_file: "data/external/mcocr_2021/test.parquet"
-    max_images: 80
-    degrade: false          # Real-world smartphone capture (Sim-to-Real)
   vidore_docvqa_en:
     enabled: true
     parquet_file: "data/external/vidore_docvqa/test.parquet"

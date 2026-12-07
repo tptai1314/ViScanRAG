@@ -84,11 +84,11 @@ Các hệ thống truy xuất tài liệu đa phương thức không cần OCR (
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
     \item \textbf{RQ1 (Hiệu năng gốc):} Trên ảnh tài liệu tiếng Việt sạch, OCR-free (\texttt{ColQwen2}) có vượt trội hơn OCR-based (\texttt{PaddleOCR} / \texttt{Docling} + \texttt{BGE-M3}) không?
     \item \textbf{RQ2 (Độ bền dưới nhiễu scan):} Khi chất lượng ảnh suy giảm qua 3 mức \texttt{Clean} $\rightarrow$ \texttt{Mild} $\rightarrow$ \texttt{Severe}, kiến trúc nào giữ phong độ ổn định hơn và tiếng Việt tụt hiệu năng mạnh hơn tiếng Anh (\texttt{ViDoRe}) bao nhiêu phần trăm?
-    \item \textbf{RQ3 (Đặc thù miền nội dung \& Hybrid):} Mỗi kiến trúc mạnh/yếu ở loại nội dung nào (\textit{văn bản in, biểu đồ/bố cục, scene text, hóa đơn chụp thật}), tỷ lệ lỗi dấu tiếng Việt (\texttt{DER}) chiếm bao nhiêu, và cơ chế kết hợp \textbf{Hybrid RRF} có khắc phục được điểm yếu của từng nhánh đơn lẻ hay không?
+    \item \textbf{RQ3 (Đặc thù miền nội dung \& Hybrid):} Mỗi kiến trúc mạnh/yếu ở loại nội dung nào (\textit{văn bản in, biểu đồ/bố cục, scene text}), tỷ lệ lỗi dấu tiếng Việt (\texttt{DER}) chiếm bao nhiêu, và cơ chế kết hợp \textbf{Hybrid RRF} có khắc phục được điểm yếu của từng nhánh đơn lẻ hay không?
 \end{itemize}
 
-\section{Thiết kế Dữ liệu (100\% từ các Dataset đã công bố)}
-Để đảm bảo tính khách quan và khả năng tái lập cao (không dùng dữ liệu tự thu thập), đề tài áp dụng quy trình chuyển đổi chuẩn VQA $\rightarrow$ Multimodal RAG (tương tự ViDoRe / VisRAG) trên tập \texttt{test} của \textbf{5 bộ dữ liệu học thuật đã công bố} với hạt giống cố định (\texttt{seed=42}):
+\section{Thiết kế Dữ liệu (100\% từ các Dataset đã công bố bài báo)}
+Để đảm bảo tính khách quan và khả năng tái lập cao (không dùng dữ liệu tự thu thập hay nguồn chưa qua phản biện), đề tài áp dụng quy trình chuyển đổi chuẩn VQA $\rightarrow$ Multimodal RAG (tương tự ViDoRe / VisRAG) trên tập \texttt{test} của \textbf{4 bộ dữ liệu học thuật đã công bố chính thức} với hạt giống cố định (\texttt{seed=42}):
 
 \begin{table}[ht!]
 \centering
@@ -98,13 +98,12 @@ Các hệ thống truy xuất tài liệu đa phương thức không cần OCR (
 \toprule
 Dataset công bố & Vai trò / Miền nội dung & Ảnh Corpus & Câu hỏi QA & Chế độ nhiễu \\
 \midrule
-ViOCRVQA {\normalfont(UIT, 2024)} & Văn bản in \& đa dạng font tiếng Việt & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
-ViInfographicVQA {\normalfont(UIT, 2024)} & Biểu đồ, bảng biểu \& bố cục phức tạp & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
-ViTextVQA {\normalfont(UIT, 2024)} & Chữ tiếng Việt trên nền tự nhiên & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
-MC-OCR 2021 {\normalfont(RIVF 2021)} & Hóa đơn chụp điện thoại thật (\textit{Sim-to-Real}) & 23 & 23 & Giữ nguyên ảnh thật \\
-ViDoRe DocVQA {\normalfont(ICLR 2025)} & Tài liệu PDF tiếng Anh (\textit{Control EN vs. VI}) & 100 & 100 & Clean $\rightarrow$ Severe \\
+ViOCRVQA {\normalfont(Multimedia Syst. 2025, UIT)} & Văn bản in \& đa dạng font tiếng Việt & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViInfographicVQA {\normalfont(AAAIW 2026, AIVN \& NEU)} & Biểu đồ, bảng biểu \& bố cục phức tạp & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViTextVQA {\normalfont(ESWA 2025, UIT)} & Chữ tiếng Việt trên nền tự nhiên & 150 & 60 & Clean $\rightarrow$ Mild $\rightarrow$ Severe \\
+ViDoRe DocVQA {\normalfont(ICLR 2025 / WACV 2021)} & Tài liệu PDF tiếng Anh (\textit{Control EN vs. VI}) & 100 & 100 & Clean $\rightarrow$ Severe \\
 \midrule
-Tổng cộng & \textbf{5 bộ dữ liệu công bố (đã đóng gói sẵn)} & \textbf{573} & \textbf{303} & \\
+Tổng cộng & \textbf{4 bộ dữ liệu có bài báo công bố} & \textbf{550} & \textbf{280} & \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -140,13 +139,13 @@ Tổng cộng & \textbf{5 bộ dữ liệu công bố (đã đóng gói sẵn)} 
 \section{Đóng góp Dự kiến và Tiến độ Hiện tại}
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
     \item \textbf{Đóng góp chính:} (1) Bộ thực nghiệm chuẩn hóa đầu tiên đánh giá độ bền OCR-based vs. OCR-free Multimodal RAG cho tiếng Việt dưới nhiễu scan; (2) Bằng chứng định lượng về ngưỡng sụp đổ OCR, vai trò dấu tiếng Việt (\texttt{DER}) và chênh lệch suy giảm VI vs. EN; (3) Giải pháp Hybrid RRF gọn nhẹ tối ưu giữa độ chính xác và độ trễ.
-    \item \textbf{Tiến độ (Tuần 1/4 đã hoàn thành):} Đã xây dựng khung mã nguồn trên GitHub, tải và xác thực đủ 5 bộ dữ liệu công bố, đóng gói hoàn chỉnh \textbf{573 ảnh corpus + 303 QA}. Dự kiến hoàn tất thực nghiệm P1--P4 và bản thảo 8--10 trang trong \textbf{3 tuần tiếp theo} (sử dụng GPU T4 16GB Colab/Kaggle + Gemini API).
+    \item \textbf{Tiến độ (Tuần 1/4 đã hoàn thành):} Đã xây dựng khung mã nguồn trên GitHub, tải và xác thực đủ 4 bộ dữ liệu có bài báo công bố chính thức, đóng gói hoàn chỉnh \textbf{550 ảnh corpus + 280 QA}. Dự kiến hoàn tất thực nghiệm P1--P4 và bản thảo 8--10 trang trong \textbf{3 tuần tiếp theo} (sử dụng GPU T4 16GB Colab/Kaggle + Gemini API).
 \end{itemize}
 
 \section{Nội dung Xin ý kiến Thầy/Cô}
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
     \item Tên đề tài và phạm vi 3 câu hỏi nghiên cứu (RQ1--RQ3) như trên đã đủ chặt chẽ và phù hợp với tiêu chí hội nghị TAIMMA 2027 chưa ạ?
-    \item Việc kết hợp \textbf{3 bộ dữ liệu tiếng Việt (có giả lập nhiễu) + MC-OCR 2021 (nhiễu chụp thật) + ViDoRe DocVQA (đối chứng tiếng Anh)} có hợp lý và đủ thuyết phục về mặt dữ liệu không ạ?
+    \item Việc kết hợp \textbf{3 bộ dữ liệu tiếng Việt đã công bố (\texttt{ViOCRVQA}, \texttt{ViInfographicVQA}, \texttt{ViTextVQA}, giả lập nhiễu) + \texttt{ViDoRe DocVQA} (đối chứng tiếng Anh)} đã đủ thuyết phục về mặt dữ liệu chưa, hay Thầy/Cô đề xuất bổ sung thêm tập ảnh chụp thật (như bản chính thức của \textit{MC-OCR 2021 --- IEEE RIVF 2021}) ạ?
     \item Ở phần phương pháp đề xuất (\textbf{P4}), Thầy/Cô khuyên em nên giữ ở mức \textbf{Weighted RRF gọn nhẹ kèm phân tích Accuracy--Latency--Cost}, hay mở rộng thêm cơ chế tự động điều chỉnh trọng số theo độ mờ ảnh (\textit{Quality-Aware Adaptive Fusion}) ạ?
 \end{enumerate}
 
@@ -169,7 +168,7 @@ OCR-Based RAG (P1, P2) & Quét chữ từ ảnh thành văn bản (\texttt{Paddl
 OCR-Free / Vision-First (P3) & Bỏ qua bước OCR; dùng mô hình thị giác--ngôn ngữ (\texttt{ColQwen2}) chia ảnh thành các ô (\textit{patches}), mã hóa trực tiếp thành vector và so khớp với câu hỏi qua \textbf{MaxSim}. \\
 Hybrid Fusion / Weighted RRF (P4) & Gộp bảng xếp hạng của P2 và P3 bằng \textbf{Reciprocal Rank Fusion} có trọng số $w$, tận dụng ưu điểm của cả nhánh OCR và nhánh nhìn ảnh mà không cần huấn luyện lại. \\
 Scan Degradation & Giả lập suy giảm chất lượng bản scan/chụp điện thoại (\texttt{Clean} $\rightarrow$ \texttt{Mild} $\rightarrow$ \texttt{Severe}): hạ DPI, xoay nghiêng, mờ Gaussian, nén JPEG, nhiễu hạt và bóng đổ. \\
-Sim-to-Real \& Control & \textbf{Sim-to-Real:} kiểm chứng xu hướng nhiễu giả lập trên ảnh chụp điện thoại thật (\texttt{MC-OCR 2021}). \textbf{Control:} đối chứng với tiếng Anh (\texttt{ViDoRe DocVQA}) ở cùng mức nhiễu. \\
+Control Benchmark (EN vs. VI) & Tập đối chứng tiếng Anh (\texttt{ViDoRe DocVQA}, ICLR 2025) chịu cùng mức suy giảm ảnh để đo riêng độ tụt hiệu năng đặc thù của chữ/dấu tiếng Việt so với tiếng Anh. \\
 Recall@$k$ \& NDCG@5 & \textbf{Recall@$k$:} tỷ lệ câu hỏi tìm đúng ảnh chứa đáp án trong top $k$. \textbf{NDCG@5:} chấm thêm thứ hạng (tìm đúng ở vị trí \#1 đạt điểm cao hơn \#5). \\
 ANLS \& LLM-as-a-Judge & \textbf{ANLS:} đo độ tương đồng chuỗi ký tự với đáp án chuẩn (chuẩn DocVQA). \textbf{LLM-as-a-Judge:} dùng \texttt{Gemini 2.5 Flash} chấm câu trả lời thang 1--5 (đối chiếu người chấm). \\
 DER {\normalfont(Diacritic Error Rate)} & Tỷ lệ từ tiếng Việt bị OCR nhận dạng đúng chữ cái gốc nhưng \textbf{sai hoặc mất dấu thanh/dấu mũ} (ví dụ ``báo cáo'' $\rightarrow$ ``bao cao''). \\
