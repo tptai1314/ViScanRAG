@@ -5,26 +5,33 @@
 
 ## Giới thiệu Dự án
 
-Các benchmark Multimodal RAG phổ biến hiện nay (như **ViDoRe**, **DocVQA**) chủ yếu đánh giá trên tài liệu **tiếng Anh sạch** (born-digital PDF), khiến nhiều người mặc định rằng truy xuất trực tiếp bằng ảnh (OCR-free như ColPali/ColQwen2) luôn vượt trội hơn OCR-based.
+Các benchmark Multimodal RAG hàng đầu hiện nay (như **ViDoRe**, **DocVQA**) chủ yếu đánh giá trên tài liệu **tiếng Anh sạch**, khiến cộng đồng mặc định rằng truy xuất trực tiếp bằng ảnh (OCR-free như ColPali/ColQwen2) luôn vượt trội hơn OCR-based.
 
-**ViScanRAG** là bộ thực nghiệm và nghiên cứu đánh giá độ bền của các kiến trúc Multimodal RAG trên **tài liệu PDF tiếng Việt** (với đặc thù hệ thống dấu thanh phức tạp, bảng biểu hành chính và báo cáo tài chính) dưới **3 mức độ suy giảm bản scan có kiểm soát**, đồng thời đề xuất cơ chế **Hybrid Fusion (RRF)** tối ưu giữa độ chính xác, độ trễ và chi phí.
+**ViScanRAG** là khung thực nghiệm sử dụng **100% các bộ dữ liệu học thuật đã công bố** để đánh giá độ bền của các kiến trúc Multimodal RAG trên **tài liệu & ảnh chứa chữ tiếng Việt** (đặc thù dấu thanh, nhiều font chữ, biểu đồ/infographic và hóa đơn chụp thực tế) dưới **3 mức độ suy giảm bản scan có kiểm soát (`Clean → Mild → Severe`)**, đồng thời đề xuất cơ chế **Hybrid Fusion (RRF)** tối ưu giữa độ chính xác, độ trễ và chi phí.
 
 ### Câu hỏi nghiên cứu (Research Questions)
-- **RQ1 (Hiệu năng gốc):** Trên tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?
-- **RQ2 (Độ bền dưới nhiễu scan):** Khi chất lượng ảnh giảm từ `Clean` → `Mild` → `Severe`, kiến trúc nào giữ hiệu năng tốt hơn và khoảng cách giữa chúng thay đổi ra sao?
-- **RQ3 (Đặc thù nội dung & tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở loại nội dung nào (*văn bản thuần, bảng biểu, biểu đồ*), và tỷ lệ lỗi do **mất dấu tiếng Việt** (`DER`) chiếm bao nhiêu?
+- **RQ1 (Hiệu năng gốc):** Trên ảnh tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?
+- **RQ2 (Độ bền dưới nhiễu scan):** Khi chất lượng ảnh giảm từ `Clean` → `Mild` → `Severe`, kiến trúc nào giữ phong độ tốt hơn và khoảng cách hiệu năng thay đổi ra sao (kèm đối chứng với tiếng Anh `ViDoRe`)?
+- **RQ3 (Đặc thù nội dung & tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở miền nào (*Văn bản in/font — ViOCRVQA*, *Biểu đồ/Bố cục — ViInfographicVQA*, *Scene text — ViTextVQA*, *Hóa đơn chụp thật — MC-OCR 2021*), và tỷ lệ lỗi do **mất dấu tiếng Việt (`DER`)** chiếm bao nhiêu?
 
 ---
 
-## Tổng quan Thực nghiệm
+## Bộ dữ liệu 100% Công bố (Published Benchmarks)
 
-| Hạng mục | Thiết lập |
-| :--- | :--- |
-| **Dữ liệu** | 45–50 PDF tiếng Việt (~350 trang: Báo cáo tài chính, Văn bản pháp luật, Giáo trình) + **150 câu hỏi QA** duyệt tay (50 Text, 50 Table, 50 Chart/Layout) + 10–15 trang chụp điện thoại thật (Sanity check). |
-| **Mô hình nhiễu scan** | **Clean** (200–300 DPI) → **Mild** (120–150 DPI, ±3°, JPEG 60%) → **Severe** (72–90 DPI, Gaussian blur, ±7°, noise + shadow qua `Augraphy`/`OpenCV`). |
-| **4 Pipelines** | **P1:** `PaddleOCR + BGE-M3` · **P2:** `Docling (Markdown) + BGE-M3` · **P3:** `ColQwen2` (OCR-free, 4-bit) · **P4 (Đề xuất):** `Hybrid RRF (P2 + P3)`. |
-| **Generator cố định** | `Gemini 2.5 Flash` (hoặc `Qwen2.5-VL-7B`) dùng thống nhất cho P1–P4. |
-| **Chỉ số đánh giá** | **Retrieval (Page-level):** `Recall@1`, `Recall@5`, `NDCG@5` · **QA:** `ANLS`, `LLM-as-a-Judge (1–5)`, `DER` (lỗi dấu tiếng Việt) · **System:** Indexing time, Query latency, VRAM/Cost. |
+| Vai trò | Dataset đã công bố | Nguồn công khai | Quy mô dùng cho RAG Benchmark |
+| :--- | :--- | :--- | :--- |
+| **Miền 1: Văn bản & Font in ấn** | **ViOCRVQA** *(UIT, 2024)* | `nhonhoccode/ViOCRVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
+| **Miền 2: Biểu đồ, Bảng & Bố cục** | **ViInfographicVQA** *(UIT, 2024/2025)* | `duytranus/ViInfographicVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
+| **Miền 3: Chữ nền phức tạp** | **ViTextVQA** *(UIT, 2024)* | `nhonhoccode/ViTextVQA` | 300–500 ảnh `test` + 50–100 Retrievable QA gốc |
+| **Miền 4: Nhiễu chụp thật (Sim-to-Real)** | **MC-OCR 2021** *(RIVF 2021)* | `DThai/mcocr` | 50–100 hóa đơn chụp điện thoại thật (không giả lập nhiễu) |
+| **Đối chứng tiếng Anh (Control)** | **ViDoRe DocVQA** *(ICLR 2025)* | `vidore/docvqa_test_subsampled` | 100 mẫu Clean vs. Severe để đo chênh lệch tụt hiệu năng EN vs. VI |
+
+### 4 Pipelines Thực nghiệm
+- **P1 (Traditional OCR):** `PaddleOCR (vi)` + `BGE-M3`
+- **P2 (Layout-Aware OCR):** `Docling` (Image → Markdown) + `BGE-M3`
+- **P3 (OCR-Free Visual Retrieval):** `ColQwen2` (4-bit trên T4 16GB)
+- **P4 (Đề xuất — Hybrid):** Weighted Reciprocal Rank Fusion (`P2 + P3`)
+- **Generator cố định:** `Gemini 2.5 Flash` (hoặc `Qwen2.5-VL-7B`)
 
 > Xem kế hoạch triển khai chi tiết 4 tuần tại [PLAN.md](PLAN.md).
 
@@ -35,22 +42,21 @@ Các benchmark Multimodal RAG phổ biến hiện nay (như **ViDoRe**, **DocVQA
 ```text
 ViScanRAG/
 ├── configs/
-│   └── experiment.yaml          # Cấu hình 3 mức nhiễu, model IDs, tham số RRF & QA
+│   └── experiment.yaml            # Cấu hình tập con benchmark, 3 mức nhiễu, RRF & models
 ├── data/
-│   ├── raw_pdfs/                # PDF gốc chia theo miền (finance/, legal/, textbook/)
-│   ├── real_phone_scans/        # 10-15 trang chụp điện thoại thật (Sim-to-Real)
-│   ├── pages/                   # Ảnh trang đã render: clean/, mild/, severe/
-│   └── annotations/             # docs_manifest.csv & qa_150.jsonl
+│   ├── external/                  # Dataset gốc đã tải (ignored by git)
+│   ├── pages/                     # Tập ảnh test đã trích & sinh nhiễu: clean/, mild/, severe/
+│   └── annotations/               # benchmark_corpus.csv & benchmark_qa.jsonl
 ├── src/
-│   ├── data/                    # pdf_to_images.py, degrade.py, qa_helper.py
-│   ├── pipelines/               # P1, P2, P3, P4 (p4_hybrid_rrf.py)
-│   ├── generation/              # Wrapper gọi Gemini 2.5 Flash API
-│   └── eval/                    # retrieval_metrics.py, qa_metrics.py (ANLS, DER), plotting
-├── notebooks/                   # Notebook chạy GPU T4 16GB (Colab / Kaggle)
-├── artifacts_cache/             # Cache OCR text, embeddings, retrieval rankings
-├── results/                     # Bảng CSV tổng hợp, error analysis, hình vẽ bài báo
-├── paper/                       # Mã nguồn LaTeX bản thảo TAIMMA 2027 (8-10 trang)
-└── PLAN.md                      # Kế hoạch nghiên cứu & thực thi chi tiết 4 tuần
+│   ├── data/                      # download_external.py, build_public_benchmark.py, degrade.py
+│   ├── pipelines/                 # P1, P2, P3, P4 (p4_hybrid_rrf.py)
+│   ├── generation/                # Wrapper gọi Gemini 2.5 Flash API
+│   └── eval/                      # retrieval_metrics.py, qa_metrics.py (ANLS, DER), plotting
+├── notebooks/                     # Notebook tối ưu chạy GPU T4 16GB (Colab / Kaggle)
+├── artifacts_cache/               # Cache OCR text, embeddings, retrieval rankings
+├── results/                       # Bảng CSV tổng hợp, error analysis, hình vẽ bài báo
+├── paper/                         # Mã nguồn LaTeX bản thảo TAIMMA 2027 (8-10 trang)
+└── PLAN.md                        # Kế hoạch thực thi chi tiết 4 tuần
 ```
 
 ---
@@ -61,16 +67,11 @@ ViScanRAG/
    ```bash
    pip install -r requirements.txt
    ```
-2. **Đặt PDF tiếng Việt** vào `data/raw_pdfs/finance/`, `data/raw_pdfs/legal/`, `data/raw_pdfs/textbook/`.
-3. **Render ảnh Clean (200 DPI) và xuất manifest:**
+2. **Tạo tập benchmark chuẩn hóa (từ các dataset công bố trong `data/external/`):**
    ```bash
-   python -m src.data.pdf_to_images --config configs/experiment.yaml
+   python -m src.data.build_public_benchmark --config configs/experiment.yaml
    ```
-4. **Tạo bộ ảnh nhiễu Mild & Severe (cố định seed `42`):**
+3. **Sinh 2 mức nhiễu Mild & Severe (cố định seed `42`):**
    ```bash
    python -m src.data.degrade --config configs/experiment.yaml
-   ```
-5. **Sinh câu hỏi QA ứng viên để duyệt tay** (cần biến môi trường `GEMINI_API_KEY`):
-   ```bash
-   python -m src.data.qa_helper --config configs/experiment.yaml --num-per-doc 4
    ```

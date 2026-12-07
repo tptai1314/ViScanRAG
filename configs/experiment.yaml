@@ -1,23 +1,47 @@
 seed: 42
 
 paths:
-  raw_pdfs_dir: "data/raw_pdfs"
-  real_scans_dir: "data/real_phone_scans"
+  external_dir: "data/external"
   pages_dir: "data/pages"
   annotations_dir: "data/annotations"
-  qa_file: "data/annotations/qa_150.jsonl"
-  manifest_file: "data/annotations/docs_manifest.csv"
+  corpus_file: "data/annotations/benchmark_corpus.csv"
+  qa_file: "data/annotations/benchmark_qa.jsonl"
   cache_dir: "artifacts_cache"
   results_dir: "results"
 
-domains:
-  - "finance"
-  - "legal"
-  - "textbook"
+# 100% Published Benchmarks Conversion Config
+public_benchmark:
+  viocrvqa:
+    enabled: true
+    split_json: "data/external/viocrvqa/test.json"
+    images_zip: "data/external/viocrvqa/images.zip"
+    max_images: 150
+    max_queries: 60
+  viinfographicvqa:
+    enabled: true
+    split_json: "data/external/viinfographicvqa/single_test.json"
+    images_dir: "data/external/viinfographicvqa/images"
+    max_images: 150
+    max_queries: 60
+  vitextvqa:
+    enabled: true
+    split_json: "data/external/vitextvqa/test.json"
+    images_zip: "data/external/vitextvqa/images.zip"
+    max_images: 150
+    max_queries: 60
+  mcocr_2021:
+    enabled: true
+    parquet_file: "data/external/mcocr_2021/test.parquet"
+    max_images: 80
+    degrade: false          # Real-world smartphone capture (Sim-to-Real)
+  vidore_docvqa_en:
+    enabled: true
+    parquet_file: "data/external/vidore_docvqa/test.parquet"
+    max_images: 100
+    max_queries: 100
 
 rendering:
   clean_dpi: 200
-  max_pages_per_doc: 12   # Keep total ~350 pages across 45-50 PDFs
   image_format: "png"
 
 degradation:
@@ -26,11 +50,11 @@ degradation:
     - "mild"
     - "severe"
   mild:
-    target_dpi: 135       # 120-150 DPI office scan
+    target_dpi: 135         # 120-150 DPI office scan
     max_rotation_deg: 3.0
     jpeg_quality: 60
   severe:
-    target_dpi: 80        # 72-90 DPI old scan / phone capture
+    target_dpi: 80          # 72-90 DPI old scan / phone capture
     max_rotation_deg: 7.0
     gaussian_blur_kernel: 3
     noise_sigma: 14.0
