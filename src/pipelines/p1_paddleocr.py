@@ -70,20 +70,37 @@ def _extract_paddle_text(result: Any) -> str:
 
 
 class PaddleOCRWrapper:
-    """Thin wrapper supporting both PaddleOCR v2.x and v3.x."""
+    """Thin wrapper supporting both PaddleOCR v2.x and v3.x (disables buggy oneDNN PIR)."""
 
     def __init__(self, lang: str = "vi", use_gpu: bool = False) -> None:
+        import os
+
+        os.environ.setdefault("FLAGS_use_mkldnn", "0")
+        os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
         from paddleocr import PaddleOCR
 
         self.lang = lang
         try:
-            # PaddleOCR v3.x signature
-            self.engine = PaddleOCR(lang=lang, use_textline_orientation=True)
+            # PaddleOCR v3.x signature (disable oneDNN/MKLDNN to avoid PIR DoubleAttribute crash)
+            kwargs: dict[str, Any] = {
+                "lang": lang,
+                "use_doc_orientation_classify": False,
+                "use_doc_unwarping": False,
+                "use_textline_orientation": False,
+                "enable_mkldnn": False,
+            }
+            if use_gpu:
+                kwargs["device"] = "gpu"
+            self.engine = PaddleOCR(**kwargs)
             self._v3 = hasattr(self.engine, "predict")
         except TypeError:
             # PaddleOCR v2.x signature
             self.engine = PaddleOCR(
-                lang=lang, use_angle_cls=True, use_gpu=use_gpu, show_log=False
+                lang=lang,
+                use_angle_cls=True,
+                use_gpu=use_gpu,
+                enable_mkldnn=False,
+                show_log=False,
             )
             self._v3 = False
 
@@ -126,27 +143,30 @@ def run_ocr_for_level(
 
         img_path = resolve_image_path(row, pages_dir, level)
         t0 = time.perf_counter()
+        ok = True
         try:
             text = engines[lang].read_image(img_path)
         except Exception as exc:
             print(f"[WARN] PaddleOCR failed on {img_path}: {exc}")
             text = ""
+            ok = False
         elapsed = time.perf_counter() - t0
 
-        cache_file.write_text(
-            json.dumps(
-                {
-                    "image_id": iid,
-                    "level": level,
-                    "language": row["language"],
-                    "source_dataset": row["source_dataset"],
-                    "elapsed_sec": round(elapsed, 4),
-                    "text": text,
-                },
-                ensure_ascii=False,
-            ),
-            encoding="utf-8",
-        )
+        if ok:
+            cache_file.write_text(
+                json.dumps(
+                    {
+                        "image_id": iid,
+                        "level": level,
+                        "language": row["language"],
+                        "source_dataset": row["source_dataset"],
+                        "elapsed_sec": round(elapsed, 4),
+                        "text": text,
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
         texts[iid] = text
         ocr_times.append(elapsed)
 
