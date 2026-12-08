@@ -26,7 +26,7 @@ DATASET_ORDER = [
     ("viocrvqa", "ViOCRVQA\n(Typography)"),
     ("viinfographicvqa", "ViInfographicVQA\n(Charts & Layout)"),
     ("vitextvqa", "ViTextVQA\n(Scene Text)"),
-    ("vidore_docvqa_en", "ViDoRe DocVQA\n(EN Control)"),
+    ("vidore_infovqa_en", "ViDoRe InfoVQA\n(EN Control)"),
 ]
 
 LEVEL_TITLES = [

@@ -31,9 +31,11 @@ import numpy as np
 # Publication styling (colorblind-safe Okabe-Ito inspired palette)
 PIPELINE_STYLE = {
     "p1": {"label": "P1: PaddleOCR + BGE-M3", "color": "#D55E00", "marker": "o", "ls": "--"},
-    "p2": {"label": "P2: Docling + BGE-M3", "color": "#0072B2", "marker": "s", "ls": "-."},
-    "p3": {"label": "P3: ColQwen2 (4-bit)", "color": "#009E73", "marker": "^", "ls": ":"},
-    "p4": {"label": "P4: Hybrid RRF (Ours)", "color": "#4B0082", "marker": "D", "ls": "-"},
+    "p2": {"label": "P2a: Docling + BGE-M3", "color": "#0072B2", "marker": "s", "ls": "-."},
+    "p2b": {"label": "P2b: Qwen2.5-VL OCR + BGE-M3", "color": "#E69F00", "marker": "v", "ls": "-."},
+    "p3": {"label": "P3: ColQwen2.5 (4-bit)", "color": "#009E73", "marker": "^", "ls": ":"},
+    "p4": {"label": "P4: Weighted RRF", "color": "#4B0082", "marker": "D", "ls": "-"},
+    "p4_adaptive": {"label": "P4-Adaptive: Quality-Aware RRF", "color": "#8E44AD", "marker": "P", "ls": "-"},
 }
 
 plt.rcParams.update(
@@ -81,7 +83,7 @@ def plot_fig2_degradation(results_dir: Path, out_dir: Path) -> None:
     for r in ret_rows:
         by_pipe[r["pipeline"]][r["level"]] = float(r["vi_ndcg@5"])
 
-    for p in ("p1", "p2", "p3", "p4"):
+    for p in ("p1", "p2", "p2b", "p3", "p4", "p4_adaptive"):
         if p not in by_pipe:
             continue
         ys = [by_pipe[p].get(l, np.nan) for l in levels]
@@ -140,7 +142,7 @@ def plot_fig2_degradation(results_dir: Path, out_dir: Path) -> None:
 
 def plot_fig3_domain_and_ablation(results_dir: Path, out_dir: Path) -> None:
     dom_rows = _read_csv(results_dir / "ablation_by_domain.csv")
-    abl_rows = _read_csv(results_dir / "rrf_ablation.csv")
+    abl_rows = _read_csv(results_dir / "rrf_ablation_dev.csv") or _read_csv(results_dir / "rrf_ablation.csv")
     if not dom_rows and not abl_rows:
         print("[SKIP] fig3: missing domain/ablation CSVs")
         return
@@ -159,13 +161,14 @@ def plot_fig3_domain_and_ablation(results_dir: Path, out_dir: Path) -> None:
             lookup[(r["pipeline"], r["level"], r["dataset"])] = float(r["ndcg@5"])
 
         x = np.arange(len(domains))
-        pipes = ["p1", "p2", "p3", "p4"]
-        w = 0.19
+        pipes = [p for p in ("p1", "p2", "p2b", "p3", "p4", "p4_adaptive") if any((p, "severe", d) in lookup for d, _ in domains)]
+        w = 0.78 / max(1, len(pipes))
         for i, p in enumerate(pipes):
             vals = [lookup.get((p, "severe", d_key), 0.0) for d_key, _ in domains]
             st = PIPELINE_STYLE[p]
+            offset = (i - (len(pipes) - 1) / 2.0) * w
             ax1.bar(
-                x + (i - 1.5) * w,
+                x + offset,
                 vals,
                 width=w,
                 label=st["label"],
@@ -174,35 +177,30 @@ def plot_fig3_domain_and_ablation(results_dir: Path, out_dir: Path) -> None:
             )
         ax1.set_xticks(x)
         ax1.set_xticklabels([lbl for _, lbl in domains])
-        ax1.set_ylabel("NDCG@5 under Severe Scan Noise")
+        ax1.set_ylabel("NDCG@5 under Severe Noise (Test)")
         ax1.set_ylim(0.0, 1.05)
         ax1.set_title("(a) Domain-Specific Performance (Severe Level)", fontweight="bold")
         ax1.grid(axis="y", linestyle="--", alpha=0.35)
-        ax1.legend(loc="upper right", fontsize=8.0, frameon=True)
+        ax1.legend(loc="upper right", fontsize=7.6, frameon=True)
 
-    # Panel (b): RRF weight ablation
+    # Panel (b): RRF weight ablation (Dev split)
     if abl_rows:
         by_series: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
         for r in abl_rows:
-            by_series[(r["pair"], r["level"])].append(
-                (float(r["weight_ocr"]), float(r["vi_ndcg@5"]))
-            )
-        style_map = {
-            ("p2+p3", "clean"): ("P2+P3 (Clean)", "#1B4F72", "-", "o"),
-            ("p2+p3", "mild"): ("P2+P3 (Mild)", "#2E86C1", "--", "s"),
-            ("p2+p3", "severe"): ("P2+P3 (Severe)", "#6C3483", "-", "D"),
-            ("p1+p3", "severe"): ("P1+P3 (Severe)", "#CA6F1E", ":", "^"),
-        }
-        for key, (lbl, col, ls, mk) in style_map.items():
-            pts = sorted(by_series.get(key, []))
+            val = float(r.get("dev_vi_ndcg5", r.get("vi_ndcg@5", 0.0)))
+            by_series[(r["pair"], r["level"])].append((float(r["weight_ocr"]), val))
+        palette = [("#1B4F72", "-", "o"), ("#2E86C1", "--", "s"), ("#6C3483", "-", "D"), ("#CA6F1E", ":", "^")]
+        for idx, ((pair, lvl), pts) in enumerate(sorted(by_series.items())):
+            pts = sorted(pts)
             if not pts:
                 continue
             ws, ys = zip(*pts)
-            ax2.plot(ws, ys, label=lbl, color=col, linestyle=ls, marker=mk, linewidth=2.0, markersize=6)
+            col, ls, mk = palette[idx % len(palette)]
+            ax2.plot(ws, ys, label=f"{pair.upper()} ({lvl})", color=col, linestyle=ls, marker=mk, linewidth=2.0, markersize=6)
         ax2.set_xlabel("OCR Branch Weight $w$ in Weighted RRF")
-        ax2.set_ylabel("Vietnamese NDCG@5")
+        ax2.set_ylabel("Dev Vietnamese NDCG@5")
         ax2.set_ylim(0.0, 1.05)
-        ax2.set_title("(b) Weighted RRF Fusion Ablation ($k=60$)", fontweight="bold")
+        ax2.set_title("(b) Weighted RRF Tuning Curve on Dev ($k=60$)", fontweight="bold")
         ax2.grid(True, linestyle="--", alpha=0.35)
         ax2.legend(loc="lower right", frameon=True)
 
@@ -213,34 +211,37 @@ def plot_fig3_domain_and_ablation(results_dir: Path, out_dir: Path) -> None:
 def plot_fig4_der_and_tradeoff(results_dir: Path, out_dir: Path) -> None:
     der_p1 = _read_csv(results_dir / "der_p1_summary.csv")
     der_p2 = _read_csv(results_dir / "der_p2_summary.csv")
+    der_p2b = _read_csv(results_dir / "der_p2b_summary.csv")
     sys_rows = _read_csv(results_dir / "system_cost_latency.csv")
     ret_rows = _read_csv(results_dir / "retrieval_summary.csv")
-    if not der_p1 and not sys_rows:
+    if not (der_p1 or der_p2 or der_p2b) and not sys_rows:
         print("[SKIP] fig4: missing DER and system cost CSVs")
         return
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.3), dpi=300)
 
-    # Panel (a): Vietnamese DER (P1 vs P2 on Mild & Severe)
-    if der_p1 or der_p2:
+    # Panel (a): Vietnamese DER (P1 vs P2a vs P2b on Mild & Severe)
+    if der_p1 or der_p2 or der_p2b:
         scopes = ["viocrvqa", "viinfographicvqa", "vitextvqa", "all_vi"]
         scope_labels = ["ViOCRVQA", "ViInfoVQA", "ViTextVQA", "All VI"]
         d_map: dict[tuple[str, str, str], float] = {}
-        for r in der_p1 + der_p2:
+        for r in der_p1 + der_p2 + der_p2b:
             d_map[(r["pipeline"], r["level"], r["scope"])] = float(r["mean_der"]) * 100.0
 
         x = np.arange(len(scopes))
-        w = 0.2
         series = [
             ("p1_paddleocr", "mild", "P1 Mild", "#F39C12"),
             ("p1_paddleocr", "severe", "P1 Severe", "#C0392B"),
-            ("p2_docling", "mild", "P2 Mild", "#5DADE2"),
-            ("p2_docling", "severe", "P2 Severe", "#1F618D"),
+            ("p2_docling", "mild", "P2a Mild", "#5DADE2"),
+            ("p2_docling", "severe", "P2a Severe", "#1F618D"),
+            ("p2b_vlm_ocr", "severe", "P2b Severe", "#27AE60"),
         ]
-        for idx, (pl, lv, lbl, col) in enumerate(series):
+        active_series = [s for s in series if any(d_map.get((s[0], s[1], sc), 0.0) > 0 for sc in scopes)]
+        w = 0.78 / max(1, len(active_series))
+        for idx, (pl, lv, lbl, col) in enumerate(active_series):
             vals = [d_map.get((pl, lv, s), 0.0) for s in scopes]
-            if any(v > 0 for v in vals):
-                ax1.bar(x + (idx - 1.5) * w, vals, width=w, label=lbl, color=col, alpha=0.9)
+            offset = (idx - (len(active_series) - 1) / 2.0) * w
+            ax1.bar(x + offset, vals, width=w, label=lbl, color=col, alpha=0.9)
         ax1.set_xticks(x)
         ax1.set_xticklabels(scope_labels)
         ax1.set_ylabel("Diacritic Error Rate — DER (%)")

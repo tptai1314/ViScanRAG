@@ -119,6 +119,7 @@ def run_ocr_for_level(
     level: str,
     use_gpu: bool = False,
     limit: int | None = None,
+    engines: dict[str, PaddleOCRWrapper] | None = None,
 ) -> tuple[dict[str, str], dict[str, float]]:
     level_cache = cache_dir / "ocr_p1" / level
     level_cache.mkdir(parents=True, exist_ok=True)
@@ -126,7 +127,8 @@ def run_ocr_for_level(
     rows = corpus_rows[:limit] if limit else corpus_rows
     texts: dict[str, str] = {}
     ocr_times: list[float] = []
-    engines: dict[str, PaddleOCRWrapper] = {}
+    if engines is None:
+        engines = {}
 
     for row in tqdm(rows, desc=f"P1 PaddleOCR [{level}]"):
         iid = row["image_id"]
@@ -264,6 +266,7 @@ def main() -> None:
 
     texts_by_level: dict[str, dict[str, str]] = {}
     ocr_stats_by_level: dict[str, dict[str, float]] = {}
+    shared_engines: dict[str, PaddleOCRWrapper] = {}
 
     for level in args.levels:
         texts, stats = run_ocr_for_level(
@@ -273,6 +276,7 @@ def main() -> None:
             level=level,
             use_gpu=args.use_gpu,
             limit=args.limit,
+            engines=shared_engines,
         )
         texts_by_level[level] = texts
         ocr_stats_by_level[level] = stats
