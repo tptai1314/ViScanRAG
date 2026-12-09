@@ -142,8 +142,8 @@ def stage_extra_seeds(dry_run: bool) -> None:
 
 
 def stage_fusion(dry_run: bool) -> None:
-    """Leak-free Dev (30%) -> Test (70%) Fusion Suite (fusing strong P2b/P2 + P3)."""
-    run_cmd([PY, "-m", "src.pipelines.p4_hybrid_rrf", "--config", CFG, "--ocr-branch", "p2", "--levels", "clean", "mild", "severe"], dry_run)
+    """Leak-free Dev (30%) -> Test (70%) Fusion Suite (fusing strong P2b + P3)."""
+    run_cmd([PY, "-m", "src.pipelines.p4_hybrid_rrf", "--config", CFG, "--ocr-branch", "p2b", "--levels", "clean", "mild", "severe"], dry_run)
 
 
 def stage_qa(dry_run: bool) -> None:

@@ -395,11 +395,13 @@ def aggregate_system_cost_latency(
                 q_ms.append(float(m.get("query_timing", {}).get("query_latency_ms", 0.0)))
 
         if p in ("p4", "p4_adaptive") and not idx_secs:
-            p2_row = next((r for r in rows if r["pipeline"] == "p2"), None)
+            ocr_row = next((r for r in rows if r["pipeline"] == "p2b"), None) or next(
+                (r for r in rows if r["pipeline"] == "p2"), None
+            )
             p3_row = next((r for r in rows if r["pipeline"] == "p3"), None)
-            if p2_row and p3_row:
-                idx_secs = [p2_row["indexing_sec_per_image"] + p3_row["indexing_sec_per_image"]]
-                q_ms = [p2_row["retrieval_latency_ms"] + p3_row["retrieval_latency_ms"] + 0.5]
+            if ocr_row and p3_row:
+                idx_secs = [ocr_row["indexing_sec_per_image"] + p3_row["indexing_sec_per_image"]]
+                q_ms = [ocr_row["retrieval_latency_ms"] + p3_row["retrieval_latency_ms"] + 0.5]
                 vrams = [p3_row["peak_vram_mb"]]
 
         if not idx_secs and p not in api_stats:

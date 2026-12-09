@@ -46,23 +46,23 @@
   "p4": {
     "n_vi": 105,
     "n_en": 105,
-    "vi_mean_drop": 0.0024,
-    "en_mean_drop": 0.0209,
-    "interaction_vi_minus_en": -0.0185,
-    "ci95_low": -0.0953,
-    "ci95_high": 0.0608,
-    "p_value": 0.64767,
+    "vi_mean_drop": 0.0307,
+    "en_mean_drop": 0.0588,
+    "interaction_vi_minus_en": -0.0281,
+    "ci95_low": -0.0908,
+    "ci95_high": 0.0377,
+    "p_value": 0.39612,
     "significant_005": false
   },
   "p4_adaptive": {
     "n_vi": 105,
     "n_en": 105,
-    "vi_mean_drop": -0.0076,
-    "en_mean_drop": 0.0324,
-    "interaction_vi_minus_en": -0.04,
-    "ci95_low": -0.1262,
-    "ci95_high": 0.0484,
-    "p_value": 0.37193,
+    "vi_mean_drop": 0.0213,
+    "en_mean_drop": 0.0383,
+    "interaction_vi_minus_en": -0.017,
+    "ci95_low": -0.0909,
+    "ci95_high": 0.055,
+    "p_value": 0.64607,
     "significant_005": false
   }
 }
