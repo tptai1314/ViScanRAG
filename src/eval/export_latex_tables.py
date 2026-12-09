@@ -62,7 +62,9 @@ def _fmt_pct(val: float | None, is_best: bool = False, star: bool = False) -> st
 
 def export_main_table(results_dir: Path, out_dir: Path) -> Path | None:
     ret_rows = _read_csv(results_dir / "retrieval_summary.csv")
-    qa_rows = _read_csv(results_dir / "main_results.csv")
+    qa_rows = _read_csv(results_dir / "main_results.csv") or _read_csv(
+        results_dir / "main_results_open_native.csv"
+    )
     sig_rows = _read_csv(results_dir / "significance_tests.csv")
     if not ret_rows:
         return None

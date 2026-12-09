@@ -1,0 +1,7 @@
+pipeline,indexing_sec_per_image,retrieval_latency_ms,peak_vram_mb,avg_gen_latency_ms,est_gemini_api_usd
+p1,4.2382,2.4,0.0,627.79,0.0
+p2,1.7459,2.44,0.0,0.0,0.0
+p2b,2.6174,2.32,0.0,415.54,0.0
+p3,0.3796,12.79,2956.5,895.15,0.0
+p4,2.1255,15.73,2956.5,0.0,0.0
+p4_adaptive,2.1255,15.73,2956.5,887.28,0.0

@@ -1,0 +1,23 @@
+{
+  "model": "vidore/colqwen2.5-v0.2",
+  "num_images": 100,
+  "num_queries": 100,
+  "fp16_metrics": {
+    "recall@1": 0.87,
+    "recall@5": 0.96,
+    "ndcg@5": 0.921,
+    "num_queries": 100
+  },
+  "nf4_4bit_metrics": {
+    "recall@1": 0.87,
+    "recall@5": 0.95,
+    "ndcg@5": 0.9154,
+    "num_queries": 100
+  },
+  "ndcg5_abs_diff": 0.0056,
+  "mean_score_spearman_rho": 0.9271,
+  "vram_mb": {
+    "fp16": 7791.8,
+    "nf4_4bit": 2930.4
+  }
+}

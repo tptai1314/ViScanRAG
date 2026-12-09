@@ -71,14 +71,21 @@ def _get_genai_client() -> Any:
     return genai.Client(api_key=api_key)
 
 
-def _call_with_retry(fn: Any, max_retries: int = 5, base_delay: float = 2.0) -> Any:
+def _call_with_retry(fn: Any, max_retries: int = 8, base_delay: float = 2.0) -> Any:
     for attempt in range(max_retries):
         try:
             return fn()
         except Exception as exc:
             if attempt == max_retries - 1:
                 raise
-            wait = base_delay * (2**attempt) + random.uniform(0.0, 1.0)
+            msg = str(exc)
+            m = re.search(r"retry in\s+(\d+(?:\.\d+)?)s", msg, re.I) or re.search(
+                r"retryDelay['\"]?:\s*['\"]?(\d+(?:\.\d+)?)s", msg, re.I
+            )
+            if m:
+                wait = float(m.group(1)) + random.uniform(1.0, 3.0)
+            else:
+                wait = min(65.0, base_delay * (2**attempt)) + random.uniform(0.5, 2.0)
             print(f"[WARN] API error ({exc}); retrying in {wait:.1f}s...")
             time.sleep(wait)
 

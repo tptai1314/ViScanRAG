@@ -1,0 +1,7 @@
+experiment,level,vi_r1,vi_ndcg5,en_ndcg5
+bm25_p1,clean,0.4603,0.5395,0.8078
+bm25_p1,mild,0.4508,0.5311,0.7775
+bm25_p1,severe,0.3619,0.4618,0.6474
+bm25_p1_no_diacritics,clean_nodiacritics,0.3302,0.42,0.8078
+bge_p1_no_diacritics,clean_nodiacritics,0.2381,0.3327,0.8154
+gt_ocr_upper_bound_bm25,gt_clean,1.0,1.0,0.0

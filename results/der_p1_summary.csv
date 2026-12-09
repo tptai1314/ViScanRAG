@@ -1,0 +1,9 @@
+pipeline,level,scope,num_images,mean_cer,mean_wer,mean_cer_no_diacritics,mean_der
+p1_paddleocr,mild,viinfographicvqa,192,0.1679,0.2616,0.1604,0.0668
+p1_paddleocr,mild,viocrvqa,300,0.3321,0.5781,0.3038,0.2201
+p1_paddleocr,mild,vitextvqa,299,0.3498,0.5774,0.3302,0.2239
+p1_paddleocr,mild,all_vi,791,0.299,0.501,0.279,0.1843
+p1_paddleocr,severe,viinfographicvqa,192,0.3038,0.4924,0.2803,0.2188
+p1_paddleocr,severe,viocrvqa,300,0.642,0.8146,0.6223,0.1621
+p1_paddleocr,severe,vitextvqa,299,0.6451,0.81,0.6284,0.1969
+p1_paddleocr,severe,all_vi,791,0.5611,0.7346,0.5416,0.189

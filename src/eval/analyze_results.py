@@ -358,6 +358,8 @@ def aggregate_system_cost_latency(
         lambda: {"in_tok": 0.0, "out_tok": 0.0, "gen_ms": 0.0, "n": 0.0}
     )
     main_csv = results_dir / "main_results.csv"
+    if not main_csv.exists():
+        main_csv = results_dir / "main_results_open_native.csv"
     if main_csv.exists():
         with open(main_csv, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):

@@ -8,6 +8,7 @@ venv/
 # Environment & Secrets
 .env
 *.key
+logs/
 
 # Large Data & Caches (keep manifest/annotations in git, ignore heavy binaries)
 data/pages/

@@ -1,0 +1,68 @@
+{
+  "p1": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": 0.0159,
+    "en_mean_drop": 0.0999,
+    "interaction_vi_minus_en": -0.084,
+    "ci95_low": -0.1705,
+    "ci95_high": 0.0001,
+    "p_value": 0.05379,
+    "significant_005": false
+  },
+  "p2": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": -0.0051,
+    "en_mean_drop": 0.0807,
+    "interaction_vi_minus_en": -0.0858,
+    "ci95_low": -0.1833,
+    "ci95_high": 0.0113,
+    "p_value": 0.08398,
+    "significant_005": false
+  },
+  "p2b": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": 0.027,
+    "en_mean_drop": -0.0315,
+    "interaction_vi_minus_en": 0.0586,
+    "ci95_low": -0.0111,
+    "ci95_high": 0.1328,
+    "p_value": 0.10998,
+    "significant_005": false
+  },
+  "p3": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": 0.0316,
+    "en_mean_drop": 0.0076,
+    "interaction_vi_minus_en": 0.024,
+    "ci95_low": -0.0303,
+    "ci95_high": 0.0773,
+    "p_value": 0.37373,
+    "significant_005": false
+  },
+  "p4": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": 0.0024,
+    "en_mean_drop": 0.0209,
+    "interaction_vi_minus_en": -0.0185,
+    "ci95_low": -0.0953,
+    "ci95_high": 0.0608,
+    "p_value": 0.64767,
+    "significant_005": false
+  },
+  "p4_adaptive": {
+    "n_vi": 105,
+    "n_en": 105,
+    "vi_mean_drop": -0.0076,
+    "en_mean_drop": 0.0324,
+    "interaction_vi_minus_en": -0.04,
+    "ci95_low": -0.1262,
+    "ci95_high": 0.0484,
+    "p_value": 0.37193,
+    "significant_005": false
+  }
+}
