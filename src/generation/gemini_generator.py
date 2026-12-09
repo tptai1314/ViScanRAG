@@ -19,7 +19,9 @@ import json
 import os
 import random
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -90,6 +92,10 @@ def _load_cached_text(cache_dir: Path, pipeline: str, level: str, image_id: str)
         p = cache_dir / "md_p2" / level / f"{image_id}.json"
         if p.exists():
             return json.loads(p.read_text(encoding="utf-8")).get("markdown", "")
+    elif pipeline == "p2b":
+        p = cache_dir / "vlm_ocr_p2b" / level / f"{image_id}.json"
+        if p.exists():
+            return json.loads(p.read_text(encoding="utf-8")).get("text", "")
     return ""
 
 
@@ -150,10 +156,10 @@ def generate_for_pipeline(
         contents: list[Any] = [QA_SYSTEM_PROMPT]
         for idx, iid in enumerate(top_ids, start=1):
             use_text = (context_mode == "text") or (
-                context_mode == "native" and pipeline in ("p1", "p2")
+                context_mode == "native" and pipeline in ("p1", "p2", "p2b")
             )
             use_img = (context_mode == "image") or (
-                context_mode == "native" and pipeline in ("p3", "p4")
+                context_mode == "native" and pipeline in ("p3", "p4", "p4_adaptive")
             )
             if use_text:
                 txt = _load_cached_text(cache_dir, pipeline, level, iid)
@@ -257,8 +263,8 @@ def export_main_results(
         mean_judge = round(sum(judged) / len(judged), 4) if judged else ""
         hit_ctx = round(sum(1 for x in items if x["hit_in_context"]) / n, 4)
         avg_lat = round(sum(x["gen_latency_ms"] for x in items) / n, 2)
-        tot_in = sum(x["prompt_tokens"] for x in items)
-        tot_out = sum(x["output_tokens"] for x in items)
+        tot_in = sum(int(x.get("prompt_tokens", 0)) for x in items)
+        tot_out = sum(int(x.get("output_tokens", 0)) for x in items)
         rows.append(
             {
                 "pipeline": p,
@@ -330,6 +336,7 @@ def judge_external_outputs(
     cfg: dict[str, Any],
     input_dir: Path,
     out_dir: Path,
+    workers: int = 5,
 ) -> list[dict[str, Any]]:
     """Cross-family LLM-as-a-Judge: grade open-source Qwen2.5-VL outputs using Gemini 2.5 Flash."""
     from google.genai import types
@@ -337,6 +344,7 @@ def judge_external_outputs(
     judge_model = cfg["evaluation"].get("judge_model", "gemini-2.5-flash")
     out_dir.mkdir(parents=True, exist_ok=True)
     all_judged: list[dict[str, Any]] = []
+    max_workers = max(1, int(workers))
 
     for src_file in sorted(input_dir.glob("*.jsonl")):
         dst_file = out_dir / src_file.name
@@ -348,10 +356,19 @@ def judge_external_outputs(
                     existing[r["qid"]] = r
 
         rows = [json.loads(l) for l in src_file.read_text(encoding="utf-8").splitlines() if l.strip()]
-        for rec in tqdm(rows, desc=f"Cross-family Judge [{src_file.stem}]"):
+        pending: list[dict[str, Any]] = []
+        for rec in rows:
             if rec["qid"] in existing and existing[rec["qid"]].get("judge_score") is not None:
                 all_judged.append(existing[rec["qid"]])
-                continue
+            else:
+                pending.append(rec)
+
+        if not pending:
+            continue
+
+        file_lock = threading.Lock()
+
+        def _grade_one(rec: dict[str, Any]) -> dict[str, Any]:
             jp = JUDGE_PROMPT_TEMPLATE.format(
                 question=rec["question"],
                 ground_truth=rec["ground_truth"],
@@ -373,9 +390,19 @@ def judge_external_outputs(
                     rec["judge_reason"] = str(parsed.get("reason", ""))
                 except Exception:
                     rec["judge_score"] = None
-            all_judged.append(rec)
-            with open(dst_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            with file_lock:
+                with open(dst_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return rec
+
+        with ThreadPoolExecutor(max_workers=max_workers) as pool:
+            futures = [pool.submit(_grade_one, rec) for rec in pending]
+            for fut in tqdm(
+                as_completed(futures),
+                total=len(futures),
+                desc=f"Cross-family Judge [{src_file.stem}] (w={max_workers})",
+            ):
+                all_judged.append(fut.result())
 
     return all_judged
 
@@ -383,7 +410,12 @@ def judge_external_outputs(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Gemini 2.5 Flash Generator & Cross-Family Judge.")
     parser.add_argument("--config", default="configs/experiment.yaml")
-    parser.add_argument("--pipelines", nargs="+", default=["p1", "p2", "p2b", "p3", "p4", "p4_adaptive"])
+    parser.add_argument(
+        "--pipelines",
+        nargs="+",
+        default=None,
+        help="Pipelines to evaluate (defaults to config generation.qa_pipelines).",
+    )
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument(
         "--context-mode",
@@ -397,6 +429,12 @@ def main() -> None:
         action="store_true",
         help="Cross-family mode: judge cached Qwen2.5-VL outputs under artifacts_cache/qa_outputs_open/.",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="Concurrent workers for --judge-open-outputs (default from config, 5).",
+    )
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
@@ -405,19 +443,27 @@ def main() -> None:
 
     if args.judge_open_outputs:
         cache_dir = Path(cfg["paths"]["cache_dir"])
+        workers = args.workers or int(cfg["generation"].get("judge_workers", 5))
         judged = judge_external_outputs(
-            client, cfg, cache_dir / "qa_outputs_open", cache_dir / "qa_outputs_open_judged"
+            client,
+            cfg,
+            cache_dir / "qa_outputs_open",
+            cache_dir / "qa_outputs_open_judged",
+            workers=workers,
         )
         export_main_results(
             judged, Path(cfg["paths"]["results_dir"]), seed=int(cfg.get("seed", 42))
         )
         return
 
+    pipelines = args.pipelines or cfg["generation"].get(
+        "qa_pipelines", ["p1", "p2b", "p3", "p4_adaptive"]
+    )
     corpus_by_id = {r["image_id"]: r for r in load_corpus(cfg["paths"]["corpus_file"])}
     qa_by_qid = {q["qid"]: q for q in load_qa(cfg["paths"]["qa_file"])}
 
     all_records: list[dict[str, Any]] = []
-    for p in args.pipelines:
+    for p in pipelines:
         for lvl in args.levels:
             recs = generate_for_pipeline(
                 client=client,

@@ -16,6 +16,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import time
 from collections import defaultdict
@@ -48,18 +49,26 @@ def load_colqwen(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
         from colpali_engine.models import ColQwen2 as ModelCls
         from colpali_engine.models import ColQwen2Processor as ProcCls
 
+    compute_dtype = torch.float32
+    if torch.cuda.is_available():
+        compute_dtype = (
+            torch.bfloat16
+            if hasattr(torch.cuda, "is_bf16_supported") and torch.cuda.is_bf16_supported()
+            else torch.float16
+        )
+
     quant_cfg = None
     if load_in_4bit and torch.cuda.is_available():
         quant_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_compute_dtype=compute_dtype,
             bnb_4bit_use_double_quant=True,
         )
 
     model = ModelCls.from_pretrained(
         model_name,
-        torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+        torch_dtype=compute_dtype,
         device_map="auto" if torch.cuda.is_available() else "cpu",
         quantization_config=quant_cfg,
     ).eval()
@@ -251,7 +260,7 @@ def run_quantization_audit(
     for mode, use_4bit in (("fp16", False), ("nf4_4bit", True)):
         model, proc = load_colqwen(model_name, load_in_4bit=use_4bit)
         img_ids, embs, t_idx = encode_documents(
-            model, proc, sub_corpus, pages_dir, "clean", cache_file=None, batch_size=2
+            model, proc, sub_corpus, pages_dir, "clean", cache_file=None, batch_size=1
         )
         recs, _ = retrieve_colqwen(
             model, proc, sub_corpus, img_ids, embs, sub_qa, top_k=len(sub_corpus), within_dataset=False
@@ -259,6 +268,7 @@ def run_quantization_audit(
         results_by_mode[mode] = recs
         vram_by_mode[mode] = t_idx["peak_vram_mb"]
         del model, proc
+        gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
@@ -296,7 +306,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run Pipeline P3 (ColQwen2.5-v0.2 4-bit).")
     parser.add_argument("--config", default="configs/experiment.yaml")
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
-    parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=None,
+        help="Image encoding batch size (defaults to config colqwen_batch_size, 1 on 12GB VRAM).",
+    )
     parser.add_argument("--query-batch-size", type=int, default=8)
     parser.add_argument("--no-4bit", action="store_true")
     parser.add_argument("--limit", type=int, default=None)
@@ -326,6 +341,7 @@ def main() -> None:
     ]
 
     model_name = cfg["retrieval"]["colqwen_model"]
+    batch_size = args.batch_size or int(cfg["retrieval"].get("colqwen_batch_size", 1))
     use_4bit = (
         bool(cfg["retrieval"].get("colqwen_load_in_4bit", True)) and not args.no_4bit
     )
@@ -340,7 +356,7 @@ def main() -> None:
             pages_dir=pages_dir,
             level=level,
             cache_file=emb_cache,
-            batch_size=args.batch_size,
+            batch_size=batch_size,
         )
         records, q_timing = retrieve_colqwen(
             model=model,

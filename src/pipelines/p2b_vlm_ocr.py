@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gc
 import json
 import time
 from pathlib import Path
@@ -41,40 +42,70 @@ VLM_OCR_PROMPT = (
 )
 
 
+def _preferred_cuda_dtype() -> Any:
+    import torch
+
+    if not torch.cuda.is_available():
+        return torch.float32
+    if hasattr(torch.cuda, "is_bf16_supported") and torch.cuda.is_bf16_supported():
+        return torch.bfloat16
+    return torch.float16
+
+
 def load_qwen25_vl(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
     import torch
     from transformers import AutoProcessor, BitsAndBytesConfig, Qwen2_5_VLForConditionalGeneration
 
+    compute_dtype = _preferred_cuda_dtype()
     quant_cfg = None
     if load_in_4bit and torch.cuda.is_available():
         quant_cfg = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.float16,
+            bnb_4bit_compute_dtype=compute_dtype,
             bnb_4bit_use_double_quant=True,
         )
 
-    model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-        model_name,
-        torch_dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-        device_map="auto" if torch.cuda.is_available() else "cpu",
-        quantization_config=quant_cfg,
-    ).eval()
+    load_kwargs: dict[str, Any] = {
+        "torch_dtype": compute_dtype,
+        "device_map": "auto" if torch.cuda.is_available() else "cpu",
+        "quantization_config": quant_cfg,
+    }
+    try:
+        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+            model_name, attn_implementation="sdpa", **load_kwargs
+        ).eval()
+    except TypeError:
+        model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+            model_name, **load_kwargs
+        ).eval()
+
     processor = AutoProcessor.from_pretrained(model_name)
+    if hasattr(processor, "tokenizer") and processor.tokenizer is not None:
+        processor.tokenizer.padding_side = "left"
     return model, processor
 
 
-def transcribe_image(model: Any, processor: Any, img_path: Path, max_new_tokens: int = 512) -> str:
-    import torch
-
+def _load_resized_rgb(img_path: Path, max_side: int = 768) -> Image.Image:
     with Image.open(img_path) as im:
         rgb = im.convert("RGB")
-        # Cap long side to 1024px to prevent OOM on T4 16GB with tall infographics
         w, h = rgb.size
-        scale = min(1.0, 1024.0 / max(1, max(w, h)))
+        scale = min(1.0, float(max_side) / max(1, max(w, h)))
         if scale < 1.0:
             rgb = rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.BICUBIC)
+        return rgb
 
+
+def transcribe_image(
+    model: Any,
+    processor: Any,
+    img_path: Path,
+    max_new_tokens: int = 384,
+    max_side: int = 768,
+) -> str:
+    import torch
+
+    rgb = _load_resized_rgb(img_path, max_side=max_side)
     messages = [
         {
             "role": "user",
@@ -101,6 +132,58 @@ def transcribe_image(model: Any, processor: Any, img_path: Path, max_new_tokens:
     return out_text
 
 
+def transcribe_images_batch(
+    model: Any,
+    processor: Any,
+    img_paths: list[Path],
+    max_new_tokens: int = 384,
+    max_side: int = 768,
+) -> list[str]:
+    import torch
+
+    if len(img_paths) == 1:
+        return [transcribe_image(model, processor, img_paths[0], max_new_tokens=max_new_tokens, max_side=max_side)]
+
+    rgbs = [_load_resized_rgb(p, max_side=max_side) for p in img_paths]
+    prompts = []
+    for rgb in rgbs:
+        messages = [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image", "image": rgb},
+                    {"type": "text", "text": VLM_OCR_PROMPT},
+                ],
+            }
+        ]
+        prompts.append(
+            processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        )
+
+    try:
+        inputs = processor(text=prompts, images=rgbs, padding=True, return_tensors="pt").to(
+            model.device
+        )
+        in_len = inputs["input_ids"].shape[1]
+        with torch.no_grad():
+            gen_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
+        trimmed = gen_ids[:, in_len:]
+        outs = [t.strip() for t in processor.batch_decode(trimmed, skip_special_tokens=True)]
+        del inputs, gen_ids
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        return outs
+    except RuntimeError as exc:
+        if "out of memory" in str(exc).lower() and torch.cuda.is_available():
+            print(f"[WARN] OOM on batch of {len(img_paths)}; falling back to batch_size=1.")
+            torch.cuda.empty_cache()
+            return [
+                transcribe_image(model, processor, p, max_new_tokens=max_new_tokens, max_side=max_side)
+                for p in img_paths
+            ]
+        raise
+
+
 def run_vlm_ocr_for_level(
     corpus_rows: list[dict[str, Any]],
     pages_dir: Path,
@@ -108,6 +191,10 @@ def run_vlm_ocr_for_level(
     level: str,
     model_name: str,
     limit: int | None = None,
+    ocr_batch_size: int = 4,
+    max_side: int = 768,
+    max_new_tokens: int = 384,
+    shared_state: dict[str, Any] | None = None,
 ) -> tuple[dict[str, str], dict[str, float]]:
     level_cache = cache_dir / "vlm_ocr_p2b" / level
     level_cache.mkdir(parents=True, exist_ok=True)
@@ -115,45 +202,75 @@ def run_vlm_ocr_for_level(
     rows = corpus_rows[:limit] if limit else corpus_rows
     texts: dict[str, str] = {}
     times: list[float] = []
-    model, processor = None, None
+    pending_rows: list[dict[str, Any]] = []
 
-    for row in tqdm(rows, desc=f"P2b VLM-OCR [{level}]"):
+    for row in rows:
         iid = row["image_id"]
         cache_file = level_cache / f"{iid}.json"
         if cache_file.exists():
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
             texts[iid] = cached["text"]
             times.append(float(cached.get("elapsed_sec", 0.0)))
-            continue
+        else:
+            pending_rows.append(row)
 
-        if model is None:
-            model, processor = load_qwen25_vl(model_name, load_in_4bit=True)
+    if pending_rows:
+        state = shared_state if shared_state is not None else {}
+        if "model" not in state:
+            state["model"], state["processor"] = load_qwen25_vl(model_name, load_in_4bit=True)
+        model, processor = state["model"], state["processor"]
 
-        img_path = resolve_image_path(row, pages_dir, level)
-        t0 = time.perf_counter()
-        try:
-            text = transcribe_image(model, processor, img_path)
-        except Exception as exc:
-            print(f"[WARN] VLM-OCR failed on {img_path}: {exc}")
-            text = ""
-        elapsed = time.perf_counter() - t0
+        bs = max(1, int(ocr_batch_size))
+        for start in tqdm(range(0, len(pending_rows), bs), desc=f"P2b VLM-OCR [{level}]"):
+            batch_rows = pending_rows[start : start + bs]
+            img_paths = [resolve_image_path(r, pages_dir, level) for r in batch_rows]
+            t0 = time.perf_counter()
+            try:
+                batch_texts = transcribe_images_batch(
+                    model,
+                    processor,
+                    img_paths,
+                    max_new_tokens=max_new_tokens,
+                    max_side=max_side,
+                )
+            except Exception as exc:
+                print(f"[WARN] Batch VLM-OCR failed ({exc}); retrying images individually.")
+                batch_texts = []
+                for p in img_paths:
+                    try:
+                        batch_texts.append(
+                            transcribe_image(
+                                model,
+                                processor,
+                                p,
+                                max_new_tokens=max_new_tokens,
+                                max_side=max_side,
+                            )
+                        )
+                    except Exception as inner_exc:
+                        print(f"[WARN] VLM-OCR failed on {p}: {inner_exc}")
+                        batch_texts.append("")
+            per_img_sec = (time.perf_counter() - t0) / max(1, len(batch_rows))
 
-        cache_file.write_text(
-            json.dumps(
-                {
-                    "image_id": iid,
-                    "level": level,
-                    "language": row["language"],
-                    "source_dataset": row["source_dataset"],
-                    "elapsed_sec": round(elapsed, 4),
-                    "text": text,
-                },
-                ensure_ascii=False,
-            ),
-            encoding="utf-8",
-        )
-        texts[iid] = text
-        times.append(elapsed)
+            for row, text in zip(batch_rows, batch_texts):
+                iid = row["image_id"]
+                cache_file = level_cache / f"{iid}.json"
+                cache_file.write_text(
+                    json.dumps(
+                        {
+                            "image_id": iid,
+                            "level": level,
+                            "language": row["language"],
+                            "source_dataset": row["source_dataset"],
+                            "elapsed_sec": round(per_img_sec, 4),
+                            "text": text,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    encoding="utf-8",
+                )
+                texts[iid] = text
+                times.append(per_img_sec)
 
     stats = {
         "ocr_total_sec": round(sum(times), 3),
@@ -230,7 +347,10 @@ def main() -> None:
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument("--ocr-only", action="store_true")
     parser.add_argument("--device", default=None)
-    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--batch-size", type=int, default=16, help="BGE-M3 embedding batch size.")
+    parser.add_argument("--ocr-batch-size", type=int, default=None, help="VLM-OCR batch size (default from config).")
+    parser.add_argument("--max-side", type=int, default=None, help="Cap image long side in px (default from config).")
+    parser.add_argument("--max-new-tokens", type=int, default=None, help="Max OCR output tokens (default from config).")
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
@@ -238,21 +358,47 @@ def main() -> None:
     pages_dir = Path(cfg["paths"]["pages_dir"])
     cache_dir = Path(cfg["paths"]["cache_dir"])
     results_dir = Path(cfg["paths"]["results_dir"])
-    model_name = cfg["retrieval"].get("vlm_ocr_model", "Qwen/Qwen2.5-VL-3B-Instruct")
+    ret_cfg = cfg["retrieval"]
+    model_name = ret_cfg.get("vlm_ocr_model", "Qwen/Qwen2.5-VL-3B-Instruct")
+    ocr_batch_size = args.ocr_batch_size or int(ret_cfg.get("vlm_ocr_batch_size", 4))
+    max_side = args.max_side or int(ret_cfg.get("vlm_ocr_max_side", 768))
+    max_new_tokens = args.max_new_tokens or int(ret_cfg.get("vlm_ocr_max_new_tokens", 384))
 
     corpus_rows = load_corpus(cfg["paths"]["corpus_file"])
     qa_rows = load_qa(cfg["paths"]["qa_file"])
 
     texts_by_level: dict[str, dict[str, str]] = {}
     stats_by_level: dict[str, dict[str, float]] = {}
+    shared_state: dict[str, Any] = {}
 
     for level in args.levels:
         texts, st = run_vlm_ocr_for_level(
-            corpus_rows, pages_dir, cache_dir, level, model_name, limit=args.limit
+            corpus_rows,
+            pages_dir,
+            cache_dir,
+            level,
+            model_name,
+            limit=args.limit,
+            ocr_batch_size=ocr_batch_size,
+            max_side=max_side,
+            max_new_tokens=max_new_tokens,
+            shared_state=shared_state,
         )
         texts_by_level[level] = texts
         stats_by_level[level] = st
         print(f"[P2b VLM-OCR {level}] {st}")
+
+    # Explicitly release Qwen2.5-VL from VRAM before loading BGE-M3 (critical on 12GB laptops)
+    if shared_state:
+        shared_state.clear()
+        gc.collect()
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
 
     if "clean" in texts_by_level:
         deg = {k: v for k, v in texts_by_level.items() if k != "clean"}

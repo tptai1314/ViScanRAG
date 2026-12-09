@@ -73,7 +73,8 @@ def generate_open_vlm(
     cache_dir = Path(cfg["paths"]["cache_dir"])
     pages_dir = Path(cfg["paths"]["pages_dir"])
     top_k_ctx = int(cfg["generation"].get("top_k_context", 3))
-    max_new_tokens = int(cfg["generation"].get("max_output_tokens", 128))
+    max_new_tokens = int(cfg["generation"].get("max_output_tokens", 64))
+    open_max_side = float(cfg["generation"].get("open_max_side", 768))
     anls_thr = float(cfg["evaluation"].get("anls_threshold", 0.5))
 
     rank_path = cache_dir / f"rankings_{pipeline}_{level}.jsonl"
@@ -123,7 +124,7 @@ def generate_open_vlm(
                 with Image.open(img_path) as im:
                     rgb = im.convert("RGB")
                     w, h = rgb.size
-                    scale = min(1.0, 896.0 / max(1, max(w, h)))
+                    scale = min(1.0, open_max_side / max(1, max(w, h)))
                     if scale < 1.0:
                         rgb = rgb.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.BICUBIC)
                     pil_images.append(rgb)
@@ -179,7 +180,12 @@ def generate_open_vlm(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Open-Source Qwen2.5-VL-3B Generator.")
     parser.add_argument("--config", default="configs/experiment.yaml")
-    parser.add_argument("--pipelines", nargs="+", default=["p1", "p2", "p2b", "p3", "p4", "p4_adaptive"])
+    parser.add_argument(
+        "--pipelines",
+        nargs="+",
+        default=None,
+        help="Pipelines to evaluate (defaults to config generation.qa_pipelines).",
+    )
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument("--context-mode", choices=["image", "text", "native"], default="native")
     parser.add_argument("--split", default="test")
@@ -187,13 +193,16 @@ def main() -> None:
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+    pipelines = args.pipelines or cfg["generation"].get(
+        "qa_pipelines", ["p1", "p2b", "p3", "p4_adaptive"]
+    )
     corpus_by_id = {r["image_id"]: r for r in load_corpus(cfg["paths"]["corpus_file"])}
     qa_by_qid = {q["qid"]: q for q in load_qa(cfg["paths"]["qa_file"])}
     model_name = cfg["generation"].get("open_model", "Qwen/Qwen2.5-VL-3B-Instruct")
     model, processor = load_qwen25_vl(model_name, load_in_4bit=True)
 
     all_recs: list[dict[str, Any]] = []
-    for p in args.pipelines:
+    for p in pipelines:
         for lvl in args.levels:
             all_recs.extend(
                 generate_open_vlm(

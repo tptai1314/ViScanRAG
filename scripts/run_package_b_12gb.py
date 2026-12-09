@@ -1,0 +1,183 @@
+"""One-command staged runner for ViScanRAG Package B (v2.0-Compact) on a 12GB VRAM laptop.
+
+Package B profile (~6-8h total runtime on RTX 12GB, fully resumable via per-image/query caches):
+  - Scale: 300 images / 150 QA per domain (4 domains = 1,200 imgs, 600 QA; Dev 30% / Test 70%)
+           + optional real-world MC-OCR 2021 (~100 imgs)
+  - 12GB VRAM safe defaults:
+      * P2b Qwen2.5-VL OCR: batched (4), max_side=768, max_new_tokens=384, SDPA, auto VRAM cleanup
+      * P3 ColQwen2.5-v0.2: batch_size=1 (both main & FP16 quantization audit)
+      * Open VLM Generator: 4 core branches (p1, p2b, p3, p4_adaptive), max_output_tokens=64
+      * Gemini Cross-Family Judge: 5 concurrent workers
+  - Multi-seed efficiency:
+      * Primary seed (42): full P1, P2a, P2b, P3, B0, P4 Fusion, Open QA + Gemini Judge
+      * Extra seeds (102, 202): fast P1 + P3 + P4 for mean +/- std degradation error bars
+
+Usage (run all, or split across evenings with --stage):
+    python scripts/run_package_b_12gb.py --stage data
+    python scripts/run_package_b_12gb.py --stage smoke
+    python scripts/run_package_b_12gb.py --stage retrieval
+    python scripts/run_package_b_12gb.py --stage extra-seeds
+    python scripts/run_package_b_12gb.py --stage fusion
+    python scripts/run_package_b_12gb.py --stage qa
+    python scripts/run_package_b_12gb.py --stage judge
+    python scripts/run_package_b_12gb.py --stage analysis
+    python scripts/run_package_b_12gb.py --stage all
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PY = sys.executable
+CFG = "configs/experiment.yaml"
+
+
+def run_cmd(cmd: list[str], dry_run: bool = False) -> None:
+    printable = " ".join(cmd)
+    print(f"\n>>> {printable}")
+    if dry_run:
+        return
+    t0 = time.perf_counter()
+    subprocess.run(cmd, cwd=ROOT, check=True)
+    dt = time.perf_counter() - t0
+    print(f"[OK] Finished in {dt / 60.0:.2f} min")
+
+
+def stage_data(dry_run: bool) -> None:
+    run_cmd([PY, "-m", "src.data.download_external", "--datasets", "vidore_infovqa"], dry_run)
+    run_cmd([PY, "-m", "src.data.build_public_benchmark", "--config", CFG], dry_run)
+    run_cmd([PY, "-m", "src.data.degrade", "--config", CFG], dry_run)
+
+
+def stage_smoke(dry_run: bool) -> None:
+    """20-image real GPU smoke test (~5 min) to verify 12GB VRAM headroom & measure speed."""
+    run_cmd([PY, "-m", "tests.test_end_to_end_mock"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p2_docling", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p2b_vlm_ocr", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p3_colqwen2", "--config", CFG, "--levels", "clean", "--limit", "20", "--batch-size", "1"], dry_run)
+
+
+def stage_retrieval(dry_run: bool, skip_quant_audit: bool = False) -> None:
+    """Full primary-seed retrieval (clean/mild/severe) across P1, P2a, P2b, P3 + BM25/NoDiacritics."""
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p2_docling", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p2b_vlm_ocr", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p3_colqwen2", "--config", CFG, "--levels", "clean", "mild", "severe", "--batch-size", "1", "--query-batch-size", "8"], dry_run)
+    if not skip_quant_audit:
+        run_cmd([PY, "-m", "src.pipelines.p3_colqwen2", "--config", CFG, "--quant-audit-n", "100"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.b0_bm25_and_ablations", "--config", CFG, "--source", "p1", "--device", "cuda"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.b0_bm25_and_ablations", "--config", CFG, "--source", "p2b", "--device", "cuda"], dry_run)
+
+
+def stage_extra_seeds(dry_run: bool) -> None:
+    """Run extra degradation seeds (102, 202) on fast P1 + P3 branches for mean +/- std reporting."""
+    extra_lvls = ["mild_s102", "severe_s102", "mild_s202", "severe_s202"]
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", *extra_lvls, "--device", "cuda", "--batch-size", "16"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p3_colqwen2", "--config", CFG, "--levels", *extra_lvls, "--batch-size", "1", "--query-batch-size", "8"], dry_run)
+
+
+def stage_fusion(dry_run: bool) -> None:
+    """Leak-free Dev (30%) -> Test (70%) Fusion Suite (fusing strong P2b/P2 + P3)."""
+    run_cmd([PY, "-m", "src.pipelines.p4_hybrid_rrf", "--config", CFG, "--ocr-branch", "p2", "--levels", "clean", "mild", "severe"], dry_run)
+
+
+def stage_qa(dry_run: bool) -> None:
+    """Open-source Qwen2.5-VL-3B Generator on 4 core branches (native + severe image-context check)."""
+    run_cmd(
+        [
+            PY, "-m", "src.generation.open_vlm_generator",
+            "--config", CFG,
+            "--pipelines", "p1", "p2b", "p3", "p4_adaptive",
+            "--levels", "clean", "mild", "severe",
+            "--context-mode", "native",
+        ],
+        dry_run,
+    )
+    # Image-context ablation on severe level only (isolates retrieval quality vs. OCR error propagation)
+    run_cmd(
+        [
+            PY, "-m", "src.generation.open_vlm_generator",
+            "--config", CFG,
+            "--pipelines", "p1", "p2b", "p3", "p4_adaptive",
+            "--levels", "severe",
+            "--context-mode", "image",
+        ],
+        dry_run,
+    )
+
+
+def stage_judge(dry_run: bool, workers: int = 5) -> None:
+    """Cross-family LLM-as-a-Judge (Gemini 2.5 Flash grading Qwen2.5-VL outputs concurrently)."""
+    if not dry_run and not os.environ.get("GEMINI_API_KEY"):
+        raise RuntimeError(
+            "GEMINI_API_KEY is not set. Set it before running --stage judge "
+            "(PowerShell: $env:GEMINI_API_KEY='your_key' | Bash: export GEMINI_API_KEY='your_key')."
+        )
+    run_cmd(
+        [PY, "-m", "src.generation.gemini_generator", "--config", CFG, "--judge-open-outputs", "--workers", str(workers)],
+        dry_run,
+    )
+
+
+def stage_analysis(dry_run: bool) -> None:
+    """Statistical tests (Holm-Bonferroni, 95% CI, interaction), 300 DPI figures & LaTeX tables."""
+    run_cmd([PY, "-m", "src.eval.analyze_results", "--config", CFG, "--levels", "clean", "mild", "severe", "--split", "test"], dry_run)
+    run_cmd([PY, "-m", "src.eval.plot_paper_figures", "--results-dir", "results", "--out-dir", "results/figures"], dry_run)
+    run_cmd([PY, "-m", "src.eval.plot_architecture_and_cases", "--config", CFG], dry_run)
+    run_cmd([PY, "-m", "src.eval.export_latex_tables", "--results-dir", "results", "--out-dir", "paper/tables"], dry_run)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="ViScanRAG Package B (12GB VRAM) Staged Runner")
+    parser.add_argument(
+        "--stage",
+        choices=["data", "smoke", "retrieval", "extra-seeds", "fusion", "qa", "judge", "analysis", "all"],
+        required=True,
+    )
+    parser.add_argument("--workers", type=int, default=5, help="Concurrent workers for Gemini Judge.")
+    parser.add_argument("--skip-quant-audit", action="store_true", help="Skip FP16 vs 4-bit audit in retrieval stage.")
+    parser.add_argument("--dry-run", action="store_true", help="Print commands without executing.")
+    args = parser.parse_args()
+
+    t_all = time.perf_counter()
+    if args.stage == "data":
+        stage_data(args.dry_run)
+    elif args.stage == "smoke":
+        stage_smoke(args.dry_run)
+    elif args.stage == "retrieval":
+        stage_retrieval(args.dry_run, skip_quant_audit=args.skip_quant_audit)
+    elif args.stage == "extra-seeds":
+        stage_extra_seeds(args.dry_run)
+    elif args.stage == "fusion":
+        stage_fusion(args.dry_run)
+    elif args.stage == "qa":
+        stage_qa(args.dry_run)
+    elif args.stage == "judge":
+        stage_judge(args.dry_run, workers=args.workers)
+    elif args.stage == "analysis":
+        stage_analysis(args.dry_run)
+    elif args.stage == "all":
+        stage_data(args.dry_run)
+        stage_smoke(args.dry_run)
+        stage_retrieval(args.dry_run, skip_quant_audit=args.skip_quant_audit)
+        stage_extra_seeds(args.dry_run)
+        stage_fusion(args.dry_run)
+        stage_qa(args.dry_run)
+        if os.environ.get("GEMINI_API_KEY") or args.dry_run:
+            stage_judge(args.dry_run, workers=args.workers)
+        else:
+            print("[SKIP] GEMINI_API_KEY not set; skipping --stage judge (run it later when ready).")
+        stage_analysis(args.dry_run)
+
+    print(f"\n[ALL DONE] Stage '{args.stage}' completed in {(time.perf_counter() - t_all) / 60.0:.2f} min.")
+
+
+if __name__ == "__main__":
+    main()

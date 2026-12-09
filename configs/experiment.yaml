@@ -10,32 +10,32 @@ paths:
   cache_dir: "artifacts_cache"
   results_dir: "results"
 
-# 100% Peer-Reviewed Published Benchmarks Conversion Config (v2.0)
-# Scale: 500 corpus images / 200 QA per domain (60 Dev / 140 Test) + optional real-world MC-OCR 2021
+# 100% Peer-Reviewed Published Benchmarks Conversion Config (v2.0-Compact / Package B)
+# Scale: 300 corpus images / 150 QA per domain (45 Dev / 105 Test) + optional real-world MC-OCR 2021
 public_benchmark:
   viocrvqa:
     enabled: true
     split_json: "data/external/viocrvqa/test.json"
     images_zip: "data/external/viocrvqa/images.zip"
-    max_images: 500
-    max_queries: 200
+    max_images: 300
+    max_queries: 150
   viinfographicvqa:
     enabled: true
     split_json: "data/external/viinfographicvqa/single_test.json"
     images_dir: "data/external/viinfographicvqa/images"
-    max_images: 500
-    max_queries: 200
+    max_images: 300
+    max_queries: 150
   vitextvqa:
     enabled: true
     split_json: "data/external/vitextvqa/test.json"
     images_zip: "data/external/vitextvqa/images.zip"
-    max_images: 500
-    max_queries: 200
+    max_images: 300
+    max_queries: 150
   vidore_infovqa_en:
     enabled: true
     parquet_file: "data/external/vidore_infovqa/test.parquet"
-    max_images: 500
-    max_queries: 200        # Domain-matched EN InfographicVQA control (Clean/Mild/Severe)
+    max_images: 300
+    max_queries: 150        # Domain-matched EN InfographicVQA control (Clean/Mild/Severe)
   mcocr_2021_real:
     enabled: true           # Auto-skipped gracefully if official RIVF 2021 CSV/images are not present
     csv_file: "data/external/mcocr_2021_official/mcocr_train_df.csv"
@@ -71,8 +71,12 @@ retrieval:
   chunk_overlap_words: 64
   bge_model: "BAAI/bge-m3"
   vlm_ocr_model: "Qwen/Qwen2.5-VL-3B-Instruct"
+  vlm_ocr_batch_size: 4     # Batched 4-bit inference (~3x faster, safe on 12GB VRAM)
+  vlm_ocr_max_side: 768     # Preserves Vietnamese diacritics while cutting visual tokens
+  vlm_ocr_max_new_tokens: 384
   colqwen_model: "vidore/colqwen2.5-v0.2"
   colqwen_load_in_4bit: true
+  colqwen_batch_size: 1     # Safe on 12GB VRAM laptops (Windows/WSL2)
   rrf:
     k: 60
     ablation_weights_ocr: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
@@ -82,9 +86,12 @@ retrieval:
 generation:
   open_model: "Qwen/Qwen2.5-VL-3B-Instruct"
   api_model: "gemini-2.5-flash"
+  qa_pipelines: ["p1", "p2b", "p3", "p4_adaptive"]  # 4 core branches (Package B)
   top_k_context: 3
+  open_max_side: 768
   temperature: 0.0
-  max_output_tokens: 256
+  max_output_tokens: 64     # VQA answers are short exact phrases; 64 cuts decode latency ~35%
+  judge_workers: 5          # Concurrent Gemini Judge workers
 
 evaluation:
   anls_threshold: 0.5
