@@ -147,12 +147,12 @@ def stage_fusion(dry_run: bool) -> None:
 
 
 def stage_qa(dry_run: bool) -> None:
-    """Open-source Qwen2.5-VL-3B Generator on 4 core branches (native + severe image-context check)."""
+    """Open-source Qwen2.5-VL-3B Generator on 5 core branches (native + severe image-context check)."""
     run_cmd(
         [
             PY, "-m", "src.generation.open_vlm_generator",
             "--config", CFG,
-            "--pipelines", "p1", "p2b", "p3", "p4_adaptive",
+            "--pipelines", "p1", "p2b", "p3", "combsum_zscore", "p4_adaptive",
             "--levels", "clean", "mild", "severe",
             "--context-mode", "native",
         ],
@@ -163,7 +163,7 @@ def stage_qa(dry_run: bool) -> None:
         [
             PY, "-m", "src.generation.open_vlm_generator",
             "--config", CFG,
-            "--pipelines", "p1", "p2b", "p3", "p4_adaptive",
+            "--pipelines", "p1", "p2b", "p3", "combsum_zscore", "p4_adaptive",
             "--levels", "severe",
             "--context-mode", "image",
         ],

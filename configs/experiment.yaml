@@ -86,7 +86,7 @@ retrieval:
 generation:
   open_model: "Qwen/Qwen2.5-VL-3B-Instruct"
   api_model: "gemini-3.5-flash-lite"
-  qa_pipelines: ["p1", "p2b", "p3", "p4_adaptive"]  # 4 core branches (Package B)
+  qa_pipelines: ["p1", "p2b", "p3", "combsum_zscore", "p4_adaptive"]  # 5 core branches (Package B)
   top_k_context: 3
   open_max_side: 768
   temperature: 0.0

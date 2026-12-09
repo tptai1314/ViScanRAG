@@ -1,9 +1,11 @@
 generator,context_mode,pipeline,level,language,num_queries,hit_in_top3,mean_anls,avg_gen_latency_ms
+Qwen/Qwen2.5-VL-3B-Instruct,image,combsum_zscore,severe,en,105,0.8952,0.0,762.29
+Qwen/Qwen2.5-VL-3B-Instruct,image,combsum_zscore,severe,vi,315,0.7619,0.3351,1099.7
 Qwen/Qwen2.5-VL-3B-Instruct,image,p1,severe,en,105,0.7429,0.0,694.5
 Qwen/Qwen2.5-VL-3B-Instruct,image,p1,severe,vi,315,0.3302,0.1893,889.04
 Qwen/Qwen2.5-VL-3B-Instruct,image,p2b,severe,en,105,0.7333,0.0,764.58
 Qwen/Qwen2.5-VL-3B-Instruct,image,p2b,severe,vi,315,0.654,0.2944,997.77
 Qwen/Qwen2.5-VL-3B-Instruct,image,p3,severe,en,105,0.9429,0.0,695.52
 Qwen/Qwen2.5-VL-3B-Instruct,image,p3,severe,vi,315,0.7365,0.3265,1104.99
-Qwen/Qwen2.5-VL-3B-Instruct,image,p4_adaptive,severe,en,105,0.8,0.0,686.65
-Qwen/Qwen2.5-VL-3B-Instruct,image,p4_adaptive,severe,vi,315,0.6254,0.285,1086.12
+Qwen/Qwen2.5-VL-3B-Instruct,image,p4_adaptive,severe,en,105,0.8476,0.0,761.71
+Qwen/Qwen2.5-VL-3B-Instruct,image,p4_adaptive,severe,vi,315,0.727,0.3041,1150.34
