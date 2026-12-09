@@ -38,6 +38,59 @@ PY = sys.executable
 CFG = "configs/experiment.yaml"
 
 
+def _load_dotenv(env_path: Path) -> None:
+    """Populate os.environ from .env (without overwriting existing env vars)."""
+    if not env_path.exists():
+        return
+    for raw in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip().strip('"').strip("'")
+        if key:
+            os.environ.setdefault(key, val)
+
+
+def _wait_for_pid(pid: int) -> None:
+    """Block efficiently until an existing PID terminates (Windows-native)."""
+    print(f"[WAIT] Waiting for existing process PID {pid} to finish before continuing...", flush=True)
+    if os.name == "nt":
+        import ctypes
+
+        SYNCHRONIZE = 0x00100000
+        INFINITE = 0xFFFFFFFF
+        handle = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
+        if handle:
+            try:
+                ctypes.windll.kernel32.WaitForSingleObject(handle, INFINITE)
+            finally:
+                ctypes.windll.kernel32.CloseHandle(handle)
+            print(f"[WAIT] PID {pid} has finished.", flush=True)
+            return
+    # Fallback poll if PID already exited or non-Windows
+    while True:
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            break
+        time.sleep(15)
+    print(f"[WAIT] PID {pid} has finished.", flush=True)
+
+
+def _is_retrieval_complete() -> bool:
+    required = [
+        ROOT / "artifacts_cache" / "rankings_p1_severe.jsonl",
+        ROOT / "artifacts_cache" / "rankings_p2_severe.jsonl",
+        ROOT / "artifacts_cache" / "rankings_p2b_severe.jsonl",
+        ROOT / "artifacts_cache" / "rankings_p3_severe.jsonl",
+        ROOT / "results" / "ablation_bm25_diacritics_p1.csv",
+        ROOT / "results" / "ablation_bm25_diacritics_p2b.csv",
+    ]
+    return all(p.exists() and p.stat().st_size > 0 for p in required)
+
+
 def run_cmd(cmd: list[str], dry_run: bool = False) -> None:
     printable = " ".join(cmd)
     print(f"\n>>> {printable}")
@@ -58,6 +111,7 @@ def stage_data(dry_run: bool) -> None:
 def stage_smoke(dry_run: bool) -> None:
     """20-image real GPU smoke test (~5 min) to verify 12GB VRAM headroom & measure speed."""
     run_cmd([PY, "-m", "tests.test_end_to_end_mock"], dry_run)
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "--limit", "20", "--use-gpu", "--ocr-only"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p2_docling", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p2b_vlm_ocr", "--config", CFG, "--levels", "clean", "--limit", "20", "--device", "cuda"], dry_run)
@@ -66,6 +120,9 @@ def stage_smoke(dry_run: bool) -> None:
 
 def stage_retrieval(dry_run: bool, skip_quant_audit: bool = False) -> None:
     """Full primary-seed retrieval (clean/mild/severe) across P1, P2a, P2b, P3 + BM25/NoDiacritics."""
+    # Split P1 into GPU OCR process (Paddle cu129) then GPU BGE-M3 process (PyTorch cu128)
+    # to avoid Windows CUDA DLL conflicts while getting full GPU acceleration for both.
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "mild", "severe", "--use-gpu", "--ocr-only"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p2_docling", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p2b_vlm_ocr", "--config", CFG, "--levels", "clean", "mild", "severe", "--device", "cuda", "--batch-size", "16"], dry_run)
@@ -79,6 +136,7 @@ def stage_retrieval(dry_run: bool, skip_quant_audit: bool = False) -> None:
 def stage_extra_seeds(dry_run: bool) -> None:
     """Run extra degradation seeds (102, 202) on fast P1 + P3 branches for mean +/- std reporting."""
     extra_lvls = ["mild_s102", "severe_s102", "mild_s202", "severe_s202"]
+    run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", *extra_lvls, "--use-gpu", "--ocr-only"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p1_paddleocr", "--config", CFG, "--levels", *extra_lvls, "--device", "cuda", "--batch-size", "16"], dry_run)
     run_cmd([PY, "-m", "src.pipelines.p3_colqwen2", "--config", CFG, "--levels", *extra_lvls, "--batch-size", "1", "--query-batch-size", "8"], dry_run)
 
@@ -135,16 +193,21 @@ def stage_analysis(dry_run: bool) -> None:
 
 
 def main() -> None:
+    _load_dotenv(ROOT / ".env")
     parser = argparse.ArgumentParser(description="ViScanRAG Package B (12GB VRAM) Staged Runner")
     parser.add_argument(
         "--stage",
-        choices=["data", "smoke", "retrieval", "extra-seeds", "fusion", "qa", "judge", "analysis", "all"],
+        choices=["data", "smoke", "retrieval", "extra-seeds", "fusion", "qa", "judge", "analysis", "full", "all"],
         required=True,
     )
     parser.add_argument("--workers", type=int, default=5, help="Concurrent workers for Gemini Judge.")
     parser.add_argument("--skip-quant-audit", action="store_true", help="Skip FP16 vs 4-bit audit in retrieval stage.")
+    parser.add_argument("--wait-pid", type=int, default=None, help="Optional PID to wait for before starting.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing.")
     args = parser.parse_args()
+
+    if args.wait_pid and not args.dry_run:
+        _wait_for_pid(args.wait_pid)
 
     t_all = time.perf_counter()
     if args.stage == "data":
@@ -162,6 +225,19 @@ def main() -> None:
     elif args.stage == "judge":
         stage_judge(args.dry_run, workers=args.workers)
     elif args.stage == "analysis":
+        stage_analysis(args.dry_run)
+    elif args.stage == "full":
+        if args.wait_pid and _is_retrieval_complete() and not args.dry_run:
+            print("[SKIP] Retrieval stage already completed by waited PID; proceeding to extra-seeds.", flush=True)
+        else:
+            stage_retrieval(args.dry_run, skip_quant_audit=args.skip_quant_audit)
+        stage_extra_seeds(args.dry_run)
+        stage_fusion(args.dry_run)
+        stage_qa(args.dry_run)
+        if os.environ.get("GEMINI_API_KEY") or args.dry_run:
+            stage_judge(args.dry_run, workers=args.workers)
+        else:
+            print("[SKIP] GEMINI_API_KEY not set; skipping --stage judge (run it later when ready).")
         stage_analysis(args.dry_run)
     elif args.stage == "all":
         stage_data(args.dry_run)

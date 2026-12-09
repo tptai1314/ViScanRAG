@@ -42,11 +42,19 @@ def _create_docling_converter() -> Any:
     pipeline_opts.do_ocr = True
     pipeline_opts.do_table_structure = True
     try:
-        from docling.datamodel.pipeline_options import RapidOcrOptions
+        from docling.datamodel.pipeline_options import OcrMode, RapidOcrOptions
 
-        pipeline_opts.ocr_options = RapidOcrOptions()
+        pipeline_opts.ocr_options = RapidOcrOptions(
+            lang=["vi"],
+            mode=OcrMode.FULL_PAGE,
+        )
     except Exception:
-        pass
+        try:
+            from docling.datamodel.pipeline_options import RapidOcrOptions
+
+            pipeline_opts.ocr_options = RapidOcrOptions(lang=["vi"])
+        except Exception:
+            pass
 
     return DocumentConverter(
         format_options={

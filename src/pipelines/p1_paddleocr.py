@@ -74,9 +74,28 @@ class PaddleOCRWrapper:
 
     def __init__(self, lang: str = "vi", use_gpu: bool = False) -> None:
         import os
+        import sys
+        import types
 
         os.environ.setdefault("FLAGS_use_mkldnn", "0")
         os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+        if use_gpu:
+            # Keep VRAM bounded across dynamic infographic resolutions to prevent
+            # Windows WDDM spillover to shared system RAM (100x slowdown).
+            os.environ.setdefault("FLAGS_eager_delete_tensor_gb", "0.0")
+            # Load Paddle's CUDA DLLs before paddlex/modelscope, and prevent
+            # modelscope's logger from dragging PyTorch's CUDA DLLs into the
+            # same Windows process (which causes WinError 127 on cuBLAS/cuDNN).
+            import paddle  # noqa: F401
+
+            if (
+                "torch" not in sys.modules
+                and "modelscope.utils.torch_utils" not in sys.modules
+            ):
+                _ms_stub = types.ModuleType("modelscope.utils.torch_utils")
+                _ms_stub.is_dist = lambda: False
+                _ms_stub.is_master = lambda: True
+                sys.modules["modelscope.utils.torch_utils"] = _ms_stub
         from paddleocr import PaddleOCR
 
         self.lang = lang
@@ -130,6 +149,7 @@ def run_ocr_for_level(
     if engines is None:
         engines = {}
 
+    processed_gpu = 0
     for row in tqdm(rows, desc=f"P1 PaddleOCR [{level}]"):
         iid = row["image_id"]
         cache_file = level_cache / f"{iid}.json"
@@ -153,6 +173,16 @@ def run_ocr_for_level(
             text = ""
             ok = False
         elapsed = time.perf_counter() - t0
+
+        if use_gpu:
+            processed_gpu += 1
+            if processed_gpu % 25 == 0:
+                try:
+                    import paddle
+
+                    paddle.device.cuda.empty_cache()
+                except Exception:
+                    pass
 
         if ok:
             cache_file.write_text(
