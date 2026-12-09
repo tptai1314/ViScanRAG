@@ -171,17 +171,29 @@ def stage_qa(dry_run: bool) -> None:
     )
 
 
-def stage_judge(dry_run: bool, workers: int = 5) -> None:
-    """Cross-family LLM-as-a-Judge (Gemini 2.5 Flash grading Qwen2.5-VL outputs concurrently)."""
+def stage_judge(
+    dry_run: bool,
+    workers: int = 5,
+    languages: list[str] | None = None,
+    rpm: float | None = None,
+) -> None:
+    """Cross-family LLM-as-a-Judge (Gemini grading Qwen2.5-VL outputs concurrently)."""
     if not dry_run and not os.environ.get("GEMINI_API_KEY"):
         raise RuntimeError(
             "GEMINI_API_KEY is not set. Set it before running --stage judge "
             "(PowerShell: $env:GEMINI_API_KEY='your_key' | Bash: export GEMINI_API_KEY='your_key')."
         )
-    run_cmd(
-        [PY, "-m", "src.generation.gemini_generator", "--config", CFG, "--judge-open-outputs", "--workers", str(workers)],
-        dry_run,
-    )
+    cmd = [
+        PY, "-m", "src.generation.gemini_generator",
+        "--config", CFG,
+        "--judge-open-outputs",
+        "--workers", str(workers),
+    ]
+    if languages:
+        cmd.extend(["--languages", *languages])
+    if rpm:
+        cmd.extend(["--rpm", str(rpm)])
+    run_cmd(cmd, dry_run)
 
 
 def stage_analysis(dry_run: bool) -> None:
@@ -201,6 +213,8 @@ def main() -> None:
         required=True,
     )
     parser.add_argument("--workers", type=int, default=5, help="Concurrent workers for Gemini Judge.")
+    parser.add_argument("--judge-languages", nargs="+", default=None, help="Optional language filter for --stage judge (e.g. vi).")
+    parser.add_argument("--judge-rpm", type=float, default=None, help="Optional RPM cap for --stage judge (e.g. 14 for Free Tier).")
     parser.add_argument("--skip-quant-audit", action="store_true", help="Skip FP16 vs 4-bit audit in retrieval stage.")
     parser.add_argument("--wait-pid", type=int, default=None, help="Optional PID to wait for before starting.")
     parser.add_argument("--dry-run", action="store_true", help="Print commands without executing.")
@@ -223,7 +237,7 @@ def main() -> None:
     elif args.stage == "qa":
         stage_qa(args.dry_run)
     elif args.stage == "judge":
-        stage_judge(args.dry_run, workers=args.workers)
+        stage_judge(args.dry_run, workers=args.workers, languages=args.judge_languages, rpm=args.judge_rpm)
     elif args.stage == "analysis":
         stage_analysis(args.dry_run)
     elif args.stage == "full":

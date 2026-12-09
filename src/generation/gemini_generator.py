@@ -257,42 +257,53 @@ def export_main_results(
         return
     results_dir.mkdir(parents=True, exist_ok=True)
 
-    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
-    for rec in all_records:
-        key = (rec["pipeline"], rec["level"], rec["language"])
-        grouped.setdefault(key, []).append(rec)
+    def _write_mode_csv(records: list[dict[str, Any]], out_csv: Path) -> None:
+        if not records:
+            return
+        grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+        for rec in records:
+            key = (rec["pipeline"], rec["level"], rec["language"])
+            grouped.setdefault(key, []).append(rec)
 
-    rows: list[dict[str, Any]] = []
-    for (p, lvl, lang), items in sorted(grouped.items()):
-        n = len(items)
-        mean_anls = round(sum(x["anls"] for x in items) / n, 4)
-        judged = [x["judge_score"] for x in items if x.get("judge_score") is not None]
-        mean_judge = round(sum(judged) / len(judged), 4) if judged else ""
-        hit_ctx = round(sum(1 for x in items if x["hit_in_context"]) / n, 4)
-        avg_lat = round(sum(x["gen_latency_ms"] for x in items) / n, 2)
-        tot_in = sum(int(x.get("prompt_tokens", 0)) for x in items)
-        tot_out = sum(int(x.get("output_tokens", 0)) for x in items)
-        rows.append(
-            {
-                "pipeline": p,
-                "level": lvl,
-                "language": lang,
-                "num_queries": n,
-                "hit_in_top3": hit_ctx,
-                "mean_anls": mean_anls,
-                "mean_judge_1_5": mean_judge,
-                "avg_gen_latency_ms": avg_lat,
-                "total_prompt_tokens": tot_in,
-                "total_output_tokens": tot_out,
-            }
-        )
+        rows: list[dict[str, Any]] = []
+        for (p, lvl, lang), items in sorted(grouped.items()):
+            n = len(items)
+            mean_anls = round(sum(x["anls"] for x in items) / n, 4)
+            judged = [x["judge_score"] for x in items if x.get("judge_score") is not None]
+            mean_judge = round(sum(judged) / len(judged), 4) if judged else ""
+            hit_ctx = round(sum(1 for x in items if x["hit_in_context"]) / n, 4)
+            avg_lat = round(sum(x["gen_latency_ms"] for x in items) / n, 2)
+            tot_in = sum(int(x.get("prompt_tokens", 0)) for x in items)
+            tot_out = sum(int(x.get("output_tokens", 0)) for x in items)
+            rows.append(
+                {
+                    "pipeline": p,
+                    "level": lvl,
+                    "language": lang,
+                    "num_queries": n,
+                    "hit_in_top3": hit_ctx,
+                    "mean_anls": mean_anls,
+                    "mean_judge_1_5": mean_judge,
+                    "avg_gen_latency_ms": avg_lat,
+                    "total_prompt_tokens": tot_in,
+                    "total_output_tokens": tot_out,
+                }
+            )
+        with open(out_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"[DONE] Saved QA summary -> {out_csv}")
 
-    out_csv = results_dir / "main_results.csv"
-    with open(out_csv, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"[DONE] Saved QA summary -> {out_csv}")
+    has_modes = any("context_mode" in r for r in all_records)
+    if has_modes:
+        native_recs = [r for r in all_records if r.get("context_mode", "native") == "native"]
+        image_recs = [r for r in all_records if r.get("context_mode") == "image"]
+        _write_mode_csv(native_recs or all_records, results_dir / "main_results.csv")
+        if image_recs:
+            _write_mode_csv(image_recs, results_dir / "main_results_image_judged.csv")
+    else:
+        _write_mode_csv(all_records, results_dir / "main_results.csv")
 
     # Export 100 stratified samples for two-rater human agreement check (Cohen's kappa)
     vi_items = [r for r in all_records if r["language"] == "vi"]
@@ -344,8 +355,10 @@ def judge_external_outputs(
     input_dir: Path,
     out_dir: Path,
     workers: int = 5,
+    languages: set[str] | None = None,
+    rpm: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Cross-family LLM-as-a-Judge: grade open-source Qwen2.5-VL outputs using Gemini 2.5 Flash."""
+    """Cross-family LLM-as-a-Judge: grade open-source Qwen2.5-VL outputs using Gemini."""
     from google.genai import types
 
     judge_model = cfg["evaluation"].get("judge_model", "gemini-2.5-flash")
@@ -353,7 +366,42 @@ def judge_external_outputs(
     all_judged: list[dict[str, Any]] = []
     max_workers = max(1, int(workers))
 
-    for src_file in sorted(input_dir.glob("*.jsonl")):
+    # Thread-safe RPM pacing to respect Free Tier limits cleanly without 429 storms
+    min_interval = (60.0 / float(rpm)) if (rpm and rpm > 0) else 0.0
+    rate_lock = threading.Lock()
+    next_call_ts = [0.0]
+
+    def _pace_request() -> None:
+        if min_interval <= 0.0:
+            return
+        with rate_lock:
+            now = time.monotonic()
+            wait = next_call_ts[0] - now
+            if wait > 0:
+                time.sleep(wait)
+                now = time.monotonic()
+            next_call_ts[0] = now + min_interval
+
+    # Preload deterministic exact-match judge cache across already-judged files:
+    # (qid, ground_truth, prediction) -> (judge_score, judge_reason)
+    dedup_lock = threading.Lock()
+    dedup_cache: dict[tuple[str, str, str], tuple[int, str]] = {}
+    for prev_file in sorted(out_dir.glob("*.jsonl")):
+        for line in prev_file.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if r.get("judge_score") is not None:
+                k = (str(r["qid"]), str(r["ground_truth"]), str(r["prediction"]))
+                dedup_cache[k] = (int(r["judge_score"]), str(r.get("judge_reason", "")))
+
+    # Process native files before severe image-ablation files
+    src_files = sorted(
+        input_dir.glob("*.jsonl"),
+        key=lambda p: (0 if p.stem.endswith("_native") else 1, p.name),
+    )
+
+    for src_file in src_files:
         dst_file = out_dir / src_file.name
         existing: dict[str, dict[str, Any]] = {}
         if dst_file.exists():
@@ -363,40 +411,68 @@ def judge_external_outputs(
                     existing[r["qid"]] = r
 
         rows = [json.loads(l) for l in src_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+        if languages:
+            rows = [r for r in rows if r.get("language") in languages]
+
         pending: list[dict[str, Any]] = []
+        reused = 0
         for rec in rows:
             if rec["qid"] in existing and existing[rec["qid"]].get("judge_score") is not None:
                 all_judged.append(existing[rec["qid"]])
+                continue
+            k = (str(rec["qid"]), str(rec["ground_truth"]), str(rec["prediction"]))
+            if k in dedup_cache:
+                sc, rsn = dedup_cache[k]
+                rec["judge_score"] = sc
+                rec["judge_reason"] = rsn
+                with open(dst_file, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                all_judged.append(rec)
+                reused += 1
             else:
                 pending.append(rec)
 
+        if reused:
+            print(f"[CACHE] Reused {reused} exact (qid,gt,pred) judge scores for {src_file.stem}")
         if not pending:
             continue
 
         file_lock = threading.Lock()
 
         def _grade_one(rec: dict[str, Any]) -> dict[str, Any]:
-            jp = JUDGE_PROMPT_TEMPLATE.format(
-                question=rec["question"],
-                ground_truth=rec["ground_truth"],
-                prediction=rec["prediction"],
-            )
-            j_resp = _call_with_retry(
-                lambda: client.models.generate_content(
-                    model=judge_model,
-                    contents=jp,
-                    config=types.GenerateContentConfig(temperature=0.0, max_output_tokens=160),
+            k = (str(rec["qid"]), str(rec["ground_truth"]), str(rec["prediction"]))
+            with dedup_lock:
+                hit = dedup_cache.get(k)
+            if hit is not None:
+                rec["judge_score"], rec["judge_reason"] = hit
+            else:
+                jp = JUDGE_PROMPT_TEMPLATE.format(
+                    question=rec["question"],
+                    ground_truth=rec["ground_truth"],
+                    prediction=rec["prediction"],
                 )
-            )
-            j_txt = (j_resp.text or "").strip()
-            m = re.search(r"\{.*\}", j_txt, re.S)
-            if m:
-                try:
-                    parsed = json.loads(m.group(0))
-                    rec["judge_score"] = int(parsed.get("score", 0))
-                    rec["judge_reason"] = str(parsed.get("reason", ""))
-                except Exception:
-                    rec["judge_score"] = None
+
+                def _do_call() -> Any:
+                    _pace_request()
+                    return client.models.generate_content(
+                        model=judge_model,
+                        contents=jp,
+                        config=types.GenerateContentConfig(temperature=0.0, max_output_tokens=160),
+                    )
+
+                j_resp = _call_with_retry(_do_call)
+                j_txt = (j_resp.text or "").strip()
+                m = re.search(r"\{.*\}", j_txt, re.S)
+                if m:
+                    try:
+                        parsed = json.loads(m.group(0))
+                        rec["judge_score"] = int(parsed.get("score", 0))
+                        rec["judge_reason"] = str(parsed.get("reason", ""))
+                    except Exception:
+                        rec["judge_score"] = None
+                if rec.get("judge_score") is not None:
+                    with dedup_lock:
+                        dedup_cache[k] = (int(rec["judge_score"]), str(rec.get("judge_reason", "")))
             with file_lock:
                 with open(dst_file, "a", encoding="utf-8") as f:
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
@@ -442,6 +518,18 @@ def main() -> None:
         default=None,
         help="Concurrent workers for --judge-open-outputs (default from config, 5).",
     )
+    parser.add_argument(
+        "--languages",
+        nargs="+",
+        default=None,
+        help="Optional language filter for --judge-open-outputs (e.g. --languages vi).",
+    )
+    parser.add_argument(
+        "--rpm",
+        type=float,
+        default=None,
+        help="Optional max requests per minute pacing (e.g. 14 for Free Tier 15 RPM).",
+    )
     parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
 
@@ -451,12 +539,15 @@ def main() -> None:
     if args.judge_open_outputs:
         cache_dir = Path(cfg["paths"]["cache_dir"])
         workers = args.workers or int(cfg["generation"].get("judge_workers", 5))
+        langs = set(args.languages) if args.languages else None
         judged = judge_external_outputs(
             client,
             cfg,
             cache_dir / "qa_outputs_open",
             cache_dir / "qa_outputs_open_judged",
             workers=workers,
+            languages=langs,
+            rpm=args.rpm,
         )
         export_main_results(
             judged, Path(cfg["paths"]["results_dir"]), seed=int(cfg.get("seed", 42))
