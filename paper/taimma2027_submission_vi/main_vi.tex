@@ -1,0 +1,717 @@
+% Bản dịch tiếng Việt 1-1 đồng bộ hoàn toàn từ taimma2027_submission/main.tex
+\documentclass[runningheads]{llncs}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1,T5]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+% Việt hóa các nhãn mặc định của mẫu Springer LNCS
+\renewcommand{\abstractname}{Tóm tắt.}
+\renewcommand{\ackname}{Lời cảm ơn.}
+\renewcommand{\discintname}{Tuyên bố xung đột lợi ích.}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{{\fontencoding{T5}\selectfont Tài liệu tham khảo}}
+\def\keywordname{{\bf Từ khóa:}}
+
+\begin{document}
+
+\title{ViScanRAG: Đánh giá RAG Đa phương thức Dựa trên OCR và Không dùng OCR trên Ảnh Văn bản--Thị giác Tiếng Việt Suy giảm Chất lượng}
+\titlerunning{ViScanRAG: RAG Đa phương thức trên Ảnh Tiếng Việt Suy giảm}
+
+\author{Tran Tai\inst{1} \and
+Pham Kha Vy\inst{1^*} \and
+Cao Hong Nga\inst{1^*} \and
+Jia-Ching Wang\inst{2^*}}
+\authorrunning{T. Tai và cộng sự}
+\institute{FPT University, Cần Thơ, Việt Nam\\
+\email{taitpce181632@fpt.edu.vn}, \email{vypkce182254@fpt.edu.vn},\\
+\email{caohongnga@gmail.com} \and
+Department of Computer Science and Information Engineering,\\
+National Central University, Đài Loan\\
+\email{jcw@csie.ncu.edu.tw}\\
+$^{*}$Tác giả liên hệ (Corresponding authors).}
+
+\maketitle
+
+\begin{abstract}
+Tạo sinh tăng cường truy hồi đa phương thức (multimodal RAG) trên ảnh tài liệu đi theo hai
+hướng chính.
+Các hệ thống hoặc chuyển mã chữ qua nhận dạng ký tự quang học (OCR) trước khi lập chỉ mục,
+hoặc truy hồi thẳng ảnh trang mà không qua OCR.
+Các mô hình không dùng OCR hoạt động tốt trên tệp PDF tiếng Anh sắc nét, nhưng hành vi của
+chúng trên ảnh tiếng Việt suy giảm chất lượng vẫn chưa được đo lường.
+Tiếng Việt mã hóa nghĩa của từ thông qua các dấu phụ nguyên âm và dấu thanh xếp chồng.
+Những dấu này biến mất sớm nhất khi ảnh bị giảm độ phân giải, mờ nhòe, nghiêng và nén mạnh.
+Chúng tôi xây dựng \textbf{ViScanRAG}, một bộ chuẩn có thể tái lập lấy từ tập kiểm thử chính
+thức của ba bộ dữ liệu hỏi đáp thị giác (VQA) tiếng Việt (ViOCRVQA, ViInfographicVQA,
+ViTextVQA) và một bộ đối chứng tiếng Anh tương đồng miền (ViDoRe InfoVQA).
+Bộ chuẩn gồm 1,092 ảnh và 600 truy vấn (180 Dev / 420 Test) qua ba mức suy giảm ảnh tổng hợp
+Clean, Mild và Severe dưới một hạt giống (seed) duy nhất.
+Chúng tôi so sánh OCR truyền thống, bộ phân tích bố cục mặc định (off-the-shelf), OCR bằng
+mô hình ngôn ngữ--thị giác (VLM-OCR), BM25, ColQwen2.5 4-bit và năm phương pháp hợp nhất
+không cần huấn luyện dưới cùng một bộ sinh cục bộ (Qwen2.5-VL-3B).
+Trên tập Test tiếng Việt ($n=315$), ColQwen2.5 vượt PaddleOCR về Độ lợi Tích lũy Chiết khấu
+Chuẩn hóa (NDCG@5) ở mọi mức nhiễu (76.34\% so với 43.91\% ở Clean; 70.15\% so với 33.13\% ở
+Severe; $p$ hiệu chỉnh Holm $= 0.0024$).
+So với VLM-OCR, hai nhánh ngang nhau ở Clean ($p$ hiệu chỉnh Holm $= 0.118$), và ColQwen2.5
+mở ra khoảng dẫn trước rõ rệt dưới nhiễu Mild và Severe ($p$ hiệu chỉnh Holm $\le 0.021$).
+Tước bỏ dấu chỉ riêng ở phía tài liệu VLM-OCR Clean (giữ nguyên dấu ở truy vấn) làm NDCG@5
+của BGE-M3 tụt 35.74 điểm phần trăm (71.70\% xuống 35.96\%).
+Mức phạt cận trên phía tài liệu này gấp 4.4$\times$ mức tụt do nhiễu Severe (8.21 điểm).
+Hợp nhất chuẩn hóa Z-score đạt điểm trung bình tiếng Việt cao nhất về NDCG@5 (78.91\% xuống
+74.10\%) và Độ tương đồng Levenshtein Chuẩn hóa Trung bình (ANLS: 45.31\% xuống 33.51\%).
+Hợp nhất Thứ hạng Nghịch đảo (RRF) thích nghi theo độ nét thấp hơn có ý nghĩa thống kê so với
+hợp nhất Min-Max ($p$ hiệu chỉnh Holm $\le 0.0112$).
+
+\keywords{%
+  RAG Đa phương thức \and
+  Truy hồi Tài liệu Tiếng Việt \and
+  Truy hồi Không dùng OCR \and
+  Độ nhạy Dấu thanh \and
+  Suy giảm Ảnh chụp \and
+  Hợp nhất Điểm số.}
+\end{abstract}
+
+% ============================================================================
+\section{Giới thiệu}
+\label{sec:intro}
+
+RAG đa phương thức trả lời truy vấn trên các bộ sưu tập giàu hình ảnh chứa kiểu chữ, biểu đồ,
+bảng biểu và văn bản cảnh thực~\cite{lewis2020rag}.
+Các hệ thống hiện nay đi theo hai hướng chính.
+Quy trình dựa trên OCR chuyển ảnh trang thành văn bản hoặc Markdown rồi lập chỉ mục các đoạn
+bằng bộ mã hóa dày đặc như BGE-M3~\cite{chen2024bgem3,livathinos2024docling}.
+Quy trình không dùng OCR mã hóa trực tiếp ảnh trang thành biểu diễn đa vectơ cấp mảnh ảnh
+(patch) và so khớp qua tương tác trễ (late interaction), như ở ColPali~\cite{faysse2025colpali}
+và VisRAG~\cite{yu2025visrag}.
+Các đánh giá trên ViDoRe và ViDoRe V2 cho thấy mức cải thiện truy hồi trang rõ rệt của mô
+hình không dùng OCR so với quy trình OCR tiêu chuẩn~\cite{faysse2025colpali,mace2025vidorev2}.
+Tuy nhiên, các bộ chuẩn đó chỉ tập trung vào tài liệu sạch bằng tiếng Anh và Tây Âu.
+Có hai khoảng trống ngăn cản việc áp thẳng các kết luận này sang ảnh văn bản--thị giác tiếng
+Việt.
+
+Một khoảng trống nằm ở các bộ dữ liệu hiện có.
+Các bộ chuẩn VQA tiếng Việt bao gồm bìa sách (ViOCRVQA~\cite{pham2025viocrvqa}), văn bản
+cảnh tự nhiên (ViTextVQA~\cite{nguyen2025vitextvqa}) và đồ họa thông tin
+(ViInfographicVQA~\cite{vandinh2026viinfographicvqa}).
+Cùng với các mô hình ngôn ngữ--thị giác (VLM) tiếng Việt như Vintern-1B~\cite{doan2024vintern},
+chúng chỉ đánh giá VQA trên một ảnh đơn lẻ hoặc một tập chọn sẵn nơi trang chứa đáp án đã
+biết trước.
+Khác với ViDoRe~\cite{faysse2025colpali}, chúng không đo truy hồi trên kho chứa hàng trăm
+trang gây nhiễu.
+Câu hỏi gốc cũng thường dựa vào cụm chỉ xuất như ``cuốn sách này'', đòi hỏi khử ngữ cảnh hoặc
+lọc trước để xác định một bài toán truy hồi sạch.
+
+Khoảng trống thứ hai xuất phát từ chính tả tiếng Việt.
+Tiếng Việt phân biệt nghĩa từ vựng bằng dấu phụ nguyên âm và năm dấu thanh: ``ma'', ``má'',
+``mà'', ``mả'', ``mã'' và ``mạ'' dùng chung chữ cái gốc nhưng mang nghĩa hoàn toàn khác nhau.
+Độ mờ khi chụp, giảm độ phân giải, nghiêng, đổ bóng và nhiễu nén JPEG làm nhòa các dấu này
+ngay cả khi thân chữ cái gốc vẫn đọc được.
+OHRBench~\cite{zhang2025ohrbench} đã đo lỗi OCR lan truyền trong RAG trên PDF tiếng Anh và
+tiếng Trung.
+Công trình đó không áp dụng suy giảm ảnh đa mức có kiểm soát cũng như không tách riêng tổn
+thất dấu tiếng Việt.
+Cần một đánh giá có kiểm soát đặt truy hồi không dùng OCR cạnh VLM-OCR hiện đại trên ảnh
+tiếng Việt suy giảm, đi kèm nhóm đối chứng tiếng Anh cùng miền.
+
+Chúng tôi thiết kế ViScanRAG (Hình~\ref{fig:architecture}) nhằm trả lời ba câu hỏi nghiên
+cứu:
+\begin{itemize}
+  \item \textbf{RQ1 (Truy hồi \& Miền dữ liệu):} Trên bìa sách, đồ họa thông tin và văn bản
+    cảnh thực tiếng Việt qua nhiễu Clean, Mild và Severe, ColQwen2.5 (P3) so với PaddleOCR
+    (P1), Docling/RapidOCR (P2a) và VLM-OCR (P2b) như thế nào?
+  \item \textbf{RQ2 (Dấu thanh \& Đối chứng Ngôn ngữ):} Quy trình OCR mất bao nhiêu độ chính
+    xác truy hồi do tước dấu phía tài liệu và Tỷ lệ Lỗi Dấu (DER)?
+    Suy giảm ảnh có làm đồ họa thông tin tiếng Việt tụt dốc hơn đồ họa thông tin tiếng Anh
+    cùng miền hay không?
+  \item \textbf{RQ3 (Hợp nhất \& Lan truyền lỗi QA):} Dưới quy trình tinh chỉnh Dev-sang-Test
+    không rò rỉ, hợp nhất theo điểm số~\cite{fox1994combsum} hay theo thứ
+    hạng~\cite{cormack2009rrf} có vượt từng nhánh đơn lẻ không?
+    Ở mức Severe, bao nhiêu phần lỗi QA của OCR phát sinh ở khâu sinh so với khâu truy hồi?
+\end{itemize}
+
+Bài báo có ba đóng góp chính:
+\begin{enumerate}
+  \item \textbf{Giao thức Bộ chuẩn:} ViScanRAG chuyển đổi bốn tập kiểm thử đã qua phản biện
+    thành bộ chuẩn tất định gồm 1,092 ảnh và 600 truy vấn (180 Dev / 420 Test) qua ba mức suy
+    giảm ảnh chụp tổng hợp.
+  \item \textbf{Đánh giá Có kiểm soát:} Chúng tôi so sánh bốn bộ truy hồi (P1, P2a, P2b, P3),
+    BM25 từ vựng (B0) và năm phương pháp hợp nhất không cần huấn luyện dưới cùng một bộ sinh
+    cục bộ 4-bit (Qwen2.5-VL-3B).
+    Chúng tôi báo cáo khoảng tin cậy bootstrap 95\%, hiệu chỉnh
+    Holm--Bonferroni~\cite{holm1979simple}, kiểm tra độ nhạy bỏ ViOCRVQA và kiểm toán lượng
+    tử hóa 4-bit.
+  \item \textbf{Phát hiện Thực nghiệm:} P3 vượt OCR truyền thống 32--45 điểm NDCG@5 và mở ra
+    khoảng dẫn trước có ý nghĩa thống kê trước P2b dưới nhiễu Mild và Severe.
+    Tước dấu chỉ phía tài liệu làm NDCG@5 của P2b + BGE-M3 ở Clean tụt 35.74 điểm (mức phạt
+    cận trên gấp 4.4$\times$ mức tụt do nhiễu Severe).
+    Đưa ảnh trang thay cho văn bản OCR khôi phục 5.8--6.1 điểm ANLS.
+    Hợp nhất Z-score (F-Z) đạt giá trị trung bình tiếng Việt cao nhất, còn RRF thích nghi theo
+    độ nét thấp hơn có ý nghĩa thống kê so với hợp nhất Min-Max ($p_{\text{holm}} \le 0.0112$).
+\end{enumerate}
+
+% ============================================================================
+\section{Các công trình liên quan}
+\label{sec:related}
+
+\paragraph{RAG Tài liệu Dựa trên OCR và Lỗi Lan truyền.}
+Các quy trình RAG tài liệu cổ điển trích xuất chữ bằng bộ OCR nhẹ như
+PP-OCR/PaddleOCR~\cite{du2020ppocr} hoặc bộ phân tích bố cục như
+Docling~\cite{livathinos2024docling}.
+Sau đó chúng lập chỉ mục bản chép bằng Okapi BM25~\cite{robertson2009bm25} hoặc bộ mã hóa dày
+đặc đa ngôn ngữ như BGE-M3~\cite{chen2024bgem3}.
+OHRBench~\cite{zhang2025ohrbench} cho thấy lỗi OCR đầu vào lan truyền thành thất bại truy
+hồi và tạo sinh trên PDF đa miền.
+Công trình này tách nhiễu OCR thành nhiễu ngữ nghĩa (hỏng ký tự) và nhiễu định dạng (vỡ cấu
+trúc).
+ViScanRAG mở rộng hướng nghiên cứu này sang ảnh văn bản--thị giác tiếng Việt dưới suy giảm
+ảnh chụp cố định theo seed.
+Chúng tôi cô lập tổn thất dấu phía tài liệu và đo sự lan truyền lỗi OCR ở khâu sinh.
+
+\paragraph{Truy hồi Thị giác Không dùng OCR.}
+Các bộ truy hồi không dùng OCR bỏ qua bước trích chữ và mã hóa thẳng toàn bộ ảnh trang bằng
+nền VLM.
+ColPali~\cite{faysse2025colpali} kết hợp biểu diễn nhúng đa vectơ cấp mảnh ảnh với tương tác
+trễ MaxSim kiểu ColBERT~\cite{khattab2020colbert}.
+VisRAG~\cite{yu2025visrag} thực hiện cả truy hồi và sinh câu trả lời trực tiếp trên ảnh tài
+liệu.
+ViDoRe V2~\cite{mace2025vidorev2} tăng độ khó truy hồi bằng kho ảnh gây nhiễu khó hơn.
+Chúng tôi sử dụng checkpoint ColQwen2.5 (\texttt{vidore/colqwen2.5-v0.2}) xây trên
+Qwen2.5-VL~\cite{bai2025qwen25vl}, lượng tử hóa 4-bit NF4~\cite{dettmers2023qlora} để vừa GPU
+12\,GB.
+Chúng tôi so sánh trực tiếp nó với quy trình VLM-OCR dùng cùng nền Qwen2.5-VL-3B để kết luận
+không chỉ dựa trên các bộ OCR đời cũ.
+
+\paragraph{Bộ chuẩn Văn bản--Thị giác Tiếng Việt và Đối chứng.}
+Các bộ dữ liệu VQA tiếng Việt đã công bố gồm chữ bìa sách
+(ViOCRVQA~\cite{pham2025viocrvqa}), chữ cảnh thực (ViTextVQA~\cite{nguyen2025vitextvqa}), đồ
+họa thông tin (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}) và hóa đơn chụp di động
+(MC-OCR 2021~\cite{vu2021mcocr}), bên cạnh các đánh giá VLM như
+Vintern-1B~\cite{doan2024vintern}.
+Theo DocVQA~\cite{mathew2021docvqa} và ST-VQA~\cite{biten2019stvqa}, đáp án VQA ngắn được
+chấm bằng Độ tương đồng Levenshtein Chuẩn hóa Trung bình (ANLS).
+Để tạo nhóm đối chứng tiếng Anh khớp loại nội dung với ViInfographicVQA mà không lẫn lộn giữa
+ngôn ngữ và bố cục, chúng tôi dùng tập con kiểm thử ViDoRe của InfographicVQA tiếng
+Anh~\cite{faysse2025colpali,mathew2022infographicvqa}.
+
+\paragraph{Hợp nhất Thứ hạng và Điểm số Không cần Huấn luyện.}
+Hợp nhất Thứ hạng Nghịch đảo (RRF)~\cite{cormack2009rrf} cộng $(k + r_i)^{-1}$ với $k=60$,
+chỉ dùng thứ hạng và bỏ qua phân bố điểm gốc.
+CombSUM~\cite{fox1994combsum} cộng các điểm đã chuẩn hóa.
+Chuẩn hóa Z-score được báo cáo xử lý ngoại lai ổn định hơn Min-Max~\cite{montague2001normalization}.
+Để kiểm tra xem độ nét từng ảnh có cải thiện gán trọng số OCR so với thị giác hay không,
+chúng tôi đánh giá thêm heuristic phương sai Laplacian~\cite{pechpacheco2000diatom} với tham
+số chỉnh trên Dev và đo trên tập Test tách biệt.
+
+% ============================================================================
+\section{Bộ chuẩn ViScanRAG}
+\label{sec:benchmark}
+
+\subsection{Tổng quan Giao thức và Thống kê Kho dữ liệu}
+\label{sec:datasets}
+
+Hình~\ref{fig:architecture} minh họa giao thức ViScanRAG gồm năm giai đoạn.
+Giai đoạn 1 chuyển đổi tất định bốn tập kiểm thử đã phản biện thành danh mục Dev và Test.
+Giai đoạn 2 áp dụng suy giảm ảnh chụp tổng hợp qua các mức Clean, Mild và Severe.
+Giai đoạn 3 lập chỉ mục và truy hồi nội bộ từng tập dữ liệu bằng quy trình OCR, truy hồi thị
+giác không dùng OCR và hợp nhất không cần huấn luyện (P2b + P3).
+Giai đoạn 4 sinh câu trả lời từ top-3 ngữ cảnh bằng một mô hình mã nguồn mở cố định,
+Qwen2.5-VL-3B 4-bit~\cite{bai2025qwen25vl}.
+Giai đoạn 5 đánh giá truy hồi và QA trên tập Test tách biệt.
+Viền nét liền ký hiệu các thành phần giao thức ViScanRAG; viền nét đứt ký hiệu các mô hình có
+sẵn và phương pháp hợp nhất cơ sở.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig1_architecture.pdf}
+\caption{%
+  Giao thức ViScanRAG đầu-cuối.
+  Viền nét liền đánh dấu mô-đun chuyển đổi, suy giảm và đánh giá tách biệt; viền nét đứt đánh
+  dấu mô hình có sẵn và các phương pháp hợp nhất P2b + P3 chỉnh trên Dev.
+  Mũi tên nét liền truyền ảnh trang (1$\rightarrow$2), ảnh suy giảm (2$\rightarrow$3), top-3
+  ngữ cảnh (3$\rightarrow$4) và đáp án dự đoán (4$\rightarrow$5).
+  Nét đứt tím đưa P2b + P3 vào hợp nhất; nét chấm xanh gửi trực tiếp bảng xếp hạng top-20.
+  $^{\dagger}$Truy vấn ViOCRVQA dùng khử ngữ cảnh theo nhan đề bìa sách.}
+\label{fig:architecture}
+\end{figure}
+
+Chúng tôi lấy mẫu mọi ảnh và truy vấn từ các tập kiểm thử chính thức đã công bố với bộ sinh
+ngẫu nhiên độc lập cho từng bộ dữ liệu (seed từ $42+1$ đến $42+4$).
+Bảng~\ref{tab:datasets} tóm tắt 1,092 ảnh kho dữ liệu và 600 truy vấn thu được.
+Mỗi truy vấn ánh xạ tới đúng một ảnh đích trong kho của nó, và mọi bộ truy hồi chỉ tìm kiếm
+chặt chẽ trong từng tập dữ liệu.
+Hai đặc điểm của dữ liệu nguồn cần ghi nhận rõ.
+Trước hết, ViInfographicVQA (\texttt{single\_test.json}) cho ra 192 ảnh hợp lệ (42 ảnh gây
+nhiễu), so với 300 ảnh (150 ảnh gây nhiễu) ở ViDoRe InfoVQA-EN.
+Kho nhỏ hơn này khiến đồ họa thông tin tiếng Việt dễ hơn đôi chút ở mức cơ sở.
+Tiếp theo, ViDoRe InfoVQA-EN có trường đáp án trống cho cả 150 truy vấn.
+Tiếng Anh do đó chỉ đóng vai trò đối chứng truy hồi, còn tập Test tiếng Việt ($n=315$) bao
+phủ cả truy hồi và QA.
+Chúng tôi bỏ qua phần nạp hóa đơn MC-OCR 2021 tùy chọn vì kho lưu trữ RIVF 2021 chính thức
+không có sẵn cục bộ.
+
+\input{tables_vi/tab_datasets.tex}
+
+\subsection{Chuyển đổi Truy vấn, Phân chia Dev/Test và Suy giảm Tổng hợp}
+\label{sec:conversion_degrade}
+
+\paragraph{Khử ngữ cảnh và Lọc dữ liệu.}
+Biến các mục VQA đơn ảnh thành truy vấn kho ảnh đòi hỏi loại bỏ cụm chỉ xuất mà không bịa
+thêm đáp án.
+Với ViOCRVQA, các luật tất định xử lý toàn bộ 150 truy vấn.
+Chúng tôi giữ lại câu hỏi không hỏi nhan đề, không hỏi thể loại có đáp án nguyên văn không
+xuất hiện trong nhan đề bìa sách (tối thiểu 6 ký tự).
+Chúng tôi thay ``cuốn sách này'' bằng ``cuốn sách `\texttt{<title>}'\,'' và loại trùng bộ
+sách nhiều tập qua khóa nhan đề 6 từ đã bỏ dấu hiệu tập (``tập'', ``quyển'', \texttt{vol.}).
+Vì chèn nhan đề hỗ trợ so khớp từ vựng OCR, Phần~\ref{sec:rq1} báo cáo riêng ViOCRVQA cùng
+kiểm tra 210 truy vấn trên hai miền tiếng Việt còn lại.
+Chương trình thực thi mọi quy tắc; chúng tôi xuất bảng rà soát 100 truy vấn nhưng chưa gán
+nhãn thủ công.
+Với ViTextVQA, bộ lọc giữ câu hỏi gốc $\ge 28$ ký tự (đáp án $\ge 2$ ký tự) và loại 57 chuỗi
+con chỉ xuất hoặc vị trí (như ``này'', ``bên trái'', ``bảng hiệu'').
+Bộ lọc cũng yêu cầu có cụm thực thể định danh rõ ràng (như ``quán'', ``công ty'' hoặc ``cửa
+hàng'' kèm tên riêng).
+ViInfographicVQA giữ câu hỏi $\ge 40$ ký tự không chứa tiền tố thị giác chung chung; truy vấn
+ViDoRe InfoVQA-EN giữ nguyên văn.
+
+\paragraph{Phân chia Dev/Test Không rò rỉ.}
+Chúng tôi chia truy vấn trong mỗi bộ dữ liệu một cách tất định (seed $42+999$) thành 30\% Dev
+(45 mỗi bộ; 135 VI, 45 EN) và 70\% Test (105 mỗi bộ; 315 VI, 105 EN).
+Chúng tôi tinh chỉnh mọi tham số hợp nhất duy nhất trên Dev tiếng Việt để cực đại hóa NDCG@5
+trung bình qua ba mức suy giảm.
+Chúng tôi tìm trọng số toàn cục $w_{\text{OCR}} \in \{0.1, \dots, 0.8\}$ cho F-MM, F-Z và
+RRF-Fixed, cùng trọng số riêng theo mức cho RRF-Oracle.
+Với RRF-Adaptive, chúng tôi tìm $(w_{\min}, w_{\max}) \in$ $\{0.10, 0.15, 0.20, 0.25\}
+\times$ $\{0.45, 0.55, 0.65, 0.75\}$.
+Chỉ chỉnh trên Dev ngăn rò rỉ tập Test.
+Điều này cũng giải thích vì sao các trọng số hợp nhất không tối ưu cho đối chứng tiếng Anh.
+
+\paragraph{Suy giảm Ảnh chụp Tổng hợp.}
+Ảnh nguồn có độ phân giải rất khác nhau, từ bìa sách ($600\times 600$\,px) và cảnh đường phố
+($800\times 600$\,px) đến đồ họa thông tin khổ dài ($\approx 1270\times 2133$\,px).
+Do đó chúng tôi áp dụng giảm độ phân giải tương đối với seed OpenCV riêng từng trang lấy từ 4
+byte đầu của SHA-256 trên seed 42, mức nhiễu và đường dẫn ảnh.
+\textbf{Clean ($1.00\times$)} giữ nguyên ảnh kiểm thử gốc.
+\textbf{Mild ($0.675\times$)} thu nhỏ diện tích tỷ lệ $135/200$, phóng lại song tuyến, xoay
+$\theta \sim \mathcal{U}(-3^\circ, +3^\circ)$ và nén JPEG $Q=60$.
+\textbf{Severe ($0.40\times$)} thu nhỏ $80/200$, làm mờ Gauss $3\times 3$, xoay $\theta \sim
+\mathcal{U}(-7^\circ, +7^\circ)$, phủ dải bóng trục ngẫu nhiên ($\mathcal{U}(0.62, 0.78)$ đến
+$\mathcal{U}(0.98, 1.05)$), nhiễu Gauss ($\sigma=14$) và JPEG $Q=35$.
+Toàn bộ thí nghiệm chạy dưới hạt giống chính 42.
+
+% ============================================================================
+\section{Hệ thống Đánh giá, Độ đo và Thiết lập}
+\label{sec:methods}
+
+\subsection{Quy trình OCR, Cơ sở Từ vựng và Truy hồi Không dùng OCR}
+\label{sec:retrievers}
+
+Cả ba quy trình truy hồi dày đặc dựa trên OCR dùng chung một hệ lập chỉ mục để khác biệt hiệu
+năng chỉ phản ánh chất lượng OCR.
+Chúng tôi cắt văn bản trích xuất thành đoạn 384 từ (gối 64 từ), mã hóa bằng BGE-M3 chuẩn hóa
+L2 (\texttt{BAAI/bge-m3})~\cite{chen2024bgem3} và áp dụng cosin chính xác kèm gộp cực đại cấp
+ảnh (top-20 mỗi truy vấn).
+
+\textbf{P1 (PaddleOCR)} chạy PaddleOCR v3~\cite{du2020ppocr} với \texttt{lang="vi"} cho tiếng
+Việt và \texttt{lang="en"} cho tiếng Anh; chúng tôi tắt xoay hướng, nắn phẳng và MKLDNN để ổn
+định.
+\textbf{P2a (Docling/RapidOCR)} chuyển ảnh sang Markdown bằng Docling~\cite{livathinos2024docling}
+(bật OCR và cấu trúc bảng, RapidOCR toàn trang với \texttt{lang=["vi"]}).
+Lời gọi này không chỉ định đường dẫn nhận dạng ONNX riêng, khớp cách dùng Docling mặc định và
+có thể quay về trọng số đa ngôn ngữ/CJK mặc định.
+P2a do đó đóng vai trò cơ sở Docling mặc định, không phải cận trên của OCR tiếng Việt nhận
+biết bố cục.
+\textbf{P2b (Qwen2.5-VL OCR)} chép chữ từ ảnh bằng \texttt{Qwen/Qwen2.5-VL-3B-Instruct} 4-bit
+NF4~\cite{bai2025qwen25vl} (giải mã tham lam, lô 4, cạnh dài $\le 768$\,px, tối đa 384 token
+đầu ra).
+Câu lệnh yêu cầu chép nguyên văn toàn bộ chữ hiển thị, tiêu đề, nhãn và bảng biểu với đầy đủ
+dấu tiếng Việt.
+Các giới hạn này vừa gọn 12\,GB VRAM, nhưng thu nhỏ đồ họa thông tin khổ dài ($\approx
+0.36\times$) và có thể cắt bớt văn bản dày đặc.
+Làm đối chứng từ vựng, \textbf{B0 (BM25)} chạy Okapi BM25~\cite{robertson2009bm25} ($k_1=1.5$,
+$b=0.75$) trên bản chép P1 và P2b với chuẩn hóa tổ hợp chính tắc Unicode (NFC), chữ thường và
+tách từ \texttt{underthesea}.
+
+\textbf{P3 (ColQwen2.5)} chạy \texttt{vidore/colqwen2.5-v0.2}~\cite{faysse2025colpali,bai2025qwen25vl}
+ở dạng lượng tử hóa kép 4-bit NF4~\cite{dettmers2023qlora} (tính toán bfloat16, lô ảnh 1, lô
+truy vấn 8).
+Chúng tôi lưu vectơ mảnh ảnh FP16 trên CPU và chấm điểm trang bằng tương tác trễ MaxSim chính
+xác~\cite{khattab2020colbert} trong từng kho dữ liệu.
+
+\subsection{Bộ Hợp nhất Không cần Huấn luyện và Bộ sinh Nguồn mở Cố định}
+\label{sec:fusion_gen}
+
+Cả năm phương pháp hợp nhất kết hợp P2b và P3 trên danh sách top-20 của mỗi truy vấn với
+trọng số OCR $w = w_{\text{OCR}}$ (Phương trình~\eqref{eq:fusion}).
+\textbf{RRF-Fixed} (một trọng số Dev toàn cục) và \textbf{RRF-Oracle} (trọng số Dev theo từng
+mức)~\cite{cormack2009rrf} dùng $k=60$.
+\textbf{F-MM} và \textbf{F-Z}~\cite{fox1994combsum,montague2001normalization} áp dụng chuẩn
+hóa Min-Max hoặc Z-score theo từng truy vấn và điền $\min(\hat{s})-0.1$ cho mục vắng mặt.
+\textbf{RRF-Adaptive} thay $w$ bằng $w(d) = w_{\min} + (w_{\max} - w_{\min})\,q(d)$, trong đó
+$q(d)$ đo phương sai Laplacian ảnh xám~\cite{pechpacheco2000diatom} (cạnh dài $\le 800$\,px,
+Phương trình~\eqref{eq:laplacian}):
+\begin{align}
+    S_{\text{RRF}}(d) &= \frac{w}{k + r_{\text{OCR}}(d)} + \frac{1 - w}{k + r_{\text{VIS}}(d)},\,
+    S_{\text{CS}}(d) = w\,\hat{s}_{\text{OCR}}(d) + (1 - w)\,\hat{s}_{\text{VIS}}(d), \label{eq:fusion} \\
+    q(d) &= \mathrm{clip}\!\left(\frac{\ln(1 + \mathrm{Var}(\nabla^2 I_d)) - \ln 16}{\ln 1501 - \ln 16},\; 0,\; 1\right). \label{eq:laplacian}
+\end{align}
+Trên tập Dev, RRF-Fixed chọn điểm biên lưới $w_{\text{OCR}}=0.1$ (NDCG@5 Dev trung bình $=
+71.91\%$).
+RRF-Oracle chọn 0.1 ở Clean (72.96\%), 0.2 ở Mild (74.37\%) và 0.1 ở Severe (69.47\%).
+Hai biến thể do đó tạo bảng xếp hạng giống hệt nhau ở Clean và Severe.
+F-MM, F-Z và RRF-Adaptive chọn trọng số trên cùng lưới Dev tiếng Việt (chỉ đường cong quét
+RRF được xuất để vẽ đồ thị).
+
+QA đầu-cuối dùng một bộ sinh Qwen2.5-VL-3B-Instruct 4-bit cố định~\cite{bai2025qwen25vl} (giải
+mã tham lam, tối đa 64 token, top-3 ngữ cảnh, ảnh giới hạn 768\,px, chi phí API \$0).
+Câu lệnh chỉ yêu cầu cụm đáp án ngắn bằng ngôn ngữ truy vấn hoặc \texttt{UNANSWERABLE}.
+Chúng tôi chạy năm nhánh cốt lõi (P1, P2b, P3, F-Z, RRF-Adaptive) ở chế độ \emph{ngữ cảnh
+nguyên bản} qua cả ba mức.
+Ở chế độ nguyên bản, P1 và P2b nhận văn bản OCR cắt ở 2,500 ký tự mỗi trang; P3, F-Z và
+RRF-Adaptive nhận ảnh trang.
+Tại Severe, chúng tôi chạy thêm chế độ \emph{ngữ cảnh ảnh}, đưa ảnh trang cho cả năm nhánh để
+cô lập sự lan truyền lỗi OCR ở khâu sinh.
+
+\subsection{Độ đo, Kiểm định Thống kê và Kiểm toán Lượng tử hóa}
+\label{sec:metrics_setup}
+
+Chúng tôi chấm truy hồi chính bằng trung bình vĩ mô \texttt{R@1} và \texttt{NDCG@5} (kèm
+\texttt{Recall@5} trong kiểm toán lượng tử hóa).
+Với một ảnh đích mỗi truy vấn, NDCG@5 bằng $1/\log_2(1+\text{rank})$ khi $\text{rank}\le 5$.
+Chúng tôi chấm QA tiếng Việt bằng ANLS~\cite{biten2019stvqa} ($\tau=0.5$, chuẩn hóa NFC chữ
+thường).
+Chúng tôi đo độ ổn định OCR so với đầu ra Clean của chính bộ OCR đó qua Tỷ lệ Lỗi Ký tự (CER)
+chuẩn NFC, Tỷ lệ Lỗi Từ (WER), CER bỏ dấu và \textbf{Tỷ lệ Lỗi Dấu (DER)} cấp từ.
+CER bỏ dấu ánh xạ ``đ''/``Đ''$\rightarrow$\texttt{d}/\texttt{D} và bỏ các dấu tổ hợp theo
+phân rã chính tắc Unicode (NFD).
+DER là tỷ lệ từ có dấu trong OCR Clean mà dạng gốc vẫn xuất hiện trong OCR suy giảm nhưng với
+dấu sai hoặc mất dấu.
+Độ đo này là cận dưới vì các từ bị bỏ sót hoàn toàn không được tính.
+
+Chúng tôi tính khoảng tin cậy 95\% bằng bootstrap phân vị với 3,000 lần lấy mẫu
+lại~\cite{efron1993bootstrap}.
+Các so sánh ghép cặp dùng bootstrap ghép cặp hai phía với 5,000 lần lấy mẫu lại (sàn
+$p=0.0002$).
+Chúng tôi áp dụng hiệu chỉnh Holm--Bonferroni~\cite{holm1979simple} trong từng họ
+\texttt{(mức, ngôn ngữ, độ đo)} gồm $m=12$ cặp định trước (144 kiểm định; sàn
+$p_{\text{holm}}=0.0024$).
+Tương tác Ngôn ngữ $\times$ Suy giảm ($\Delta_{\text{int}}=\text{drop}_{\text{VI}} -
+\text{drop}_{\text{EN}}$) dùng bootstrap độc lập hai phía với 5,000 lần lấy mẫu lại.
+
+Chúng tôi chạy toàn bộ thí nghiệm trên một GPU NVIDIA RTX 5070 Ti Laptop 12\,GB (Windows).
+P1 tách riêng tiến trình trích xuất GPU của PaddleOCR trước khi mã hóa BGE-M3 bằng PyTorch;
+P2b giải phóng VRAM của VLM trước khi chạy BGE-M3.
+Chúng tôi kiểm toán bản NF4 4-bit so với FP16 ColQwen2.5 trên 100 ảnh và truy vấn tiếng Việt
+Clean đầu tiên (toàn bộ thuộc ViOCRVQA, kho 100 ảnh).
+\texttt{R@1} giống hệt (87.0\% so với 87.0\%), \texttt{Recall@5} đạt 96.0\% so với 95.0\% và
+\texttt{NDCG@5} đạt 92.10\% so với 91.54\% ($|\Delta|=0.56$\,đpt).
+Tương quan Spearman trung bình đạt $\rho=0.9271$, và VRAM đỉnh trên tập kiểm toán 100 ảnh này
+giảm 62.4\% (7,791.8 xuống 2,930.4\,MB).
+
+% ============================================================================
+\section{Kết quả và Phân tích}
+\label{sec:results}
+
+\subsection{RQ1: Quy trình Dựa trên OCR so với Truy hồi Thị giác Không dùng OCR}
+\label{sec:rq1}
+
+\paragraph{Hiệu năng mức Clean và Đường cong Suy giảm.}
+Bảng~\ref{tab:main_results} báo cáo kết quả truy hồi và QA trên tập Test tiếng Việt tách biệt
+($n=315$).
+Trên ảnh Clean, P3 không dùng OCR dẫn đầu mọi nhánh đơn lẻ ở mức 76.34\% NDCG@5 (CI 95\%
+$[72.00, 80.52]$; R@1 = 216/315).
+Nó vượt P1 (43.91\%, CI $[39.13, 48.66]$; 99/315) tới $+32.43$\,đpt (CI $[27.61, 37.63]$,
+$p_{\text{holm}}=0.0024$) và vượt P2a (31.70\%, CI $[26.91, 36.32]$; 75/315) tới
+$+44.64$\,đpt ($p_{\text{holm}}=0.0024$).
+VLM-OCR hiện đại (P2b) thu hẹp phần lớn khoảng cách này ở mức 71.70\% (CI $[67.11, 76.22]$;
+cao hơn P1 $+27.80$\,đpt, $p_{\text{holm}}=0.0024$).
+Lợi thế mức Clean của P3 trước P2b ($+4.63$\,đpt, CI $[0.54, 8.62]$, $p$ thô $= 0.0236$)
+\emph{không} có ý nghĩa sau hiệu chỉnh Holm--Bonferroni ($p_{\text{holm}}=0.118$; R@1
+$p_{\text{holm}}=0.263$).
+Dưới suy giảm ảnh chụp (Hình~\ref{fig:degradation}a), P1 mất 10.78\,đpt ($-24.6\%$ tương đối)
+và P2b mất 8.21\,đpt ($-11.5\%$).
+Các so sánh OCR chính của chúng tôi neo vào P1 và P2b cùng kiến trúc nền, do P2a phản ánh cấu
+hình mặc định của Docling.
+P3 chỉ tụt 6.19\,đpt ($-8.1\%$); mức nhích $+1.20$\,đpt ở Mild chưa được kiểm tra qua nhiều
+seed, còn mức tụt $-4.80$\,đpt của P2a phản ánh nền điểm vốn thấp.
+Kết quả là P3 thiết lập khoảng dẫn trước có ý nghĩa thống kê trước P2b ở Mild ($+9.02$\,đpt,
+CI $[5.11, 12.88]$, $p_{\text{holm}}=0.0024$) và Severe ($+6.66$\,đpt, CI $[1.98, 11.47]$,
+$p_{\text{holm}}=0.021$).
+
+\input{tables_vi/tab_main_results.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig2_degradation_curves.pdf}
+\caption{%
+  (a) NDCG@5 tập Test tiếng Việt tách biệt ($n=315$) qua các mức suy giảm ảnh chụp Clean,
+  Mild và Severe.
+  (b) Mức thay đổi NDCG@5 tương đối (\%) từ Clean sang Severe so sánh hai miền tương đồng
+  ViInfographicVQA (VI, 192 trang, $n=105$) và ViDoRe InfoVQA (EN, 300 trang, $n=105$);
+  RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive.}
+\label{fig:degradation}
+\end{figure}
+
+\paragraph{Độ nhạy Theo miền và Kiểm tra Bỏ ViOCRVQA.}
+Bảng~\ref{tab:domain_results} và Hình~\ref{fig:domain_ablation}a phơi bày tương phản rõ rệt
+giữa các miền ($n=105$ mỗi miền).
+\textbf{ViTextVQA (chữ cảnh thực)} gây hại nặng nhất cho các quy trình OCR.
+Ở mức nhiễu Severe, P1 sụp xuống 10.74\% (R@1 = 9/105), P2a giảm còn 9.83\% và P2b mất
+13.28\,đpt (58.61\% xuống 45.33\%).
+P3 giữ được 57.45\% ($-3.05$\,đpt) nhờ sử dụng tín hiệu ngữ cảnh thị giác.
+Trên \textbf{ViOCRVQA (bìa sách)}, độ dốc đảo ngược: P3 tụt 12.36\,đpt (90.97\% xuống
+78.61\%) so với 8.67\,đpt của P2b (84.68\% xuống 76.01\%).
+Ở mức $0.40\times$, bìa $600\times 600$\,px bị thu còn 240\,px, và truy vấn nhan đề đã khử
+ngữ cảnh hỗ trợ so khớp OCR.
+Mức 13.45\% Clean của P2a (11/105) phản ánh RapidOCR thất bại trên phông chữ bìa sách tiếng
+Việt cách điệu khi thiếu trọng số Latinh/Việt tùy chỉnh.
+\textbf{ViInfographicVQA} suy giảm ít nhất trên mọi nhánh (P3: 77.54\% xuống 74.39\%; P2b:
+71.83\% xuống 69.13\%) nhờ tiêu đề lớn và bố cục rõ ràng.
+Loại bỏ tập ViOCRVQA đã khử ngữ cảnh (Orig.\ VI, $n=210$ ở Bảng~\ref{tab:domain_results}) giữ
+nguyên thứ hạng các nhánh đơn lẻ.
+Nó cũng khuếch đại lợi thế ổn định của P3 trước P2b ($-3.10$\,đpt so với $-7.99$\,đpt), nới
+rộng chênh lệch của P3 từ $+3.80$\,đpt ở Clean lên $+8.69$\,đpt ở Severe.
+
+\input{tables_vi/tab_domain_results.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig3_domain_and_ablation.pdf}
+\caption{%
+  (a) NDCG@5 Test mức Severe theo từng miền tiếng Việt ($n=105$ mỗi miền) và tập kiểm tra câu
+  hỏi gốc bỏ ViOCRVQA (Orig.\ VI, $n=210$); RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive.
+  (b) Đường cong tinh chỉnh Dev của RRF có trọng số (P2b + P3, $k=60$, $n=135$ truy vấn Dev
+  VI) cho thấy điểm trung bình giảm đơn điệu từ cực trị biên $w_{\text{OCR}}=0.1$.}
+\label{fig:domain_ablation}
+\end{figure}
+
+\subsection{RQ2: Độ nhạy Dấu thanh, So khớp Từ vựng và Đối chứng Tiếng Anh}
+\label{sec:rq2}
+
+\paragraph{Tước dấu Phía tài liệu, DER và BM25 so với BGE-M3.}
+Bảng~\ref{tab:diacritics} (Phần A) định lượng tổn thất truy hồi khi bản chép OCR đã lập chỉ
+mục mất dấu còn truy vấn người dùng giữ nguyên dấu.
+Trên đầu ra P2b Clean, tước dấu phía tài liệu làm NDCG@5 của BGE-M3 tụt \textbf{35.74\,đpt}
+(71.70\% xuống 35.96\%; R@1: 63.49\% xuống 28.89\%).
+BM25 tụt \textbf{28.84\,đpt} (74.03\% xuống 45.19\%).
+Với BGE-M3, mức tổn thất này \textbf{lớn gấp 4.4$\times$} mức giảm 8.21\,đpt do suy giảm ảnh
+Severe.
+P1 mất ít hơn (10.64\,đpt với BGE-M3; 11.95\,đpt với BM25) chỉ vì bản chép Clean của nó vốn
+đã hỏng nặng.
+Nhóm đối chứng tiếng Anh bất biến (ví dụ: 81.54\% / 81.54\%), xác nhận đây là hiệu ứng thuần
+tiếng Việt.
+Vì truy vấn giữ nguyên dấu, thí nghiệm lược bỏ này đo đồng thời nhập nhằng từ vựng và lệch
+chính tả truy vấn--tài liệu.
+Do đó nó đại diện cho cận trên của tổn thất thông tin từ vựng thuần túy.
+
+Phần B của Bảng~\ref{tab:diacritics} và Hình~\ref{fig:der_tradeoff}a cho thấy P2b giữ DER mức
+Severe thấp hơn 2.3--3.5$\times$ (5.41\%; Mild 5.62\%) so với P2a (12.22\%) và P1 (18.90\%).
+P1 phủ $n=791$ trang vì một bản chép Clean ViTextVQA bị trống.
+Hai điểm tinh tế trong chẩn đoán xuất hiện.
+CER mức Mild của P2b so với Clean (36.81\%) cao hơn P1 (29.90\%) vì giải mã VLM tự hồi quy
+đôi khi đảo thứ tự khối chữ.
+Ngoài ra, khoảng chênh hẹp giữa CER và CER bỏ dấu (1.95\,đpt ở P1 Severe; 1.59\,đpt ở P2b
+Severe) cho thấy tình trạng mất ký tự diện rộng song hành với lỗi đổi dấu thuần túy.
+Hiệu ứng mất ký tự này giải thích vì sao DER của P1 trên ViOCRVQA giảm từ 22.01\% (Mild)
+xuống 16.21\% (Severe) khi nhiều từ biến mất hoàn toàn.
+Cuối cùng, BM25 vượt BGE-M3 ở mọi mức tiếng Việt trên cả P1 ($+10.04$ đến $+13.05$\,đpt) và
+P2b ($+2.33$ đến $+2.97$\,đpt).
+Tiếng Anh gần ngang nhau (80.78\% so với 81.54\%).
+Trùng khớp token chính xác tạo lợi thế cho truy vấn giàu thực thể ViTextVQA và truy vấn gắn
+nhan đề ViOCRVQA, nên lợi thế từ vựng này không nên khái quát sang truy vấn ngữ nghĩa diễn
+đạt lại.
+
+\input{tables_vi/tab_diacritics.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/fig4_der_and_tradeoff.pdf}
+\caption{%
+  (a) Tỷ lệ Lỗi Dấu (DER, \%) cấp từ tiếng Việt so với đầu ra Clean theo từng miền ở mức suy
+  giảm Mild và Severe.
+  (b) NDCG@5 mức Severe tiếng Việt so với độ trễ truy hồi trung bình (ms/truy vấn), với diện
+  tích điểm tỷ lệ theo chi phí lập chỉ mục (s/ảnh); khung phóng to chi tiết cụm P3 và các điểm
+  hợp nhất cộng gộp P2b + P3 (RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive).}
+\label{fig:der_tradeoff}
+\end{figure}
+
+\paragraph{Đối chứng Đồ họa Thông tin Tiếng Anh so với Tiếng Việt Tương đồng Miền.}
+\label{sec:en_vs_vi}
+Bảng~\ref{tab:en_vs_vi} và Hình~\ref{fig:degradation}b so sánh ViInfographicVQA (192 trang,
+$n=105$) với ViDoRe InfoVQA-EN (300 trang, $n=105$).
+Ngay ở mức Clean, tiếng Việt đã kém tiếng Anh đáng kể: P3 đạt 77.54\% so với 93.31\%
+($-15.77$\,đpt) và P1 đạt 65.05\% so với 81.54\% ($-16.49$\,đpt).
+Khoảng hụt này tồn tại dù kho ảnh gây nhiễu tiếng Việt nhỏ hơn (42 so với 150).
+Khi suy giảm từ Clean sang Severe riêng trên đồ họa thông tin, \emph{không có quy trình nào
+cho thấy tương tác Ngôn ngữ $\times$ Suy giảm với $p < 0.05$}.
+Cả sáu hệ thống kiểm định đều có $p > 0.05$ (ví dụ: P3 $\Delta_{\text{int}} = +2.40$\,đpt, CI
+$[-3.03, 7.73]$, $p=0.374$; P1 $p=0.054$).
+Bất thường là P2b kém P1 trên đồ họa thông tin tiếng Anh Clean (66.90\% so với 81.54\%) và
+nhích lên ở Severe (70.05\%, $+4.7\%$).
+Hiện tượng này nhất quán với việc thu nhỏ 768\,px và cắt bớt ở 384 token trên biểu đồ tiếng
+Anh dài.
+Với lực thống kê vừa phải ($n=105$ mỗi nhóm) và câu hỏi không song song, các kết quả này chỉ
+ra khoảng hụt nền tiếng Việt lớn cùng tính dễ tổn thương ở chữ cảnh thực.
+Chúng không cung cấp bằng chứng về độ dốc suy giảm lớn hơn riêng trên đồ họa thông tin tiêu
+đề lớn.
+
+\input{tables_vi/tab_en_vs_vi.tex}
+
+\subsection{RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu-cuối}
+\label{sec:rq3}
+
+\paragraph{Chuẩn hóa Điểm số Dẫn đầu Trung bình; RRF Thích nghi Kém hiệu quả.}
+Trong Bảng~\ref{tab:main_results}, \textbf{F-Z (CombSUM Z-score)} đạt giá trị trung bình
+NDCG@5 tiếng Việt cao nhất ở mọi mức.
+Nó đạt 78.91\% (CI $[74.73, 82.92]$) ở Clean, 79.15\% (CI $[75.02, 83.10]$) ở Mild và 74.10\%
+(CI $[69.64, 78.53]$) ở Severe.
+F-Z nâng số lượt trúng Top-1 so với P3 từ 216 lên 224 (Clean), 218 lên 227 (Mild) và 194 lên
+209 trên 315 (Severe), với F-MM bám rất sát.
+Tính bổ trợ giữa các nhánh nhất quán với mức tăng này.
+Chúng tôi kiểm tra 30 ca thất bại mức Severe mà P1, P2a và P3 đều trượt Top-1 (20 ViTextVQA,
+7 ViInfographicVQA, 3 ViOCRVQA).
+Trên lát cắt này, P2b trúng hạng 1 trong 9/30 ca, so với chỉ 2/30 của RRF-Fixed.
+Hai giới hạn phạm vi áp dụng.
+Kiểm định ghép cặp Holm--Bonferroni ($m=12$) bao phủ RRF-Fixed và RRF-Adaptive, chưa gồm
+F-Z, nên chúng tôi báo cáo F-Z nghiêm ngặt là giá trị trung bình ước lượng điểm cao nhất kèm
+CI 95\%.
+Hơn nữa, phần lớn lợi thế Severe $+3.95$\,đpt của F-Z trước P3 đến từ ViOCRVQA ($+9.46$\,đpt:
+88.07\% so với 78.61\%).
+Trên 210 truy vấn tiếng Việt gốc, F-Z thu hẹp còn $+1.19$\,đpt trước P3 (67.11\% so với
+65.92\%, sau RRF-Fixed 67.38\%); mọi hợp nhất chỉnh trên tiếng Việt đều kém P3 trên tiếng Anh
+(Bảng~\ref{tab:en_vs_vi}).
+
+Hợp nhất thuần thứ hạng gần như suy biến về P3 vì NDCG@5 tập Dev giảm đơn điệu từ
+$w_{\text{OCR}}=0.1$ (71.91\%) xuống 0.8 (69.04\%, Hình~\ref{fig:domain_ablation}b).
+Điều này ghim RRF-Fixed ở $w_{\text{OCR}}=0.1$, không tạo cải thiện có ý nghĩa trên Test so
+với P3.
+Chênh lệch giữ ở mức nhỏ qua Clean ($+1.24$\,đpt, $p_{\text{holm}}=0.278$), Mild
+($-0.29$\,đpt, $p_{\text{holm}}=0.694$) và Severe ($+1.53$\,đpt, $p_{\text{holm}}=0.266$).
+Ngược lại, \textbf{RRF-Adaptive} đạt điểm \emph{thấp hơn có ý nghĩa thống kê so với F-MM} ở
+Clean ($-2.56$\,đpt, CI $[-4.19, -1.01]$, $p_{\text{holm}}=0.0112$).
+Mức hụt này duy trì ở Mild ($-3.08$\,đpt, $p_{\text{holm}}=0.007$) và Severe ($-3.94$\,đpt,
+$p_{\text{holm}}=0.0042$).
+Nó cũng thấp hơn có ý nghĩa so với P3 trên tiếng Anh Clean ($-7.86$\,đpt,
+$p_{\text{holm}}=0.0066$).
+Vì lưới thích nghi ép $w_{\max} \ge 0.45$, các cảnh đường phố nhiều họa tiết sắc nét và bìa
+sách rối có phương sai Laplacian cao bị gán trọng số OCR quá mức ở phần đuôi suy giảm của
+Hình~\ref{fig:domain_ablation}b.
+Độ nét biên toàn cục do đó là đại diện ước lượng độ tin cậy OCR không đáng tin trên dữ liệu
+hỗn hợp miền.
+
+\paragraph{QA Đầu-cuối và Lan truyền Lỗi giữa Ngữ cảnh Nguyên bản và Ảnh.}
+ANLS tiếng Việt ở ngữ cảnh nguyên bản (Bảng~\ref{tab:main_results}) bám sát thứ hạng truy
+hồi: F-Z dẫn đầu trung bình ở mức 45.31\% / 44.66\% / 33.51\%, theo sau là P3 (44.24\% /
+43.60\% / 32.65\%).
+Cả hai đứng xa trên P2b (32.45\% / 30.00\% / 23.67\%) và P1 (18.68\% / 16.92\% / 12.83\%).
+Nhiễu Severe gây hại cho QA mạnh hơn truy hồi: tỷ lệ trúng top-3 của P3 giảm 6.03\,đpt (251
+xuống 232/315), nhưng ANLS giảm tới 11.59\,đpt vì điểm ảnh suy giảm làm giảm khả năng đọc của
+VLM.
+Thay văn bản OCR bằng chính top-3 ảnh truy hồi cố định mức Severe giúp trung bình mô tả ANLS
+của P1 tăng \textbf{$+6.10$\,đpt} (104/315: 12.83\% $\rightarrow$ 18.93\%) và P2b tăng
+\textbf{$+5.77$\,đpt} (206/315: 23.67\% $\rightarrow$ 29.44\%).
+Các nhánh dùng ảnh nguyên bản giữ nguyên (P3 32.65\%, F-Z 33.51\%, RRF-Adaptive 30.41\%).
+Khoảng cách 3.21\,đpt còn lại giữa P2b-ảnh và P3 phản ánh số lượt trúng truy hồi (206 so với
+232), nên riêng lỗi hỏng văn bản OCR làm mất gần 6 điểm ANLS ở khâu sinh.
+
+\subsection{Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}
+\label{sec:eff_case}
+
+Bảng~\ref{tab:system_efficiency} và Hình~\ref{fig:der_tradeoff}b tóm tắt hiệu năng phần cứng
+trên một GPU RTX 5070 Ti Laptop 12\,GB.
+P3 không dùng OCR lập chỉ mục nhanh nhất ở mức \textbf{0.38\,s/ảnh} (nhanh gấp 11.2$\times$
+P1, 4.6$\times$ P2a và 6.9$\times$ P2b) với 2,956\,MB VRAM đỉnh toàn kho.
+MaxSim đa vectơ đánh đổi tốc độ lập chỉ mục lấy độ trễ truy vấn cao hơn (12.8\,ms so với
+2.3--2.4\,ms của BGE-M3 trên kho vét cạn $\le 300$).
+Tiền xử lý thị giác cũng làm tăng độ trễ sinh (1,094.6\,ms so với 471.8\,ms của P2b).
+Hợp nhất đòi hỏi chạy đồng thời P2b và P3 (ước lượng cộng gộp: 3.00\,s/ảnh và 15.6\,ms/truy
+vấn).
+P3 đơn lẻ do đó nằm trên biên Pareto hiệu năng; F-Z mua thêm $+2.6$ đến $+4.0$ điểm NDCG@5
+trung bình với chi phí lập chỉ mục gấp $\approx 8\times$.
+
+\input{tables_vi/tab_system_efficiency.tex}
+
+Hình~\ref{fig:qualitative} minh họa một ca thất bại truy hồi mức Severe từ tập Test ViTextVQA
+(\texttt{vitextvqa\_021}, ảnh đích \texttt{vitextvqa\_13499}).
+Biển hiệu quán ăn ghi ``SƯỜN ĐÀO DUY TỪ'', và truy vấn hỏi ``quán ăn đào duy từ chuyên về món
+ăn nào ?'' (đáp án chuẩn: ``sườn'').
+Ngay trên ảnh Clean, ánh chói đèn neon khiến P1 PaddleOCR xuất ``\texttt{SUN DÁO DUY TÚ ban
+INTGUOI} \texttt{DUR TID 36-85 939.09}''.
+Nó làm mất danh từ món ăn ``SƯỜN'' và sai dấu thanh trên ``ĐÀO'' và ``TỪ''.
+Dưới suy giảm Severe ($0.40\times$, mờ, nghiêng, nhiễu), P1 xuất ``\texttt{DÀO DUY TU SUÒN}''
+($\text{DER}=1.00$).
+Mọi từ đều mất nét gạch chữ ``Đ'' hoặc dấu thanh/dấu phụ (ĐÀO$\rightarrow$DÀO,
+TỪ$\rightarrow$TU, SƯỜN$\rightarrow$SUÒN); cả năm nhánh ghi nhận đều trượt Top-1 (P1 trả về
+\texttt{vitextvqa\_1735}, P3 trả về \texttt{vitextvqa\_4664}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{figures/fig5_qualitative_case.pdf}
+\caption{%
+  Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt{vitextvqa\_021}, ảnh đích
+  \texttt{vitextvqa\_13499}).
+  Ánh chói đèn neon làm hỏng đầu ra P1 PaddleOCR ngay ở ảnh Clean.
+  Dưới suy giảm Severe, mọi từ tiếng Việt đều mất dấu ($\text{DER}=1.00$:
+  ĐÀO$\rightarrow$DÀO, TỪ$\rightarrow$TU, SƯỜN$\rightarrow$SUÒN), và cả năm nhánh ghi nhận
+  đều truy hồi sai trang top-1.}
+\label{fig:qualitative}
+\end{figure}
+
+% ============================================================================
+\section{Hạn chế và Kết luận}
+\label{sec:conclusion}
+
+\paragraph{Hạn chế.}
+Bốn ranh giới giới hạn kết luận của chúng tôi.
+Một ranh giới là nhiễu tổng hợp và dữ liệu công khai: OpenCV chạy dưới seed 42, để lại ảnh
+chụp thực (MC-OCR 2021~\cite{vu2021mcocr}) và chạy đa seed cho hướng tiếp theo.
+Đánh giá trên tập kiểm thử công khai cũng tiềm ẩn nguy cơ rò rỉ tiền huấn luyện VLM (đặc biệt
+trên ViDoRe InfoVQA-EN).
+Ranh giới thứ hai là quy mô: tập Test gồm 315 truy vấn tiếng Việt (bề rộng CI 95\% của NDCG@5
+là 8.08--9.75\,đpt) và 105 mỗi miền (13.64--16.54\,đpt trên ViInfographicVQA) trên kho
+192--300 trang.
+Chúng tôi chưa đo lập chỉ mục tìm lân cận gần đúng (ANN), chưa gán nhãn bảng rà soát 100
+truy vấn và chưa cân bằng kích thước kho infographic 192 so với 300.
+Ranh giới thứ ba thuộc về QA: điểm dùng ANLS một tham chiếu từ Qwen2.5-VL-3B (dùng chung nền
+với P2b/P3), chưa có bộ chấm ngoài, kiểm tra con người hay kiểm định ghép cặp trên F-Z và
+ANLS.
+Ranh giới thứ tư phản ánh cấu hình: P2a thiếu đường dẫn ONNX tiếng Việt tùy chỉnh, P2b giới
+hạn đầu vào/đầu ra ở 768\,px/384 token, và tước dấu chỉ phía tài liệu chưa có đối chứng bỏ
+dấu hai phía.
+
+\paragraph{Kết luận.}
+ViScanRAG đánh giá quy trình dựa trên OCR, truy hồi không dùng OCR và hợp nhất không cần huấn
+luyện trên ảnh văn bản--thị giác tiếng Việt suy giảm (1,092 trang, 600 truy vấn).
+ColQwen2.5 4-bit (P3) vượt PaddleOCR và Docling mặc định ở mọi mức và lập chỉ mục nhanh hơn
+4.6--11.2$\times$.
+P3 ngang ngửa Qwen2.5-VL-3B OCR (P2b) trên ảnh Clean và mở ra khoảng dẫn trước có ý nghĩa
+thống kê ở Mild và Severe, càng nới rộng khi bỏ ViOCRVQA.
+Tước dấu chỉ phía tài liệu trên bản chép P2b Clean làm NDCG@5 của BGE-M3 tụt 35.74 điểm (mức
+phạt cận trên gấp 4.4$\times$ mức giảm Severe); hỏng văn bản OCR làm mất thêm 5.8--6.1 điểm
+ANLS ở khâu sinh.
+Hợp nhất Z-score (F-Z) đạt giá trị trung bình tiếng Việt cao nhất qua mọi mức (78.91\% xuống
+74.10\% NDCG@5; 45.31\% xuống 33.51\% ANLS), còn RRF thích nghi theo độ nét thấp hơn có ý
+nghĩa thống kê so với Min-Max ($p_{\text{holm}}\le 0.0112$).
+
+\begin{credits}
+% \subsubsection{\ackname} Điền lời cảm ơn hoặc mã đề tài tài trợ nếu có.
+
+\subsubsection{\discintname}
+Các tác giả tuyên bố không có xung đột lợi ích nào liên quan đến nội dung của bài báo này.
+\end{credits}
+
+\bibliographystyle{splncs04}
+{\fontencoding{T1}\selectfont
+\bibliography{references}
+}
+
+\end{document}

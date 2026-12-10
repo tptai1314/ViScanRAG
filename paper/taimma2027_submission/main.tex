@@ -1,0 +1,454 @@
+% ViScanRAG Manuscript for TAIMMA 2027 (Springer LNCS, Full Paper: 12-15 pages, Single-Blind)
+\documentclass[runningheads]{llncs}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5,T1]{fontenc}
+% Note: On Overleaf / full TeX Live, you may swap mathptmx+amssymb for newtxtext+newtxmath
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+% Macro for crisp Vietnamese diacritic rendering inside an English LNCS paper
+\newcommand{\vi}[1]{{\fontencoding{T5}\fontfamily{lmr}\selectfont #1}}
+
+\begin{document}
+
+\title{ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images}
+\titlerunning{ViScanRAG: Multimodal RAG on Degraded Vietnamese Images}
+
+\author{Tran Tai\inst{1} \and
+Pham Kha Vy\inst{1^*} \and
+Cao Hong Nga\inst{1^*} \and
+Jia-Ching Wang\inst{2^*}}
+\authorrunning{T. Tai et al.}
+\institute{FPT University, Can Tho, Vietnam\\
+\email{taitpce181632@fpt.edu.vn}, \email{vypkce182254@fpt.edu.vn},\\
+\email{caohongnga@gmail.com} \and
+Department of Computer Science and Information Engineering,\\
+National Central University, Taiwan\\
+\email{jcw@csie.ncu.edu.tw}\\
+$^{*}$Corresponding authors.}
+
+\maketitle
+
+\begin{abstract}
+Multimodal retrieval-augmented generation (RAG) over document images follows two main directions.
+Systems either transcribe text via optical character recognition (OCR) before indexing or retrieve page images directly without OCR.
+OCR-free models work well on clean English PDFs, yet their behavior on degraded Vietnamese images remains unmeasured.
+Vietnamese encodes word meaning through stacked vowel and tone diacritics.
+These marks vanish earliest under downsampling, blur, skew, and heavy compression.
+We build \textbf{ViScanRAG}, a reproducible benchmark drawn from official test splits of three Vietnamese visual question answering (VQA) datasets (ViOCRVQA, ViInfographicVQA, ViTextVQA) and one matched English control (ViDoRe InfoVQA).
+The benchmark contains 1,092 images and 600 queries (180 Dev / 420 Test) across Clean, Mild, and Severe synthetic degradation under a single seed.
+We compare legacy OCR, off-the-shelf layout parsing, vision-language-model OCR (VLM-OCR), BM25, 4-bit ColQwen2.5, and five training-free fusion methods under one local generator (Qwen2.5-VL-3B).
+On Vietnamese Test ($n=315$), ColQwen2.5 beats PaddleOCR on Normalized Discounted Cumulative Gain (NDCG@5) at all levels (76.34\% vs.\ 43.91\% Clean; 70.15\% vs.\ 33.13\% Severe; Holm-adjusted $p = 0.0024$).
+Against VLM-OCR, both branches tie on Clean (Holm-adjusted $p = 0.118$), and ColQwen2.5 opens a clear lead under Mild and Severe noise (Holm-adjusted $p \le 0.021$).
+Stripping diacritics only from Clean VLM-OCR documents (with accented queries) drops BGE-M3 NDCG@5 by 35.74 percentage points (71.70\% to 35.96\%).
+This document-side upper-bound penalty is 4.4$\times$ the Severe noise drop (8.21 points).
+Z-score fusion reaches the highest Vietnamese means on NDCG@5 (78.91\% to 74.10\%) and Average Normalized Levenshtein Similarity (ANLS: 45.31\% to 33.51\%).
+Sharpness-adaptive Reciprocal Rank Fusion (RRF) scores significantly below Min-Max fusion (Holm-adjusted $p \le 0.0112$).
+
+\keywords{Multimodal RAG \and Vietnamese Document Retrieval \and OCR-Free Retrieval \and Diacritic Sensitivity \and Capture Degradation \and Score Fusion.}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Multimodal RAG answers queries over visually rich collections containing typography, charts, tables, and real-world scene text~\cite{lewis2020rag}.
+Current systems follow two main paths.
+OCR-based pipelines convert page images into text or Markdown and index chunks with dense encoders such as BGE-M3~\cite{chen2024bgem3,livathinos2024docling}.
+OCR-free pipelines encode page images directly into patch-level multi-vector representations and match them via late interaction, as in ColPali~\cite{faysse2025colpali} and VisRAG~\cite{yu2025visrag}.
+Evaluations on ViDoRe and ViDoRe V2 show clear page-retrieval gains for OCR-free models over standard OCR pipelines~\cite{faysse2025colpali,mace2025vidorev2}.
+However, those benchmarks focus on clean English and Western European documents.
+Two gaps prevent transferring those findings directly to Vietnamese visual-text images.
+
+One gap lies in existing datasets.
+Vietnamese VQA benchmarks cover book covers (ViOCRVQA~\cite{pham2025viocrvqa}), natural scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), and infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}).
+Together with Vietnamese vision-language models (VLMs) such as Vintern-1B~\cite{doan2024vintern}, they evaluate VQA on a single image or a pre-selected set where the answer page is known.
+Unlike ViDoRe~\cite{faysse2025colpali}, they do not measure retrieval across hundreds of distractor pages.
+Their original questions also rely on deictic phrases such as ``this book'', which require de-contextualization or filtering to define a clean retrieval task.
+
+A second gap stems from Vietnamese orthography.
+Vietnamese distinguishes lexical meaning through vowel modifiers and five tone marks: \vi{ma}, \vi{má}, \vi{mà}, \vi{mả}, \vi{mã}, and \vi{mạ} share identical base letters but carry completely different meanings.
+Capture blur, downsampling, skew, shadows, and JPEG artifacts erode these marks even when base letterforms stay legible.
+OHRBench~\cite{zhang2025ohrbench} measured cascading OCR errors in RAG over English and Chinese PDFs.
+It did not apply controlled multi-level image degradation or isolate Vietnamese diacritic loss.
+Controlled evaluation must place OCR-free retrieval beside modern VLM-OCR on degraded Vietnamese images alongside a matched English control.
+
+We design ViScanRAG (Fig.~\ref{fig:architecture}) to answer three research questions:
+\begin{itemize}
+  \item \textbf{RQ1 (Retrieval \& Domains):} Across Vietnamese covers, infographics, and scene text under Clean, Mild, and Severe noise, how does ColQwen2.5 (P3) compare with PaddleOCR (P1), Docling/RapidOCR (P2a), and VLM-OCR (P2b)?
+  \item \textbf{RQ2 (Diacritics \& Language Control):} How much retrieval accuracy do OCR pipelines lose to document-side diacritic removal and Diacritic Error Rate (DER)? Does image degradation hurt Vietnamese infographics more steeply than matched English infographics?
+  \item \textbf{RQ3 (Fusion \& QA Propagation):} Under leak-free Dev-to-Test tuning, do score-based~\cite{fox1994combsum} or rank-based~\cite{cormack2009rrf} fusion methods outperform single branches? At Severe noise, how much OCR QA error arises during generation versus retrieval?
+\end{itemize}
+
+This paper makes three main contributions:
+\begin{enumerate}
+  \item \textbf{Benchmark Protocol:} ViScanRAG converts four peer-reviewed test splits into a deterministic benchmark of 1,092 images and 600 queries (180 Dev / 420 Test) across three synthetic capture degradation levels.
+  \item \textbf{Controlled Evaluation:} We compare four retrievers (P1, P2a, P2b, P3), lexical BM25 (B0), and five training-free fusion methods under one local 4-bit generator (Qwen2.5-VL-3B). We report 95\% bootstrap confidence intervals, Holm--Bonferroni corrections~\cite{holm1979simple}, a non-ViOCRVQA sensitivity check, and a 4-bit quantization audit.
+  \item \textbf{Empirical Findings:} P3 beats legacy OCR by 32--45 NDCG@5 points and opens a statistically significant lead over P2b under Mild and Severe noise. Document-only diacritic removal drops Clean P2b + BGE-M3 NDCG@5 by 35.74 points (an upper-bound penalty 4.4$\times$ the Severe noise drop). Supplying page images instead of OCR text recovers 5.8--6.1 ANLS points. Z-score fusion (F-Z) achieves the highest Vietnamese means, and sharpness-adaptive RRF scores significantly below Min-Max fusion ($p_{\text{holm}} \le 0.0112$).
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{OCR-Based Document RAG and Cascading Errors.}
+Classical document RAG pipelines extract text with lightweight OCR engines such as PP-OCR/PaddleOCR~\cite{du2020ppocr} or layout parsers such as Docling~\cite{livathinos2024docling}.
+They then index transcripts with Okapi BM25~\cite{robertson2009bm25} or multilingual dense encoders such as BGE-M3~\cite{chen2024bgem3}.
+OHRBench~\cite{zhang2025ohrbench} showed that upstream OCR errors cascade into retrieval and generation failures across multi-domain PDFs.
+It separates OCR noise into semantic noise (character corruption) and formatting noise (broken structure).
+ViScanRAG extends this line of inquiry to Vietnamese visual-text images under fixed-seed capture degradation.
+We isolate document-side diacritic loss and measure OCR error propagation during generation.
+
+\paragraph{OCR-Free Visual Retrieval.}
+OCR-free retrievers skip text extraction and encode whole page images directly with a VLM backbone.
+ColPali~\cite{faysse2025colpali} pairs patch-level multi-vector embeddings with ColBERT-style MaxSim late interaction~\cite{khattab2020colbert}.
+VisRAG~\cite{yu2025visrag} performs both retrieval and answer generation directly over document images.
+ViDoRe V2~\cite{mace2025vidorev2} increases retrieval difficulty with harder distractor pools.
+We used the ColQwen2.5 checkpoint (\texttt{vidore/colqwen2.5-v0.2}) built on Qwen2.5-VL~\cite{bai2025qwen25vl}, quantized to 4-bit NF4~\cite{dettmers2023qlora} to fit a 12\,GB GPU.
+We compare it directly against a VLM-OCR pipeline using the same Qwen2.5-VL-3B backbone so conclusions do not rest only on older OCR engines.
+
+\paragraph{Vietnamese Visual-Text Benchmarks and Controls.}
+Published Vietnamese VQA datasets cover book-cover typography (ViOCRVQA~\cite{pham2025viocrvqa}), scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}), and mobile receipts (MC-OCR 2021~\cite{vu2021mcocr}), alongside VLM evaluations such as Vintern-1B~\cite{doan2024vintern}.
+Following DocVQA~\cite{mathew2021docvqa} and ST-VQA~\cite{biten2019stvqa}, short VQA answers are scored with Average Normalized Levenshtein Similarity (ANLS).
+To build an English control matching ViInfographicVQA in content type without confounding language and layout, we used the ViDoRe test subset of English InfographicVQA~\cite{faysse2025colpali,mathew2022infographicvqa}.
+
+\paragraph{Training-Free Rank and Score Fusion.}
+Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf} sums $(k + r_i)^{-1}$ with $k=60$, using ranks only and discarding raw score distributions.
+CombSUM~\cite{fox1994combsum} sums normalized scores instead.
+Z-score normalization is reported to handle score outliers more stably than Min-Max scaling~\cite{montague2001normalization}.
+To test whether per-image sharpness improves OCR-versus-visual weighting, we also evaluated a Laplacian variance heuristic~\cite{pechpacheco2000diatom} with parameters tuned on Dev and tested on held-out Test.
+
+% ============================================================================
+\section{The ViScanRAG Benchmark}
+\label{sec:benchmark}
+
+\subsection{Protocol Overview and Corpus Statistics}
+\label{sec:datasets}
+
+Figure~\ref{fig:architecture} illustrates the five-stage ViScanRAG protocol.
+Stage 1 deterministically converts four peer-reviewed test splits into Dev and Test manifests.
+Stage 2 applies synthetic capture degradation across Clean, Mild, and Severe levels.
+Stage 3 indexes and retrieves within each dataset using OCR pipelines, OCR-free visual retrieval, and training-free fusion (P2b + P3).
+Stage 4 generates answers from top-3 contexts with one fixed open-source model, 4-bit Qwen2.5-VL-3B~\cite{bai2025qwen25vl}.
+Stage 5 evaluates retrieval and QA on held-out Test queries.
+Solid borders denote ViScanRAG protocol components; dashed borders denote off-the-shelf models and fusion baselines.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig1_architecture.pdf}
+\caption{%
+  End-to-end ViScanRAG protocol.
+  Solid borders mark conversion, degradation, and held-out evaluation modules; dashed borders mark off-the-shelf models and Dev-tuned P2b + P3 fusion baselines.
+  Solid arrows carry pages (1$\rightarrow$2), degraded images (2$\rightarrow$3), top-3 contexts (3$\rightarrow$4), and answers (4$\rightarrow$5).
+  Purple dashed feeds P2b + P3 into fusion; green dotted sends top-20 rankings directly.
+  $^{\dagger}$ViOCRVQA queries use cover-title de-contextualization.}
+\label{fig:architecture}
+\end{figure}
+
+We sampled every image and query from official published test splits using independent per-dataset random generators (seeds $42+1$ through $42+4$).
+Table~\ref{tab:datasets} summarizes the resulting 1,092 corpus images and 600 queries.
+Each query maps to exactly one gold image in its pool, and every retriever searches strictly within each dataset pool.
+Two properties of the source datasets require explicit note.
+To begin, ViInfographicVQA (\texttt{single\_test.json}) yielded 192 valid images (42 distractors), against 300 images (150 distractors) in ViDoRe InfoVQA-EN.
+This smaller pool makes Vietnamese infographics slightly easier at baseline.
+Next, ViDoRe InfoVQA-EN contains empty answers for all 150 queries.
+English therefore serves solely as a retrieval control, and Vietnamese Test ($n=315$) covers both retrieval and QA.
+We skipped optional MC-OCR 2021 receipt loading because the official RIVF 2021 archive was unavailable locally.
+
+\input{tables/tab_datasets.tex}
+
+\subsection{Query Conversion, Dev/Test Split, and Synthetic Degradation}
+\label{sec:conversion_degrade}
+
+\paragraph{De-Contextualization and Filtering.}
+Turning single-image VQA items into corpus queries requires dropping deictic phrases without inventing answers.
+For ViOCRVQA, deterministic rules processed all 150 queries.
+We kept non-title, non-genre questions whose verbatim answer never appears in the cover title (at least 6 characters).
+We replaced \vi{cuốn sách này} with \vi{cuốn sách} ``\texttt{<title>}'' and deduplicated series via a 6-token title key without volume markers (\vi{tập}, \vi{quyển}, \texttt{vol.}).
+Because title insertion aids lexical OCR matching, Section~\ref{sec:rq1} reports ViOCRVQA separately alongside a 210-query check on the other two Vietnamese domains.
+Code enforced every rule; we exported a 100-query review sheet without manual annotation.
+For ViTextVQA, our filter kept original questions of $\ge 28$ characters (answers $\ge 2$ characters) and removed 57 deictic or spatial substrings (e.g., \vi{này}, \vi{bên trái}, \vi{bảng hiệu}).
+It also required an explicit named-entity phrase (such as \vi{quán}, \vi{công ty}, or \vi{cửa hàng} plus a proper name).
+ViInfographicVQA kept questions of $\ge 40$ characters without generic visual prefixes; ViDoRe InfoVQA-EN queries stayed verbatim.
+
+\paragraph{Leak-Free Dev/Test Partitioning.}
+We split queries in every dataset deterministically (seed $42+999$) into 30\% Dev (45 per dataset; 135 VI, 45 EN) and 70\% Test (105 per dataset; 315 VI, 105 EN).
+We tuned all fusion parameters solely on Vietnamese Dev to maximize mean NDCG@5 across the three degradation levels.
+We searched global weights $w_{\text{OCR}} \in \{0.1, \dots, 0.8\}$ for F-MM, F-Z, and RRF-Fixed, and per-level weights for RRF-Oracle.
+For RRF-Adaptive, we searched $(w_{\min}, w_{\max}) \in$ $\{0.10, 0.15, 0.20, 0.25\} \times$ $\{0.45, 0.55, 0.65, 0.75\}$.
+Dev-only tuning prevents Test leakage.
+It also explains why these fusion weights do not optimize English control retrieval.
+
+\paragraph{Synthetic Capture Degradation.}
+Source images vary widely in resolution, from book covers ($600\times 600$\,px) and street scenes ($800\times 600$\,px) to tall infographics ($\approx 1270\times 2133$\,px).
+We therefore applied relative downsampling with per-page OpenCV seeds drawn from the leading 4 bytes of SHA-256 over seed 42, level, and image path.
+\textbf{Clean ($1.00\times$)} keeps original test rasters unchanged.
+\textbf{Mild ($0.675\times$)} applies area downsampling at $135/200$, bilinear upsampling, rotation $\theta \sim \mathcal{U}(-3^\circ, +3^\circ)$, and JPEG $Q=60$.
+\textbf{Severe ($0.40\times$)} applies $80/200$ downsampling, $3\times 3$ Gaussian blur, $\theta \sim \mathcal{U}(-7^\circ, +7^\circ)$, a random-axis shadow gradient ($\mathcal{U}(0.62, 0.78)$ to $\mathcal{U}(0.98, 1.05)$), Gaussian noise ($\sigma=14$), and JPEG $Q=35$.
+All experiments ran under primary seed 42.
+
+% ============================================================================
+\section{Evaluated Systems, Metrics, and Setup}
+\label{sec:methods}
+
+\subsection{OCR-Based Pipelines, Lexical Baseline, and OCR-Free Retrieval}
+\label{sec:retrievers}
+
+All three OCR-based dense pipelines share one indexing backend so performance differences reflect OCR quality alone.
+We split extracted text into 384-word chunks (64-word overlap), encoded chunks with L2-normalized BGE-M3 (\texttt{BAAI/bge-m3})~\cite{chen2024bgem3}, and applied exact cosine similarity with image-level max-pooling (top-20 per query).
+
+\textbf{P1 (PaddleOCR)} ran PaddleOCR v3~\cite{du2020ppocr} with \texttt{lang="vi"} for Vietnamese and \texttt{lang="en"} for English; we disabled orientation, unwarping, and MKLDNN for stability.
+\textbf{P2a (Docling/RapidOCR)} converted images to Markdown with Docling~\cite{livathinos2024docling} (OCR and table structure enabled, full-page RapidOCR with \texttt{lang=["vi"]}).
+This call specifies no custom ONNX recognition path, matching off-the-shelf Docling usage, and may fall back to default multilingual/CJK weights.
+P2a therefore serves as an off-the-shelf Docling baseline, not an upper bound on layout-aware Vietnamese OCR.
+\textbf{P2b (Qwen2.5-VL OCR)} transcribed images with 4-bit NF4 \texttt{Qwen/Qwen2.5-VL-3B-Instruct}~\cite{bai2025qwen25vl} (greedy decoding, batch size 4, long side $\le 768$\,px, max 384 output tokens).
+The prompt instructed verbatim transcription of all visible text, headings, labels, and tables with intact Vietnamese diacritics.
+These limits fit 12\,GB VRAM cleanly, but shrink tall infographics ($\approx 0.36\times$) and can truncate dense text.
+As a lexical control, \textbf{B0 (BM25)} ran Okapi BM25~\cite{robertson2009bm25} ($k_1=1.5$, $b=0.75$) over P1 and P2b texts with Unicode Canonical Composition (NFC), lowercasing, and \texttt{underthesea} tokenization.
+
+\textbf{P3 (ColQwen2.5)} ran \texttt{vidore/colqwen2.5-v0.2}~\cite{faysse2025colpali,bai2025qwen25vl} in 4-bit NF4 double quantization~\cite{dettmers2023qlora} (bfloat16 compute, image batch size 1, query batch size 8).
+We stored FP16 patch vectors on CPU and scored pages with exact MaxSim late interaction~\cite{khattab2020colbert} within each dataset pool.
+
+\subsection{Training-Free Fusion Suite and Fixed Open-Source Generator}
+\label{sec:fusion_gen}
+
+All five fusion methods combine P2b and P3 over each query's top-20 lists with OCR weight $w = w_{\text{OCR}}$ (Eq.~\eqref{eq:fusion}).
+\textbf{RRF-Fixed} (one global Dev weight) and \textbf{RRF-Oracle} (per-level Dev weights)~\cite{cormack2009rrf} use $k=60$.
+\textbf{F-MM} and \textbf{F-Z}~\cite{fox1994combsum,montague2001normalization} apply per-query Min-Max or Z-score normalization and impute $\min(\hat{s})-0.1$ for missing items.
+\textbf{RRF-Adaptive} replaces $w$ with $w(d) = w_{\min} + (w_{\max} - w_{\min})\,q(d)$, where $q(d)$ measures grayscale Laplacian variance~\cite{pechpacheco2000diatom} (long side $\le 800$\,px, Eq.~\eqref{eq:laplacian}):
+\begin{align}
+    S_{\text{RRF}}(d) &= \frac{w}{k + r_{\text{OCR}}(d)} + \frac{1 - w}{k + r_{\text{VIS}}(d)}, \quad
+    S_{\text{CS}}(d) = w\,\hat{s}_{\text{OCR}}(d) + (1 - w)\,\hat{s}_{\text{VIS}}(d), \label{eq:fusion} \\
+    q(d) &= \mathrm{clip}\!\left(\frac{\ln(1 + \mathrm{Var}(\nabla^2 I_d)) - \ln 16}{\ln 1501 - \ln 16},\; 0,\; 1\right). \label{eq:laplacian}
+\end{align}
+On Dev, RRF-Fixed selected the grid boundary $w_{\text{OCR}}=0.1$ (mean Dev NDCG@5 = 71.91\%).
+RRF-Oracle selected 0.1 at Clean (72.96\%), 0.2 at Mild (74.37\%), and 0.1 at Severe (69.47\%).
+Both variants therefore produce identical rankings on Clean and Severe.
+F-MM, F-Z, and RRF-Adaptive selected weights on the same Vietnamese Dev grid (only the RRF sweep curve was exported for plotting).
+
+End-to-end QA used one fixed 4-bit Qwen2.5-VL-3B-Instruct generator~\cite{bai2025qwen25vl} (greedy decoding, max 64 tokens, top-3 contexts, images capped at 768\,px, \$0 API cost).
+The prompt asked for only the short answer phrase in the query language or \texttt{UNANSWERABLE}.
+We ran five core branches (P1, P2b, P3, F-Z, RRF-Adaptive) in \emph{native context} across all three levels.
+In native mode, P1 and P2b received OCR text truncated at 2,500 characters per page; P3, F-Z, and RRF-Adaptive received page images.
+At Severe, we also ran \emph{image context} mode, passing page images to all five branches to isolate generation-stage OCR error propagation.
+
+\subsection{Metrics, Statistical Testing, and Quantization Audit}
+\label{sec:metrics_setup}
+
+We score main retrieval with macro-averaged \texttt{R@1} and \texttt{NDCG@5} (plus \texttt{Recall@5} in the quantization audit).
+With one gold page per query, NDCG@5 equals $1/\log_2(1+\text{rank})$ for $\text{rank}\le 5$.
+We score Vietnamese QA with ANLS~\cite{biten2019stvqa} ($\tau=0.5$, NFC-normalized lowercase).
+We measure OCR stability against each engine's Clean output using NFC Character Error Rate (CER), Word Error Rate (WER), diacritic-free CER, and word-level \textbf{Diacritic Error Rate (DER)}.
+Diacritic-free CER maps \vi{đ}/\vi{Đ}$\rightarrow$\texttt{d}/\texttt{D} and strips Unicode Canonical Decomposition (NFD) combining marks.
+DER is the fraction of diacritic-bearing Clean OCR words whose base form still appears in degraded OCR with wrong or missing marks.
+It acts as a lower bound because omitted words are not counted.
+
+We computed 95\% confidence intervals via percentile bootstrap with 3,000 resamples~\cite{efron1993bootstrap}.
+Paired comparisons used two-sided paired bootstrap with 5,000 resamples (floor $p=0.0002$).
+We applied Holm--Bonferroni correction~\cite{holm1979simple} within each \texttt{(level, language, metric)} family of $m=12$ pre-specified pairs (144 tests; floor $p_{\text{holm}}=0.0024$).
+Language $\times$ Degradation interactions ($\Delta_{\text{int}}=\text{drop}_{\text{VI}}-\text{drop}_{\text{EN}}$) used two-sided independent bootstrap with 5,000 resamples.
+
+We ran all experiments on a single 12\,GB NVIDIA RTX 5070 Ti Laptop GPU (Windows).
+P1 isolated PaddleOCR GPU extraction in a separate process before PyTorch BGE-M3 encoding; P2b released VLM VRAM before BGE-M3.
+We audited 4-bit NF4 against FP16 ColQwen2.5 on the initial 100 clean Vietnamese images and queries (all ViOCRVQA, 100-image pool).
+\texttt{R@1} was identical (87.0\% vs.\ 87.0\%), \texttt{Recall@5} was 96.0\% vs.\ 95.0\%, and \texttt{NDCG@5} was 92.10\% vs.\ 91.54\% ($|\Delta|=0.56$\,pp).
+Mean Spearman correlation reached $\rho=0.9271$, and peak VRAM on this 100-image audit dropped by 62.4\% (7,791.8 to 2,930.4\,MB).
+
+% ============================================================================
+\section{Results and Analysis}
+\label{sec:results}
+
+\subsection{RQ1: OCR-Based Pipelines vs.\ OCR-Free Visual Retrieval}
+\label{sec:rq1}
+
+\paragraph{Clean Performance and Degradation Curves.}
+Table~\ref{tab:main_results} reports held-out Vietnamese Test retrieval and QA results ($n=315$).
+On Clean images, OCR-free P3 leads all single branches at 76.34\% NDCG@5 (95\% CI $[72.00, 80.52]$; R@1 = 216/315).
+It exceeds P1 (43.91\%, CI $[39.13, 48.66]$; 99/315) by $+32.43$\,pp (CI $[27.61, 37.63]$, $p_{\text{holm}}=0.0024$) and P2a (31.70\%, CI $[26.91, 36.32]$; 75/315) by $+44.64$\,pp ($p_{\text{holm}}=0.0024$).
+Modern VLM-OCR (P2b) closes most of this gap at 71.70\% (CI $[67.11, 76.22]$; $+27.80$\,pp over P1, $p_{\text{holm}}=0.0024$).
+P3's Clean edge over P2b ($+4.63$\,pp, CI $[0.54, 8.62]$, raw $p=0.0236$) is \emph{not} significant after Holm--Bonferroni correction ($p_{\text{holm}}=0.118$; R@1 $p_{\text{holm}}=0.263$).
+Under capture degradation (Fig.~\ref{fig:degradation}a), P1 loses 10.78\,pp ($-24.6\%$ relative) and P2b loses 8.21\,pp ($-11.5\%$).
+Our primary OCR comparisons anchor on P1 and same-backbone P2b, since P2a reflects off-the-shelf Docling defaults.
+P3 drops only 6.19\,pp ($-8.1\%$); its $+1.20$\,pp Mild uptick was not tested across seeds, and P2a's $-4.80$\,pp drop reflects its low floor.
+Consequently, P3 establishes a statistically significant lead over P2b at Mild ($+9.02$\,pp, CI $[5.11, 12.88]$, $p_{\text{holm}}=0.0024$) and Severe ($+6.66$\,pp, CI $[1.98, 11.47]$, $p_{\text{holm}}=0.021$).
+
+\input{tables/tab_main_results.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig2_degradation_curves.pdf}
+\caption{%
+  (a) Vietnamese held-out Test NDCG@5 ($n=315$) across Clean, Mild, and Severe capture degradation.
+  (b) Matched-domain relative NDCG@5 change (\%) from Clean to Severe comparing ViInfographicVQA (VI, 192 pages, $n=105$) against ViDoRe InfoVQA (EN, 300 pages, $n=105$); RRF-Fix/Adp denote RRF-Fixed/Adaptive.}
+\label{fig:degradation}
+\end{figure}
+
+\paragraph{Domain Sensitivity and Non-ViOCRVQA Check.}
+Table~\ref{tab:domain_results} and Fig.~\ref{fig:domain_ablation}a expose sharp domain contrasts ($n=105$ per domain).
+\textbf{ViTextVQA (scene text)} hurts OCR pipelines most heavily.
+At Severe noise, P1 collapses to 10.74\% (R@1 = 9/105), P2a falls to 9.83\%, and P2b loses 13.28\,pp (58.61\% to 45.33\%).
+P3 retains 57.45\% ($-3.05$\,pp) by using visual scene cues.
+On \textbf{ViOCRVQA (book covers)}, the slope reverses: P3 drops 12.36\,pp (90.97\% to 78.61\%) compared with P2b's 8.67\,pp (84.68\% to 76.01\%).
+At $0.40\times$, $600\times 600$\,px covers shrink to 240\,px, and de-contextualized title queries aid OCR matching.
+P2a's 13.45\% Clean score (11/105) reflects RapidOCR failure on stylized Vietnamese book-cover fonts without custom Latin/Vietnamese weights.
+\textbf{ViInfographicVQA} degrades least across all branches (P3: 77.54\% to 74.39\%; P2b: 71.83\% to 69.13\%) due to large headers and clear layout.
+Excluding de-contextualized ViOCRVQA (Orig.\ VI, $n=210$ in Table~\ref{tab:domain_results}) keeps single-branch order intact.
+It also amplifies P3's stability edge over P2b ($-3.10$\,pp vs.\ $-7.99$\,pp), widening P3's lead from $+3.80$\,pp at Clean to $+8.69$\,pp at Severe.
+
+\input{tables/tab_domain_results.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig3_domain_and_ablation.pdf}
+\caption{%
+  (a) Per-domain Severe Test NDCG@5 across the three Vietnamese domains ($n=105$ each) and the non-ViOCRVQA original-query pool (Orig.\ VI, $n=210$); RRF-Fix/Adp denote RRF-Fixed/Adaptive.
+  (b) Weighted RRF Dev tuning curves (P2b + P3, $k=60$, $n=135$ VI Dev queries) showing monotonic mean decline from the boundary optimum $w_{\text{OCR}}=0.1$.}
+\label{fig:domain_ablation}
+\end{figure}
+
+\subsection{RQ2: Diacritic Sensitivity, Lexical Matching, and English Control}
+\label{sec:rq2}
+
+\paragraph{Document-Side Diacritic Stripping, DER, and BM25 vs.\ BGE-M3.}
+Table~\ref{tab:diacritics} (Panel A) quantifies retrieval loss when indexed OCR transcripts lose diacritics and user queries keep them.
+On Clean P2b output, stripping document diacritics drops BGE-M3 NDCG@5 by \textbf{35.74\,pp} (71.70\% to 35.96\%; R@1: 63.49\% to 28.89\%).
+BM25 drops by \textbf{28.84\,pp} (74.03\% to 45.19\%).
+For BGE-M3, this loss is \textbf{4.4$\times$ larger} than the 8.21\,pp drop from Severe image degradation.
+P1 loses less (10.64\,pp BGE-M3; 11.95\,pp BM25) only because its Clean transcripts are already heavily corrupted.
+English controls stay invariant (e.g., 81.54\% / 81.54\%), confirming a purely Vietnamese effect.
+Because queries remain accented, this ablation captures both lexical ambiguity and query--document orthographic mismatch.
+It therefore represents an upper bound on pure lexical information loss.
+
+Panel B of Table~\ref{tab:diacritics} and Fig.~\ref{fig:der_tradeoff}a show P2b keeps Severe DER 2.3--3.5$\times$ lower (5.41\%; Mild 5.62\%) than P2a (12.22\%) and P1 (18.90\%).
+P1 covers $n=791$ pages because one Clean ViTextVQA transcript was empty.
+Two diagnostic subtleties appear.
+P2b's Mild CER against Clean (36.81\%) exceeds P1's (29.90\%) because autoregressive VLM decoding occasionally reorders text blocks.
+In addition, the narrow gap between CER and diacritic-free CER (1.95\,pp P1 Severe; 1.59\,pp P2b Severe) shows widespread character deletions alongside pure diacritic swaps.
+This deletion effect explains why P1's ViOCRVQA DER falls from 22.01\% (Mild) to 16.21\% (Severe) as words disappear altogether.
+Finally, BM25 outperforms BGE-M3 across every Vietnamese level on both P1 ($+10.04$ to $+13.05$\,pp) and P2b ($+2.33$ to $+2.97$\,pp).
+English stays near parity (80.78\% vs.\ 81.54\%).
+Exact token overlap favors entity-rich ViTextVQA and title-grounded ViOCRVQA queries, so this lexical edge should not be generalized to paraphrased semantic queries.
+
+\input{tables/tab_diacritics.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig4_der_and_tradeoff.pdf}
+\caption{%
+  (a) Word-level Vietnamese Diacritic Error Rate (DER, \%) relative to Clean output across domains at Mild and Severe degradation.
+  (b) Vietnamese Severe NDCG@5 vs.\ mean retrieval latency (ms/query), with marker area scaled by indexing cost (s/image); inset zooms into P3 and additive P2b + P3 fusion points (RRF-Fix/Adp denote RRF-Fixed/Adaptive).}
+\label{fig:der_tradeoff}
+\end{figure}
+
+\paragraph{Domain-Matched English vs.\ Vietnamese Infographic Control.}
+\label{sec:en_vs_vi}
+Table~\ref{tab:en_vs_vi} and Fig.~\ref{fig:degradation}b compare ViInfographicVQA (192 pages, $n=105$) against ViDoRe InfoVQA-EN (300 pages, $n=105$).
+At Clean quality, Vietnamese already trails English substantially: P3 scores 77.54\% vs.\ 93.31\% ($-15.77$\,pp) and P1 scores 65.05\% vs.\ 81.54\% ($-16.49$\,pp).
+This deficit persists despite the smaller Vietnamese distractor pool (42 vs.\ 150).
+Under Clean-to-Severe degradation on infographics alone, \emph{no pipeline shows a Language $\times$ Degradation interaction with $p < 0.05$}.
+All six tested systems stay above $p = 0.05$ (e.g., P3 $\Delta_{\text{int}} = +2.40$\,pp, CI $[-3.03, 7.73]$, $p=0.374$; P1 $p=0.054$).
+Anomalously, P2b trails P1 on Clean English infographics (66.90\% vs.\ 81.54\%) and edges up at Severe (70.05\%, $+4.7\%$).
+This pattern is consistent with 768\,px downscaling and 384-token truncation on long English charts.
+With modest statistical power ($n=105$ per group) and non-parallel questions, these results point to a large baseline Vietnamese deficit and acute scene-text vulnerability.
+They provide no evidence of a steeper slope on large-header infographics alone.
+
+\input{tables/tab_en_vs_vi.tex}
+
+\subsection{RQ3: Training-Free Fusion and End-to-End QA Error Propagation}
+\label{sec:rq3}
+
+\paragraph{Score Normalization Leads Means; Adaptive RRF Underperforms.}
+In Table~\ref{tab:main_results}, \textbf{F-Z (CombSUM Z-score)} achieves the highest mean Vietnamese NDCG@5 at every level.
+It reaches 78.91\% (CI $[74.73, 82.92]$) Clean, 79.15\% (CI $[75.02, 83.10]$) Mild, and 74.10\% (CI $[69.64, 78.53]$) Severe.
+F-Z raises Top-1 hits over P3 from 216 to 224 (Clean), 218 to 227 (Mild), and 194 to 209 out of 315 (Severe), with F-MM matching it closely.
+Branch complementarity is consistent with this gain.
+We inspected 30 Severe failures where P1, P2a, and P3 missed Top-1 (20 ViTextVQA, 7 ViInfographicVQA, 3 ViOCRVQA).
+On this slice, P2b hit rank 1 in 9/30 cases, against only 2/30 for RRF-Fixed.
+Two scope limits apply.
+Paired Holm--Bonferroni tests ($m=12$) covered RRF-Fixed and RRF-Adaptive, not F-Z, so we report F-Z strictly as the highest point-estimate mean with 95\% CIs.
+Moreover, most of F-Z's $+3.95$\,pp Severe edge over P3 comes from ViOCRVQA ($+9.46$\,pp: 88.07\% vs.\ 78.61\%).
+On the 210 original-query Vietnamese items, F-Z narrows to $+1.19$\,pp over P3 (67.11\% vs.\ 65.92\%, behind RRF-Fixed at 67.38\%); all Vietnamese-tuned fusions trail P3 on English (Table~\ref{tab:en_vs_vi}).
+
+Rank-only fusion nearly collapses to P3 because Dev NDCG@5 declines monotonically from $w_{\text{OCR}}=0.1$ (71.91\%) to 0.8 (69.04\%, Fig.~\ref{fig:domain_ablation}b).
+This pins RRF-Fixed at $w_{\text{OCR}}=0.1$, yielding no significant Test gain over P3.
+Deltas stay small across Clean ($+1.24$\,pp, $p_{\text{holm}}=0.278$), Mild ($-0.29$\,pp, $p_{\text{holm}}=0.694$), and Severe ($+1.53$\,pp, $p_{\text{holm}}=0.266$).
+By contrast, \textbf{RRF-Adaptive} scores \emph{significantly below F-MM} at Clean ($-2.56$\,pp, CI $[-4.19, -1.01]$, $p_{\text{holm}}=0.0112$).
+This deficit persists at Mild ($-3.08$\,pp, $p_{\text{holm}}=0.007$) and Severe ($-3.94$\,pp, $p_{\text{holm}}=0.0042$).
+It also scores significantly below P3 on Clean English ($-7.86$\,pp, $p_{\text{holm}}=0.0066$).
+Because the adaptive grid forces $w_{\max} \ge 0.45$, sharp textured scenes and busy book covers with high Laplacian variance receive excessive OCR weight in the degraded tail of Fig.~\ref{fig:domain_ablation}b.
+Global edge sharpness is therefore an unreliable OCR trust proxy across mixed domains.
+
+\paragraph{End-to-End QA and Native-vs.-Image Error Propagation.}
+Native-context Vietnamese ANLS (Table~\ref{tab:main_results}) tracks retrieval order: F-Z leads means at 45.31\% / 44.66\% / 33.51\%, followed by P3 (44.24\% / 43.60\% / 32.65\%).
+Both sit far above P2b (32.45\% / 30.00\% / 23.67\%) and P1 (18.68\% / 16.92\% / 12.83\%).
+Severe noise hurts QA more than retrieval: P3's top-3 hit rate drops 6.03\,pp (251 to 232/315), yet ANLS drops 11.59\,pp because degraded pixels impair VLM reading.
+Swapping OCR text for fixed Severe top-3 images lifted descriptive mean P1 ANLS by \textbf{$+6.10$\,pp} (104/315: 12.83\% $\rightarrow$ 18.93\%) and P2b by \textbf{$+5.77$\,pp} (206/315: 23.67\% $\rightarrow$ 29.44\%).
+Image-native branches stayed identical (P3 32.65\%, F-Z 33.51\%, RRF-Adaptive 30.41\%).
+The remaining 3.21\,pp gap between P2b-image and P3 reflects retrieval hits (206 vs.\ 232), so OCR text corruption alone costs nearly 6 ANLS points during generation.
+
+\subsection{System Efficiency and Qualitative Diagnostic Case}
+\label{sec:eff_case}
+
+Table~\ref{tab:system_efficiency} and Fig.~\ref{fig:der_tradeoff}b summarize hardware efficiency on one 12\,GB RTX 5070 Ti Laptop GPU.
+OCR-free P3 indexes fastest at \textbf{0.38\,s/image} (11.2$\times$ faster than P1, 4.6$\times$ faster than P2a, 6.9$\times$ faster than P2b) using 2,956\,MB full-corpus peak VRAM.
+Multi-vector MaxSim trades faster indexing for higher query latency (12.8\,ms vs.\ 2.3--2.4\,ms for BGE-M3 over exhaustive pools $\le 300$).
+Visual prefill also increases generation latency (1,094.6\,ms vs.\ 471.8\,ms for P2b).
+Fusion requires running both P2b and P3 (additive estimate: 3.00\,s/image and 15.6\,ms/query).
+Standalone P3 therefore sits on the efficiency Pareto frontier; F-Z buys $+2.6$ to $+4.0$ mean NDCG@5 points at an $\approx 8\times$ indexing cost.
+
+\input{tables/tab_system_efficiency.tex}
+
+Figure~\ref{fig:qualitative} shows a Severe retrieval failure from ViTextVQA Test (\texttt{vitextvqa\_021}, gold \texttt{vitextvqa\_13499}).
+The sign reads \vi{SƯỜN ĐÀO DUY TỪ}; the query asks ``\vi{quán ăn đào duy từ chuyên về món ăn nào ?}'' (gold: \vi{sườn}).
+Even on Clean, neon glare makes P1 output ``\texttt{SUN DÁO DUY TÚ ban INTGUOI} \texttt{DUR TID 36-85 939.09}'', dropping \vi{SƯỜN} and corrupting tones on \vi{ĐÀO} and \vi{TỪ}.
+Under Severe noise ($0.40\times$, blur, skew), P1 outputs ``\texttt{DÀO DUY TU SUÒN}'' ($\text{DER}=1.00$), dropping marks on every word (\vi{ĐÀO}$\rightarrow$\vi{DÀO}, \vi{TỪ}$\rightarrow$\vi{TU}, \vi{SƯỜN}$\rightarrow$\vi{SUÒN}).
+All five logged branches miss Top-1 (P1 returns \texttt{vitextvqa\_1735}, P3 returns \texttt{vitextvqa\_4664}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.83\textwidth]{figures/fig5_qualitative_case.pdf}
+\caption{%
+  Severe retrieval failure from ViTextVQA Test (\texttt{vitextvqa\_021}, gold \texttt{vitextvqa\_13499}).
+  Neon glare corrupts Clean P1; Severe drops marks on all words ($\text{DER}=1.00$: \vi{ĐÀO}$\rightarrow$\vi{DÀO}, \vi{TỪ}$\rightarrow$\vi{TU}, \vi{SƯỜN}$\rightarrow$\vi{SUÒN}), and all five branches return wrong top-1 pages.}
+\label{fig:qualitative}
+\end{figure}
+
+% ============================================================================
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+Four boundaries constrain our findings.
+One boundary is synthetic noise and public data: OpenCV ran under seed 42, leaving real captures (MC-OCR 2021~\cite{vu2021mcocr}) and multi-seed runs for future work.
+Evaluating public splits also carries VLM pre-training contamination risk (especially on ViDoRe InfoVQA-EN).
+A second boundary is scale: Test sets cover 315 Vietnamese queries (95\% NDCG@5 CI width 8.08--9.75\,pp) and 105 per domain (13.64--16.54\,pp on ViInfographicVQA) over 192--300 pages.
+We did not measure approximate nearest-neighbor (ANN) indexing, annotate our 100-query sheet, or equalize the 192-vs-300 infographic pool.
+A third boundary concerns QA: scores use single-reference ANLS from Qwen2.5-VL-3B (shared with P2b/P3), without external judges, human checks, or paired tests on F-Z and ANLS.
+A fourth boundary reflects setup: P2a omits custom Vietnamese ONNX paths, P2b caps input/output at 768\,px/384 tokens, and document-only diacritic stripping lacks a both-sides control.
+
+\paragraph{Conclusion.}
+ViScanRAG evaluates OCR-based pipelines, OCR-free retrieval, and training-free fusion on degraded Vietnamese visual-text images (1,092 pages, 600 queries).
+Four-bit ColQwen2.5 (P3) beats PaddleOCR and off-the-shelf Docling at every level and indexes 4.6--11.2$\times$ faster.
+P3 matches Qwen2.5-VL-3B OCR (P2b) on Clean pages and opens a statistically significant lead at Mild and Severe, widening without ViOCRVQA.
+Document-only diacritic stripping from Clean P2b text cuts BGE-M3 NDCG@5 by 35.74 points (an upper-bound penalty 4.4$\times$ the Severe drop); OCR text corruption costs 5.8--6.1 extra ANLS points during generation.
+Z-score fusion (F-Z) achieves the highest Vietnamese means across all levels (78.91\% to 74.10\% NDCG@5; 45.31\% to 33.51\% ANLS), and sharpness-adaptive RRF scores significantly below Min-Max ($p_{\text{holm}}\le 0.0112$).
+
+\begin{credits}
+% \subsubsection{\ackname} Add funding grants or acknowledgments here if applicable.
+
+\subsubsection{\discintname}
+The authors have no competing interests to declare that are relevant to the content of this article.
+\end{credits}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

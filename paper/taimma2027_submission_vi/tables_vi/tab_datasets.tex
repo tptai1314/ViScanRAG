@@ -1,0 +1,20 @@
+% Bản dịch 1-1 từ paper/tables/tab_datasets.tex
+\begin{table}[t]
+\centering
+\caption{Thống kê bộ chuẩn ViScanRAG (\texttt{seed=42}). Mỗi truy vấn ánh xạ tới đúng một ảnh đích (gold) trong tập dữ liệu của nó. $^{\dagger}$Toàn bộ 150 truy vấn ViOCRVQA được khử ngữ cảnh bằng nhan đề bìa sách. Các truy vấn đối chứng tiếng Anh không có đáp án chuẩn trong ViDoRe và chỉ dùng để đối chứng truy hồi.}
+\label{tab:datasets}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Bộ dữ liệu & NN & Ảnh (Đích/Nhiễu) & QA (Dev/Test) & T.vị $W\times H$ & Dài Q & Dài A \\
+\midrule
+ViOCRVQA~\cite{pham2025viocrvqa}$^{\dagger}$ & VI & 300 (150/150) & 150 (45/105) & $600\times600$ & 17.7 & 3.3 \\
+ViInfographicVQA~\cite{vandinh2026viinfographicvqa} & VI & 192 (150/42) & 150 (45/105) & $1269.5\times2133$ & 19.3 & 5.1 \\
+ViTextVQA~\cite{nguyen2025vitextvqa} & VI & 300 (150/150) & 150 (45/105) & $800\times600$ & 10.3 & 4.5 \\
+ViDoRe InfoVQA~\cite{faysse2025colpali,mathew2022infographicvqa} & EN & 300 (150/150) & 150 (45/105) & $960\times2133.5$ & 11.5 & -- \\
+\midrule
+\textbf{Tổng cộng} & -- & \textbf{1,092} (600/492) & \textbf{600} (180/420) & -- & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}

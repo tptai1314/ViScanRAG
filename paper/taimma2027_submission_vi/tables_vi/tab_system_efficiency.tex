@@ -1,0 +1,23 @@
+% Bản dịch 1-1 từ paper/tables/tab_system_efficiency.tex
+\begin{table}[t]
+\centering
+\caption{Hiệu năng hệ thống trên một GPU 12\,GB đơn lẻ (NVIDIA RTX 5070 Ti Laptop) với bộ sinh cục bộ Qwen2.5-VL-3B 4-bit (chi phí API \$0). Độ trễ truy hồi phản ánh tìm kiếm vét cạn trên từng tập dữ liệu ($\le 300$ trang). Độ trễ sinh tính trung bình trên các lượt chạy Test tiếng Việt ngữ cảnh nguyên bản qua Clean, Mild và Severe. $^{\dagger}$Ước lượng cộng gộp từ P2b + P3 cộng thêm 0.5\,ms chi phí hợp nhất.}
+\label{tab:system_efficiency}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Nhánh & Chỉ mục (s/ảnh) & Truy hồi (ms) & VRAM (MB) & Sinh VI (ms) \\
+\midrule
+P1 (PaddleOCR) & 4.24 & 2.4 & -- & 500.5 \\
+P2a (Docling/RapidOCR) & 1.75 & 2.4 & -- & -- \\
+P2b (Qwen2.5-VL OCR) & 2.62 & 2.3 & -- & 471.8 \\
+\midrule
+P3 (ColQwen2.5) & 0.38 & 12.8 & 2,956 & 1,094.6 \\
+\midrule
+F-Z (CombSUM Z-score)$^{\dagger}$ & 3.00 & 15.6 & 2,956 & 1,103.7 \\
+RRF-Fixed$^{\dagger}$ & 3.00 & 15.6 & 2,956 & -- \\
+RRF-Adaptive$^{\dagger}$ & 3.00 & 15.6 & 2,956 & 1,136.4 \\
+\bottomrule
+\end{tabular}
+\end{table}

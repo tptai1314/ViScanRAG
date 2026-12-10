@@ -1,0 +1,29 @@
+% Bản dịch 1-1 từ paper/tables/tab_en_vs_vi.tex
+\begin{table}[t]
+\centering
+\caption{So sánh đồ họa thông tin tương đồng miền (\texttt{NDCG@5}, \%): ViInfographicVQA (VI, 192 trang, $n=105$) so với ViDoRe InfoVQA (EN, 300 trang, $n=105$). Tương tác $\Delta_{\text{int}} = \text{drop}_{\text{VI}} - \text{drop}_{\text{EN}}$ (đpt) và trị số $p$ bootstrap hai phía (5,000 lần lấy mẫu lại); không có tương tác nào đạt $p < 0.05$.}
+\label{tab:en_vs_vi}
+\scriptsize
+\setlength{\tabcolsep}{2.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{ViInfographicVQA (VI)}} & \multicolumn{3}{c}{\textbf{ViDoRe InfoVQA (EN)}} & \multicolumn{2}{c}{\textbf{Tương tác}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+Nhánh & Clean & Severe & $\Delta$ t.đối & Clean & Severe & $\Delta$ t.đối & $\Delta_{\text{int}}$ (đpt) & $p$ \\
+\midrule
+P1 (PaddleOCR) & 65.05 & 63.47 & $-2.4\%$ & 81.54 & 71.54 & $-12.3\%$ & $-8.40$ & 0.054 \\
+P2a (Docling/RapidOCR) & 58.45 & 58.96 & $+0.9\%$ & 70.52 & 62.45 & $-11.4\%$ & $-8.58$ & 0.084 \\
+P2b (Qwen2.5-VL OCR) & 71.83 & 69.13 & $-3.8\%$ & 66.90 & 70.05 & $+4.7\%$ & $+5.86$ & 0.110 \\
+\midrule
+P3 (ColQwen2.5) & 77.54 & 74.39 & $-4.1\%$ & 93.31 & 92.56 & $-0.8\%$ & $+2.40$ & 0.374 \\
+\midrule
+F-MM (CombSUM Min-Max) & 77.18 & 73.24 & $-5.1\%$ & 87.67 & 86.16 & $-1.7\%$ & -- & -- \\
+F-Z (CombSUM Z-score) & 76.98 & 73.49 & $-4.5\%$ & 90.62 & 87.05 & $-3.9\%$ & -- & -- \\
+RRF-Fixed & 78.31 & 75.23 & $-3.9\%$ & 91.91 & 86.03 & $-6.4\%$ & $-2.81$ & 0.396 \\
+RRF-Oracle & 78.31 & 75.23 & $-3.9\%$ & 91.91 & 86.03 & $-6.4\%$ & -- & -- \\
+RRF-Adaptive & 76.12 & 73.99 & $-2.8\%$ & 85.45 & 81.62 & $-4.5\%$ & $-1.70$ & 0.646 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

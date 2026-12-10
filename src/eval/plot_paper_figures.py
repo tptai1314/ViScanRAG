@@ -1,18 +1,21 @@
-"""Generate publication-ready figures (300 DPI PNG + PDF vector) for ViScanRAG paper.
+"""Generate Springer LNCS publication-ready figures (300 DPI PNG + PDF vector).
 
-Generates from `results/*.csv`:
+Sized cleanly for the 12.2 cm LNCS text width with colorblind-safe styling and
+consistent module names matching paper/tables/*.tex.
+
+Generates under out_dir (default: paper/figures & results/figures):
   - fig2_degradation_curves.{pdf,png}:
-      (a) Vietnamese NDCG@5 across Clean -> Mild -> Severe for P1-P4
-      (b) Relative degradation drop (%) Clean -> Severe: Vietnamese vs. English Control
+      (a) Vietnamese Test NDCG@5 (n=315) across Clean -> Mild -> Severe
+      (b) Domain-matched infographic relative change (%) Clean -> Severe: VI vs. EN
   - fig3_domain_and_ablation.{pdf,png}:
-      (a) Per-domain NDCG@5 (ViOCRVQA, ViInfographicVQA, ViTextVQA) at Clean vs. Severe
-      (b) Weighted RRF ablation curve over w in [0.2, 0.7] for P2+P3 vs. P1+P3
+      (a) Per-domain Severe NDCG@5 (ViOCRVQA, ViInfoVQA, ViTextVQA, Orig. VI n=210)
+      (b) Weighted RRF Dev tuning curves over w_OCR in [0.1, 0.8] (P2b + P3, k=60)
   - fig4_der_and_tradeoff.{pdf,png}:
-      (a) Vietnamese Diacritic Error Rate (DER) under Mild & Severe by domain (P1 vs. P2)
-      (b) Accuracy (VI Severe NDCG@5) vs. Retrieval Latency trade-off across P1-P4
+      (a) Vietnamese OCR Diacritic Error Rate (DER) at Mild & Severe by domain
+      (b) Accuracy (VI Severe NDCG@5) vs. Retrieval Latency (bubble = indexing s/img)
 
 Usage:
-    python -m src.eval.plot_paper_figures --results-dir results --out-dir results/figures
+    python -m src.eval.plot_paper_figures --results-dir results --out-dir paper/figures
 """
 
 from __future__ import annotations
@@ -28,24 +31,25 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-# Publication styling (colorblind-safe Okabe-Ito inspired palette)
 PIPELINE_STYLE = {
-    "p1": {"label": "P1: PaddleOCR + BGE-M3", "color": "#D55E00", "marker": "o", "ls": "--"},
-    "p2": {"label": "P2a: Docling + BGE-M3", "color": "#0072B2", "marker": "s", "ls": "-."},
-    "p2b": {"label": "P2b: Qwen2.5-VL OCR + BGE-M3", "color": "#E69F00", "marker": "v", "ls": "-."},
-    "p3": {"label": "P3: ColQwen2.5 (4-bit)", "color": "#009E73", "marker": "^", "ls": ":"},
-    "p4": {"label": "P4: Weighted RRF", "color": "#4B0082", "marker": "D", "ls": "-"},
-    "p4_adaptive": {"label": "P4-Adaptive: Quality-Aware RRF", "color": "#8E44AD", "marker": "P", "ls": "-"},
+    "p1": {"label": "P1 (PaddleOCR)", "short": "P1", "color": "#D55E00", "marker": "o", "ls": "--"},
+    "p2": {"label": "P2a (Docling/RapidOCR)", "short": "P2a", "color": "#56B4E9", "marker": "s", "ls": "-."},
+    "p2b": {"label": "P2b (Qwen2.5-VL OCR)", "short": "P2b", "color": "#E69F00", "marker": "v", "ls": "-."},
+    "p3": {"label": "P3 (ColQwen2.5)", "short": "P3", "color": "#009E73", "marker": "^", "ls": ":"},
+    "combsum_zscore": {"label": "F-Z (CombSUM Z-score)", "short": "F-Z", "color": "#004488", "marker": "*", "ls": "-"},
+    "p4": {"label": "RRF-Fixed", "short": "RRF-Fix", "color": "#882255", "marker": "D", "ls": "-"},
+    "p4_adaptive": {"label": "RRF-Adaptive", "short": "RRF-Adp", "color": "#AA4499", "marker": "P", "ls": "--"},
 }
 
 plt.rcParams.update(
     {
-        "font.size": 10,
-        "axes.titlesize": 11,
-        "axes.labelsize": 10,
-        "legend.fontsize": 8.8,
-        "xtick.labelsize": 9.2,
-        "ytick.labelsize": 9.2,
+        "font.family": "DejaVu Sans",
+        "font.size": 8.8,
+        "axes.titlesize": 9.4,
+        "axes.labelsize": 8.6,
+        "legend.fontsize": 7.1,
+        "xtick.labelsize": 7.8,
+        "ytick.labelsize": 8.0,
         "axes.spines.top": False,
         "axes.spines.right": False,
     }
@@ -59,31 +63,32 @@ def _read_csv(path: Path) -> list[dict[str, Any]]:
         return list(csv.DictReader(f))
 
 
-def _save_both(fig: Any, out_dir: Path, stem: str) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir / f"{stem}.png", dpi=300, bbox_inches="tight")
-    fig.savefig(out_dir / f"{stem}.pdf", bbox_inches="tight")
+def _save_both(fig: Any, out_dirs: list[Path], stem: str) -> None:
+    for d in out_dirs:
+        d.mkdir(parents=True, exist_ok=True)
+        fig.savefig(d / f"{stem}.png", dpi=300, bbox_inches="tight", pad_inches=0.05)
+        fig.savefig(d / f"{stem}.pdf", bbox_inches="tight", pad_inches=0.05)
+        print(f"[DONE] Saved {d / stem}.{{png,pdf}}")
     plt.close(fig)
-    print(f"[DONE] Saved {out_dir / stem}.{{png,pdf}}")
 
 
-def plot_fig2_degradation(results_dir: Path, out_dir: Path) -> None:
+def plot_fig2_degradation(results_dir: Path, out_dirs: list[Path]) -> None:
     ret_rows = _read_csv(results_dir / "retrieval_summary.csv")
     slope_rows = _read_csv(results_dir / "en_vs_vi_slope.csv")
     if not ret_rows:
-        print("[SKIP] fig2: missing retrieval_summary.csv")
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.3), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
 
-    # Panel (a): VI Clean -> Mild -> Severe curve
+    # Panel (a): VI Test NDCG@5 across Clean -> Mild -> Severe
     levels = ["clean", "mild", "severe"]
     x_pos = np.arange(len(levels))
     by_pipe: dict[str, dict[str, float]] = defaultdict(dict)
     for r in ret_rows:
-        by_pipe[r["pipeline"]][r["level"]] = float(r["vi_ndcg@5"])
+        by_pipe[r["pipeline"]][r["level"]] = float(r["vi_ndcg@5"]) * 100.0
 
-    for p in ("p1", "p2", "p2b", "p3", "p4", "p4_adaptive"):
+    plot_order = ("p1", "p2", "p2b", "p3", "combsum_zscore", "p4", "p4_adaptive")
+    for p in plot_order:
         if p not in by_pipe:
             continue
         ys = [by_pipe[p].get(l, np.nan) for l in levels]
@@ -95,171 +100,226 @@ def plot_fig2_degradation(results_dir: Path, out_dir: Path) -> None:
             color=st["color"],
             marker=st["marker"],
             linestyle=st["ls"],
-            linewidth=2.2 if p == "p4" else 1.8,
-            markersize=6.5,
+            linewidth=2.1 if p == "combsum_zscore" else 1.5,
+            markersize=6.8 if p == "combsum_zscore" else 5.2,
+            zorder=5 if p == "combsum_zscore" else 3,
         )
     ax1.set_xticks(x_pos)
-    ax1.set_xticklabels(["Clean\n(200 DPI)", "Mild\n(135 DPI, ±3°)", "Severe\n(80 DPI, Blur+Noise)"])
-    ax1.set_ylabel("Vietnamese NDCG@5")
-    ax1.set_ylim(0.0, 1.05)
-    ax1.set_title("(a) Vietnamese Retrieval Robustness Across Scan Noise", fontweight="bold")
+    ax1.set_xticklabels(["Clean\n(1.00x)", "Mild\n(0.675x, ±3°)", "Severe\n(0.40x, blur+noise)"])
+    ax1.set_ylabel("Vietnamese Test NDCG@5 (%)")
+    ax1.set_ylim(20, 88)
+    ax1.set_title("(a) VI Retrieval Across Capture Degradation", fontweight="bold")
     ax1.grid(axis="y", linestyle="--", alpha=0.35)
-    ax1.legend(loc="lower left", frameon=True, framealpha=0.9)
+    ax1.legend(
+        loc="center left",
+        bbox_to_anchor=(0.01, 0.50),
+        frameon=True,
+        framealpha=0.94,
+        ncol=2,
+        fontsize=6.4,
+        columnspacing=0.7,
+        handlelength=1.6,
+        borderpad=0.3,
+        labelspacing=0.22,
+    )
 
-    # Panel (b): Relative drop (%) EN vs VI (Clean -> Severe)
+    # Panel (b): Domain-matched Infographic Relative Change (%) Clean -> Severe
     if slope_rows:
-        pipes = [r["pipeline"] for r in slope_rows if r["pipeline"] in PIPELINE_STYLE]
-        vi_drops = [float(r["vi_rel_drop_pct"]) for r in slope_rows if r["pipeline"] in PIPELINE_STYLE]
-        en_drops = [float(r["en_rel_drop_pct"]) for r in slope_rows if r["pipeline"] in PIPELINE_STYLE]
+        by_s = {r["pipeline"]: r for r in slope_rows}
+        pipes = [p for p in plot_order if p in by_s]
+        vi_chg = [-float(by_s[p]["vi_rel_drop_pct"]) for p in pipes]
+        en_chg = [-float(by_s[p]["en_rel_drop_pct"]) for p in pipes]
         bx = np.arange(len(pipes))
-        w = 0.34
-        b1 = ax2.bar(bx - w / 2, vi_drops, width=w, label="Vietnamese (3 benchmarks)", color="#C0392B", alpha=0.88)
-        b2 = ax2.bar(bx + w / 2, en_drops, width=w, label="English Control (ViDoRe)", color="#2980B9", alpha=0.88)
+        w = 0.36
+        b1 = ax2.bar(bx - w / 2, vi_chg, width=w, label="ViInfographicVQA (VI, 192p)", color="#C0392B", alpha=0.88)
+        b2 = ax2.bar(bx + w / 2, en_chg, width=w, label="ViDoRe InfoVQA (EN, 300p)", color="#2980B9", alpha=0.88)
+        ax2.axhline(0.0, color="#333333", linewidth=0.8)
         for bars in (b1, b2):
             for bar in bars:
                 h = bar.get_height()
+                va = "bottom" if h >= 0 else "top"
+                dy = 2 if h >= 0 else -2
                 ax2.annotate(
-                    f"{h:.1f}%",
+                    f"{h:+.1f}",
                     xy=(bar.get_x() + bar.get_width() / 2, h),
-                    xytext=(0, 3),
+                    xytext=(0, dy),
                     textcoords="offset points",
                     ha="center",
-                    va="bottom",
-                    fontsize=8.2,
+                    va=va,
+                    fontsize=6.4,
                 )
         ax2.set_xticks(bx)
-        ax2.set_xticklabels([p.upper() for p in pipes])
-        ax2.set_ylabel("Relative NDCG@5 Drop (%, Clean → Severe)")
-        ax2.set_title("(b) Language Sensitivity: VI vs. EN Degradation Drop", fontweight="bold")
+        ax2.set_xticklabels([PIPELINE_STYLE[p]["short"] for p in pipes], rotation=18, ha="right")
+        ax2.set_ylabel("Relative NDCG@5 Change (%)")
+        ax2.set_ylim(-15.5, 8.0)
+        ax2.set_title("(b) Matched Infographic Shift (Clean → Severe)", fontweight="bold")
         ax2.grid(axis="y", linestyle="--", alpha=0.35)
-        ax2.legend(loc="upper right", frameon=True, framealpha=0.9)
-    else:
-        ax2.text(0.5, 0.5, "Run analyze_results.py for EN vs VI slopes", ha="center", va="center")
+        ax2.legend(loc="lower right", frameon=True, framealpha=0.92, borderpad=0.35)
 
-    fig.tight_layout()
-    _save_both(fig, out_dir, "fig2_degradation_curves")
+    fig.tight_layout(w_pad=1.6)
+    _save_both(fig, out_dirs, "fig2_degradation_curves")
 
 
-def plot_fig3_domain_and_ablation(results_dir: Path, out_dir: Path) -> None:
+def plot_fig3_domain_and_ablation(results_dir: Path, out_dirs: list[Path]) -> None:
     dom_rows = _read_csv(results_dir / "ablation_by_domain.csv")
-    abl_rows = _read_csv(results_dir / "rrf_ablation_dev.csv") or _read_csv(results_dir / "rrf_ablation.csv")
+    abl_rows = _read_csv(results_dir / "rrf_ablation_dev.csv")
     if not dom_rows and not abl_rows:
-        print("[SKIP] fig3: missing domain/ablation CSVs")
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.5, 4.3), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
 
-    # Panel (a): Severe NDCG@5 per Vietnamese domain
+    # Panel (a): Severe NDCG@5 per VI domain + Orig. VI (n=210)
     if dom_rows:
-        domains = [
-            ("viocrvqa", "ViOCRVQA\n(Typography)"),
-            ("viinfographicvqa", "ViInfographicVQA\n(Charts/Layout)"),
-            ("vitextvqa", "ViTextVQA\n(Scene Text)"),
-        ]
-        lookup: dict[tuple[str, str, str], float] = {}
-        for r in dom_rows:
-            lookup[(r["pipeline"], r["level"], r["dataset"])] = float(r["ndcg@5"])
+        lookup: dict[tuple[str, str, str], float] = {
+            (r["pipeline"], r["level"], r["dataset"]): float(r["ndcg@5"]) * 100.0
+            for r in dom_rows
+        }
+        pipes = [p for p in ("p1", "p2", "p2b", "p3", "combsum_zscore", "p4", "p4_adaptive")
+                 if (p, "severe", "viocrvqa") in lookup]
+        for p in pipes:
+            lookup[(p, "severe", "orig_vi_210")] = (
+                lookup[(p, "severe", "viinfographicvqa")] + lookup[(p, "severe", "vitextvqa")]
+            ) / 2.0
 
+        domains = [
+            ("viocrvqa", "ViOCRVQA\n(Covers)"),
+            ("viinfographicvqa", "ViInfoVQA\n(Charts)"),
+            ("vitextvqa", "ViTextVQA\n(Scene)"),
+            ("orig_vi_210", "Orig. VI\n(n=210)"),
+        ]
         x = np.arange(len(domains))
-        pipes = [p for p in ("p1", "p2", "p2b", "p3", "p4", "p4_adaptive") if any((p, "severe", d) in lookup for d, _ in domains)]
-        w = 0.78 / max(1, len(pipes))
+        w = 0.80 / len(pipes)
         for i, p in enumerate(pipes):
-            vals = [lookup.get((p, "severe", d_key), 0.0) for d_key, _ in domains]
+            vals = [lookup.get((p, "severe", dk), 0.0) for dk, _ in domains]
             st = PIPELINE_STYLE[p]
             offset = (i - (len(pipes) - 1) / 2.0) * w
             ax1.bar(
                 x + offset,
                 vals,
                 width=w,
-                label=st["label"],
+                label=st["short"],
                 color=st["color"],
-                alpha=0.9,
+                alpha=0.92,
+                edgecolor="black" if p == "combsum_zscore" else "none",
+                linewidth=0.5 if p == "combsum_zscore" else 0.0,
             )
         ax1.set_xticks(x)
         ax1.set_xticklabels([lbl for _, lbl in domains])
-        ax1.set_ylabel("NDCG@5 under Severe Noise (Test)")
-        ax1.set_ylim(0.0, 1.05)
-        ax1.set_title("(a) Domain-Specific Performance (Severe Level)", fontweight="bold")
+        ax1.set_ylabel("Severe Test NDCG@5 (%)")
+        ax1.set_ylim(0, 102)
+        ax1.set_title("(a) Per-Domain Severe NDCG@5 & Orig. VI Check", fontweight="bold")
         ax1.grid(axis="y", linestyle="--", alpha=0.35)
-        ax1.legend(loc="upper right", fontsize=7.6, frameon=True)
+        ax1.legend(loc="upper right", ncol=2, frameon=True, framealpha=0.92, fontsize=6.7, borderpad=0.3)
 
-    # Panel (b): RRF weight ablation (Dev split)
+    # Panel (b): RRF weight ablation on Dev split
     if abl_rows:
-        by_series: dict[tuple[str, str], list[tuple[float, float]]] = defaultdict(list)
+        by_lvl: dict[str, list[tuple[float, float]]] = defaultdict(list)
+        by_w: dict[float, list[float]] = defaultdict(list)
         for r in abl_rows:
-            val = float(r.get("dev_vi_ndcg5", r.get("vi_ndcg@5", 0.0)))
-            by_series[(r["pair"], r["level"])].append((float(r["weight_ocr"]), val))
-        palette = [("#1B4F72", "-", "o"), ("#2E86C1", "--", "s"), ("#6C3483", "-", "D"), ("#CA6F1E", ":", "^")]
-        for idx, ((pair, lvl), pts) in enumerate(sorted(by_series.items())):
-            pts = sorted(pts)
-            if not pts:
-                continue
-            ws, ys = zip(*pts)
-            col, ls, mk = palette[idx % len(palette)]
-            ax2.plot(ws, ys, label=f"{pair.upper()} ({lvl})", color=col, linestyle=ls, marker=mk, linewidth=2.0, markersize=6)
-        ax2.set_xlabel("OCR Branch Weight $w$ in Weighted RRF")
-        ax2.set_ylabel("Dev Vietnamese NDCG@5")
-        ax2.set_ylim(0.0, 1.05)
-        ax2.set_title("(b) Weighted RRF Tuning Curve on Dev ($k=60$)", fontweight="bold")
+            w_val = float(r["weight_ocr"])
+            sc = float(r["dev_vi_ndcg5"]) * 100.0
+            by_lvl[r["level"]].append((w_val, sc))
+            by_w[w_val].append(sc)
+
+        lvl_styles = [
+            ("clean", "Clean (Dev)", "#2C7A7B", "--", "o"),
+            ("mild", "Mild (Dev)", "#D69E2E", "-.", "s"),
+            ("severe", "Severe (Dev)", "#C53030", ":", "^"),
+        ]
+        for lvl, lbl, col, ls, mk in lvl_styles:
+            if lvl in by_lvl:
+                pts = sorted(by_lvl[lvl])
+                ws, ys = zip(*pts)
+                ax2.plot(ws, ys, label=lbl, color=col, linestyle=ls, marker=mk, linewidth=1.4, markersize=4.6)
+
+        mean_pts = sorted((w_val, sum(v) / len(v)) for w_val, v in by_w.items())
+        mws, mys = zip(*mean_pts)
+        ax2.plot(mws, mys, label="Mean (3 levels)", color="#1A202C", linestyle="-", marker="D", linewidth=2.0, markersize=5.2, zorder=5)
+        ax2.axvline(0.1, color="#004488", linestyle=":", linewidth=1.0, alpha=0.75)
+        ax2.annotate(
+            "Selected $w=0.1$\n(mean 71.91%)",
+            xy=(0.1, mys[0]),
+            xytext=(0.26, 75.0),
+            fontsize=6.9,
+            color="#004488",
+            arrowprops=dict(arrowstyle="->", color="#004488", lw=0.9),
+        )
+        ax2.set_xlabel("OCR Branch Weight $w_{\\mathrm{OCR}}$ in Weighted RRF")
+        ax2.set_ylabel("Dev Vietnamese NDCG@5 (%)")
+        ax2.set_ylim(63, 77.6)
+        ax2.set_xlim(0.06, 0.84)
+        ax2.set_title("(b) Weighted RRF Dev Tuning Curve (P2b + P3, k=60)", fontweight="bold")
         ax2.grid(True, linestyle="--", alpha=0.35)
-        ax2.legend(loc="lower right", frameon=True)
+        ax2.legend(loc="lower left", frameon=True, framealpha=0.92)
 
-    fig.tight_layout()
-    _save_both(fig, out_dir, "fig3_domain_and_ablation")
+    fig.tight_layout(w_pad=1.6)
+    _save_both(fig, out_dirs, "fig3_domain_and_ablation")
 
 
-def plot_fig4_der_and_tradeoff(results_dir: Path, out_dir: Path) -> None:
+def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
     der_p1 = _read_csv(results_dir / "der_p1_summary.csv")
     der_p2 = _read_csv(results_dir / "der_p2_summary.csv")
     der_p2b = _read_csv(results_dir / "der_p2b_summary.csv")
     sys_rows = _read_csv(results_dir / "system_cost_latency.csv")
     ret_rows = _read_csv(results_dir / "retrieval_summary.csv")
     if not (der_p1 or der_p2 or der_p2b) and not sys_rows:
-        print("[SKIP] fig4: missing DER and system cost CSVs")
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 4.3), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
 
-    # Panel (a): Vietnamese DER (P1 vs P2a vs P2b on Mild & Severe)
+    # Panel (a): DER across Mild & Severe by domain
     if der_p1 or der_p2 or der_p2b:
         scopes = ["viocrvqa", "viinfographicvqa", "vitextvqa", "all_vi"]
         scope_labels = ["ViOCRVQA", "ViInfoVQA", "ViTextVQA", "All VI"]
-        d_map: dict[tuple[str, str, str], float] = {}
-        for r in der_p1 + der_p2 + der_p2b:
-            d_map[(r["pipeline"], r["level"], r["scope"])] = float(r["mean_der"]) * 100.0
-
+        d_map: dict[tuple[str, str, str], float] = {
+            (r["pipeline"], r["level"], r["scope"]): float(r["mean_der"]) * 100.0
+            for r in der_p1 + der_p2 + der_p2b
+        }
         x = np.arange(len(scopes))
         series = [
             ("p1_paddleocr", "mild", "P1 Mild", "#F39C12"),
             ("p1_paddleocr", "severe", "P1 Severe", "#C0392B"),
-            ("p2_docling", "mild", "P2a Mild", "#5DADE2"),
+            ("p2_docling", "mild", "P2a Mild", "#7FB3D5"),
             ("p2_docling", "severe", "P2a Severe", "#1F618D"),
-            ("p2b_vlm_ocr", "severe", "P2b Severe", "#27AE60"),
+            ("p2b_vlm_ocr", "mild", "P2b Mild", "#7DCEA0"),
+            ("p2b_vlm_ocr", "severe", "P2b Severe", "#1E8449"),
         ]
-        active_series = [s for s in series if any(d_map.get((s[0], s[1], sc), 0.0) > 0 for sc in scopes)]
-        w = 0.78 / max(1, len(active_series))
-        for idx, (pl, lv, lbl, col) in enumerate(active_series):
+        w = 0.80 / len(series)
+        for idx, (pl, lv, lbl, col) in enumerate(series):
             vals = [d_map.get((pl, lv, s), 0.0) for s in scopes]
-            offset = (idx - (len(active_series) - 1) / 2.0) * w
-            ax1.bar(x + offset, vals, width=w, label=lbl, color=col, alpha=0.9)
+            offset = (idx - (len(series) - 1) / 2.0) * w
+            ax1.bar(x + offset, vals, width=w, label=lbl, color=col, alpha=0.92)
         ax1.set_xticks(x)
         ax1.set_xticklabels(scope_labels)
         ax1.set_ylabel("Diacritic Error Rate — DER (%)")
-        ax1.set_title("(a) Vietnamese OCR Diacritic Loss Under Degradation", fontweight="bold")
+        ax1.set_ylim(0, 31.5)
+        ax1.set_title("(a) OCR Diacritic Stability vs. Clean Output", fontweight="bold")
         ax1.grid(axis="y", linestyle="--", alpha=0.35)
-        ax1.legend(loc="upper left", frameon=True)
+        ax1.legend(loc="upper center", ncol=3, frameon=True, framealpha=0.94, fontsize=6.4, borderpad=0.3, columnspacing=0.8)
 
-    # Panel (b): Accuracy vs Latency trade-off
+    # Panel (b): Accuracy vs Retrieval Latency trade-off (including F-Z)
     if sys_rows and ret_rows:
         sev_ndcg = {
-            r["pipeline"]: float(r["vi_ndcg@5"])
+            r["pipeline"]: float(r["vi_ndcg@5"]) * 100.0
             for r in ret_rows
             if r["level"] == "severe"
         }
-        for r in sys_rows:
-            p = r["pipeline"]
-            if p not in sev_ndcg or p not in PIPELINE_STYLE:
+        by_sys = {r["pipeline"]: dict(r) for r in sys_rows}
+        if "combsum_zscore" not in by_sys and "p4" in by_sys:
+            by_sys["combsum_zscore"] = dict(by_sys["p4"])
+            by_sys["combsum_zscore"]["pipeline"] = "combsum_zscore"
+
+        # Main scatter: exact measured coordinates (no artificial jitter)
+        main_offsets = {
+            "p1": (9, 4),
+            "p2": (9, -8),
+            "p2b": (8, 4),
+        }
+        plot_pipes = ("p1", "p2", "p2b", "p3", "combsum_zscore", "p4", "p4_adaptive")
+        for p in plot_pipes:
+            if p not in sev_ndcg or p not in by_sys:
                 continue
+            r = by_sys[p]
             lat = float(r["retrieval_latency_ms"])
             acc = sev_ndcg[p]
             idx_s = float(r["indexing_sec_per_image"])
@@ -267,44 +327,116 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dir: Path) -> None:
             ax2.scatter(
                 lat,
                 acc,
-                s=max(80, idx_s * 120),
+                s=max(42, idx_s * 38),
                 color=st["color"],
                 marker=st["marker"],
-                label=f"{st['label']} ({idx_s:.2f}s/img)",
+                label=f"{st['short']} ({idx_s:.2f} s/img)",
                 edgecolors="black",
-                linewidths=0.7,
-                zorder=4,
+                linewidths=0.55,
+                zorder=5 if p == "combsum_zscore" else 4,
             )
-            ax2.annotate(
-                p.upper(),
-                xy=(lat, acc),
-                xytext=(6, 4),
-                textcoords="offset points",
-                fontweight="bold",
-                fontsize=9,
-            )
-        ax2.set_xlabel("Mean Query Retrieval Latency (ms / query)")
-        ax2.set_ylabel("Vietnamese Severe NDCG@5")
-        ax2.set_ylim(0.0, 1.05)
-        ax2.set_title("(b) Accuracy–Latency Trade-Off (Bubble Size = Indexing s/img)", fontweight="bold")
-        ax2.grid(True, linestyle="--", alpha=0.35)
-        ax2.legend(loc="lower right", fontsize=8.0, frameon=True)
+            if p in main_offsets:
+                ox, oy = main_offsets[p]
+                ax2.annotate(
+                    st["short"],
+                    xy=(lat, acc),
+                    xytext=(ox, oy),
+                    textcoords="offset points",
+                    fontweight="bold",
+                    fontsize=7.2,
+                    color=st["color"],
+                )
 
-    fig.tight_layout()
-    _save_both(fig, out_dir, "fig4_der_and_tradeoff")
+        # Clean zoomed inset for the top-right cluster (P3, F-Z, RRF-Fix, RRF-Adp)
+        ax_ins = ax2.inset_axes([0.23, 0.44, 0.41, 0.48])
+        ins_offsets = {
+            "p3": (4, 11),
+            "combsum_zscore": (-9, 0),
+            "p4": (-9, 0),
+            "p4_adaptive": (-9, 0),
+        }
+        for p in ("p3", "combsum_zscore", "p4", "p4_adaptive"):
+            if p not in sev_ndcg or p not in by_sys:
+                continue
+            r = by_sys[p]
+            lat = float(r["retrieval_latency_ms"])
+            acc = sev_ndcg[p]
+            idx_s = float(r["indexing_sec_per_image"])
+            st = PIPELINE_STYLE[p]
+            ax_ins.scatter(
+                lat,
+                acc,
+                s=max(36, idx_s * 26),
+                color=st["color"],
+                marker=st["marker"],
+                edgecolors="black",
+                linewidths=0.55,
+                zorder=5 if p == "combsum_zscore" else 4,
+            )
+            ox, oy = ins_offsets[p]
+            ha_val = "center" if p == "p3" else "right"
+            ax_ins.annotate(
+                f"{st['short']} ({acc:.2f})",
+                xy=(lat, acc),
+                xytext=(ox, oy),
+                textcoords="offset points",
+                ha=ha_val,
+                va="center",
+                fontweight="bold",
+                fontsize=5.6,
+                color=st["color"],
+            )
+        ax_ins.set_xlim(11.7, 16.3)
+        ax_ins.set_ylim(68.9, 75.5)
+        ax_ins.set_xticks([12.8, 15.6])
+        ax_ins.set_yticks([70, 72, 74])
+        ax_ins.tick_params(labelsize=5.7, pad=1.5)
+        ax_ins.grid(True, linestyle="--", alpha=0.35)
+        ax_ins.set_facecolor("#FAFBFD")
+        ax_ins.set_title("Zoom: P3 & Fusion", fontsize=6.2, fontweight="bold", pad=2, color="#334E68")
+        for sp in ax_ins.spines.values():
+            sp.set_visible(True)
+            sp.set_edgecolor("#475569")
+            sp.set_linewidth(0.75)
+
+        # Draw dashed zoom box on main plot and clean connector arrow from inset to box
+        from matplotlib.patches import Rectangle
+        rect = Rectangle((12.2, 68.4), 4.4, 7.5, linewidth=0.8, edgecolor="#475569", facecolor="none", linestyle="--", zorder=3)
+        ax2.add_patch(rect)
+        ax2.annotate(
+            "",
+            xy=(12.2, 72.1),
+            xytext=(11.6, 72.1),
+            arrowprops=dict(arrowstyle="->", color="#475569", lw=0.8, ls="--"),
+        )
+
+        ax2.set_xlabel("Mean Query Retrieval Latency (ms / query)")
+        ax2.set_ylabel("Vietnamese Severe NDCG@5 (%)")
+        ax2.set_xlim(0.5, 17.8)
+        ax2.set_ylim(20, 84)
+        ax2.set_title("(b) Severe Accuracy vs. Latency (Size = Index s/img)", fontweight="bold")
+        ax2.grid(True, linestyle="--", alpha=0.35)
+        ax2.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=6.0, borderpad=0.3, markerscale=0.65, labelspacing=0.3)
+
+    fig.tight_layout(w_pad=1.6)
+    _save_both(fig, out_dirs, "fig4_der_and_tradeoff")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Plot ViScanRAG paper figures.")
+    parser = argparse.ArgumentParser(description="Plot ViScanRAG Springer LNCS figures.")
     parser.add_argument("--results-dir", default="results")
-    parser.add_argument("--out-dir", default="results/figures")
+    parser.add_argument("--out-dir", default="paper/taimma2027_submission/figures")
+    parser.add_argument("--mirror-dir", default="results/figures")
     args = parser.parse_args()
 
     res_dir = Path(args.results_dir)
-    out_dir = Path(args.out_dir)
-    plot_fig2_degradation(res_dir, out_dir)
-    plot_fig3_domain_and_ablation(res_dir, out_dir)
-    plot_fig4_der_and_tradeoff(res_dir, out_dir)
+    out_dirs = [Path(args.out_dir), Path("paper/taimma2027_submission_vi/figures")]
+    if args.mirror_dir and Path(args.mirror_dir) != Path(args.out_dir):
+        out_dirs.append(Path(args.mirror_dir))
+
+    plot_fig2_degradation(res_dir, out_dirs)
+    plot_fig3_domain_and_ablation(res_dir, out_dirs)
+    plot_fig4_der_and_tradeoff(res_dir, out_dirs)
 
 
 if __name__ == "__main__":
