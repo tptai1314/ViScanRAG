@@ -37,6 +37,20 @@ from src.pipelines.common import (
 )
 
 
+def load_colqwen25_processor(model_name: str) -> Any:
+    """Load ColQwen2.5 processor safely with transformers>=4.57 (bypasses NoneType jinja bug)."""
+    from colpali_engine.models import ColQwen2_5_Processor
+    from huggingface_hub import snapshot_download
+
+    try:
+        return ColQwen2_5_Processor.from_pretrained(model_name)
+    except TypeError:
+        local_dir = snapshot_download(
+            model_name, ignore_patterns=["*.safetensors", "*.bin", "*.pt", "*.jinja"]
+        )
+        return ColQwen2_5_Processor.from_pretrained(local_dir)
+
+
 def load_colqwen(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
     import torch
     from transformers import BitsAndBytesConfig
@@ -44,7 +58,6 @@ def load_colqwen(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
     is_v25 = "2.5" in model_name or "2_5" in model_name
     if is_v25:
         from colpali_engine.models import ColQwen2_5 as ModelCls
-        from colpali_engine.models import ColQwen2_5_Processor as ProcCls
     else:
         from colpali_engine.models import ColQwen2 as ModelCls
         from colpali_engine.models import ColQwen2Processor as ProcCls
@@ -72,7 +85,7 @@ def load_colqwen(model_name: str, load_in_4bit: bool = True) -> tuple[Any, Any]:
         device_map="auto" if torch.cuda.is_available() else "cpu",
         quantization_config=quant_cfg,
     ).eval()
-    processor = ProcCls.from_pretrained(model_name)
+    processor = load_colqwen25_processor(model_name) if is_v25 else ProcCls.from_pretrained(model_name)
     return model, processor
 
 

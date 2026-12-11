@@ -27,3 +27,6 @@ paper/*.out
 paper/*.bbl
 paper/*.blg
 paper/*.toc
+
+
+data/*
