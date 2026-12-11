@@ -2,7 +2,7 @@
 
 Addresses the concern that traditional PaddleOCR/RapidOCR may be weak on Vietnamese
 diacritics by adding a strong modern Vision-Language OCR transcription branch running
-in 4-bit NF4 (`float16` compute — safe on NVIDIA T4 16GB without `bf16`).
+in 4-bit NF4 (auto-selects `bfloat16` when supported by CUDA, falling back to `float16`).
 
 Caches per-image transcriptions under `artifacts_cache/vlm_ocr_p2b/{level}/{image_id}.json`,
 computes CER/WER/DER vs. Clean, and encodes with `BAAI/bge-m3`.

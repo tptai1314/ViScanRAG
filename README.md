@@ -1,95 +1,87 @@
-# ViScanRAG (v2.0)
+# ViScanRAG
 
 **ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images**  
-*(Mục tiêu: TAIMMA 2027 — Springer CCIS | Benchmark & Phân tích Thực nghiệm)*
+*(Target venue: TAIMMA 2027, Springer LNCS, Full Paper)*
 
-## Giới thiệu Dự án
+## Overview
 
-**ViScanRAG v2.0** là khung thực nghiệm chuẩn hóa sử dụng **100% các bộ dữ liệu có bài báo phản biện đã công bố** (`500 ảnh / 200 QA` mỗi miền, chia cố định `Dev 30% / Test 70%`, `seed=42`, suy giảm ảnh 3 seeds độc lập) nhằm đánh giá công bằng giữa **OCR truyền thống**, **VLM-OCR hiện đại**, **OCR-free thế hệ mới (`ColQwen2.5`)**, **BM25**, và **Training-Free Fusion Suite** trên ảnh chứa chữ tiếng Việt — kèm đối chứng **cùng miền 1-đối-1** với tiếng Anh (`ViInfographicVQA` vs. `ViDoRe InfoVQA`), thí nghiệm nhân quả tước dấu (`Clean-NoDiacritics`), và kiểm chứng trên ảnh chụp điện thoại thật (`MC-OCR 2021`).
+**ViScanRAG** is a reproducible multimodal RAG benchmark built from official test splits of three peer-reviewed Vietnamese VQA datasets and one domain-matched English control. The evaluated release contains **1,092 corpus images** and **600 queries** (`180 Dev / 420 Test`; `315 VI Test / 105 EN Test`, `seed=42`) across **Clean (`1.00x`)**, **Mild (`0.675x`)**, and **Severe (`0.40x`)** synthetic capture degradation.
 
-### Câu hỏi nghiên cứu (Research Questions)
-- **RQ1 (Hiệu năng gốc):** Trên ảnh tài liệu tiếng Việt sạch, OCR-free (`ColQwen2`) có vượt trội hơn OCR-based (`PaddleOCR` / `Docling` + `BGE-M3`) không?
-- **RQ2 (Độ bền dưới nhiễu scan):** Khi chất lượng ảnh giảm từ `Clean` → `Mild` → `Severe`, kiến trúc nào giữ phong độ tốt hơn và khoảng cách hiệu năng thay đổi ra sao (kèm đối chứng với tiếng Anh `ViDoRe`)?
-- **RQ3 (Đặc thù nội dung & tiếng Việt):** Mỗi kiến trúc mạnh/yếu ở miền nào (*Văn bản in/font — ViOCRVQA*, *Biểu đồ/Bố cục — ViInfographicVQA*, *Scene text — ViTextVQA*), và tỷ lệ lỗi do **mất dấu tiếng Việt (`DER`)** chiếm bao nhiêu?
+All experiments in the paper run on a single 12 GB NVIDIA RTX 5070 Ti Laptop GPU using one fixed local 4-bit open-source generator (**Qwen2.5-VL-3B-Instruct**, `$0` API cost).
 
----
-
-## Bộ dữ liệu 100% Công bố (Peer-Reviewed Published Benchmarks)
-
-| Vai trò | Dataset & Bài báo công bố | Nguồn chính thức của tác giả | Quy mô dùng trong ViScanRAG |
-| :--- | :--- | :--- | :--- |
-| **Miền 1: Văn bản & Font in ấn** | **ViOCRVQA** *(Multimedia Systems, Springer 2025 — UIT, `DOI: 10.1007/s00530-025-01696-7`)* | `qhnhynmm/ViOCRVQA-Dataset` / `huyhuy123/ViOCRVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
-| **Miền 2: Biểu đồ, Bảng & Bố cục** | **ViInfographicVQA** *(AAAIW 2026 — AI VIETNAM Lab & NEU, `arXiv:2512.12424`)* | `duytranus/ViInfographicVQA` / `duongtruongbinh/ViInfographicVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
-| **Miền 3: Chữ nền phức tạp** | **ViTextVQA** *(Expert Systems with Applications, Elsevier 2025 — UIT, `DOI: 10.1016/j.eswa.2025.130839`)* | `minhquan6203/ViTextVQA` | 150 ảnh `test` + 60 QA gốc (`Clean → Mild → Severe`) |
-| **Đối chứng tiếng Anh (Control)** | **ViDoRe DocVQA** *(ICLR 2025 / WACV 2021)* | `vidore/docvqa_test_subsampled` | 100 ảnh `test` + 100 QA gốc (`Clean → Severe`) |
-
-*Tổng cộng: **550 ảnh corpus** và **280 câu hỏi QA** (`seed=42`), 100% từ tập `test` của các bộ dữ liệu có bài báo công bố chính thức.*
-
-### 4 Pipelines Thực nghiệm
-- **P1 (Traditional OCR):** `PaddleOCR (vi/en)` + `BGE-M3` + đo lỗi dấu `DER`
-- **P2 (Layout-Aware OCR):** `Docling` (Image → Markdown) + `BGE-M3` + đo lỗi dấu `DER`
-- **P3 (OCR-Free Visual Retrieval):** `ColQwen2` (4-bit NF4 trên T4 16GB)
-- **P4 (Đề xuất — Hybrid):** Weighted RRF (`P2 + P3`) & **P4-Adaptive** (Quality-Aware RRF điều chỉnh trọng số theo độ nét Laplacian)
-- **Generator cố định:** `Gemini 2.5 Flash` (`temperature=0.0`, `top_k_context=3`)
-
-> Xem kế hoạch checklist chi tiết đến khi nộp bài tại [PLAN.md](PLAN.md).
+### Research Questions
+- **RQ1 (Retrieval and Domains):** Across Vietnamese book covers (`ViOCRVQA`), infographics (`ViInfographicVQA`), and scene text (`ViTextVQA`) under Clean, Mild, and Severe noise, how does OCR-free `ColQwen2.5` (`P3`) compare against `PaddleOCR` (`P1`), off-the-shelf `Docling/RapidOCR` (`P2a`), and same-backbone `VLM-OCR` (`P2b`)?
+- **RQ2 (Diacritics and Language Control):** How much retrieval accuracy do OCR pipelines lose under document-side diacritic removal and Diacritic Error Rate (`DER`), and does image degradation hurt Vietnamese infographics more steeply than matched English infographics?
+- **RQ3 (Fusion and QA Propagation):** Under leak-free Dev-to-Test tuning, do score-based (`F-MM`, `F-Z`) or rank-based (`RRF-Fixed`, `RRF-Oracle`, `RRF-Adaptive`) fusion methods outperform single branches, and at Severe noise how much OCR QA error arises during generation versus retrieval?
 
 ---
 
-## Cấu trúc Thư mục
+## Benchmark Datasets (`seed = 42`)
+
+| Domain / Role | Dataset & Publication | Corpus Images (Gold / Distractor) | Queries (`30% Dev / 70% Test`) | Evaluation Scope |
+| :--- | :--- | :---: | :---: | :--- |
+| **Book covers (VI)** | **ViOCRVQA** *(Multimedia Systems, Springer 2025; DOI `10.1007/s00530-025-01696-7`)* | 300 (150 / 150) | 150 (45 / 105) | Retrieval + QA *(cover-title de-contextualized)* |
+| **Infographics (VI)** | **ViInfographicVQA** *(AI4Research Workshop @ AAAI, `arXiv:2512.12424`)* | 192 (150 / 42) | 150 (45 / 105) | Retrieval + QA *(single-image test split)* |
+| **Scene text (VI)** | **ViTextVQA** *(Expert Systems with Applications, Elsevier 2025; DOI `10.1016/j.eswa.2025.130839`)* | 300 (150 / 150) | 150 (45 / 105) | Retrieval + QA |
+| **English Control (EN)** | **ViDoRe InfoVQA** *(WACV 2022 / ICLR 2025; `vidore/infovqa_test_subsampled`)* | 300 (150 / 150) | 150 (45 / 105) | Retrieval-only control *(empty GT answers)* |
+| **Total (Paper Release)** | **4 peer-reviewed test splits** | **1,092 (600 / 492)** | **600 (180 / 420)** | **VI Test `n=315`, EN Test `n=105`** |
+
+*Note on optional extensions built into the codebase:* `configs/experiment.yaml`, `src/data/build_public_benchmark.py`, and `src/data/degrade.py` also support optional real-world smartphone receipts (**MC-OCR 2021**, IEEE-RIVF 2021, skipped in the current paper release because the official archive was unavailable locally) and multi-seed degradation (`seeds: [42, 102, 202]`, whereas the current paper reports primary `seed=42`).
+
+---
+
+## Evaluated Systems
+
+- **B0 (Lexical Control):** Okapi BM25 (`k1=1.5`, `b=0.75`, NFC + `underthesea`) over `P1` and `P2b` transcripts, plus document-side `Clean-NoDiacritics` ablation.
+- **P1 (Legacy OCR):** `PaddleOCR v3` (`lang=vi/en`) + `BAAI/bge-m3` (384-word chunks, 64-word overlap, exact cosine + page max-pooling).
+- **P2a (Off-the-Shelf Layout Parser):** `Docling` (`RapidOCR`, default weights) + `BAAI/bge-m3`.
+- **P2b (Modern VLM-OCR):** 4-bit NF4 `Qwen/Qwen2.5-VL-3B-Instruct` (greedy, batch 4, long side <= 768 px, max 384 tokens) + `BAAI/bge-m3`.
+- **P3 (OCR-Free Visual Retrieval):** 4-bit NF4 `vidore/colqwen2.5-v0.2` (bfloat16 compute, FP16 CPU patch cache, exact MaxSim late interaction), verified by an FP16 vs. 4-bit NF4 audit on 100 Clean Vietnamese queries.
+- **Training-Free Fusion (`P2b + P3`, tuned strictly on VI Dev `n=135`):** `F-MM` (CombSUM Min-Max), `F-Z` (CombSUM Z-score), `RRF-Fixed`, `RRF-Oracle`, and `RRF-Adaptive` (Laplacian sharpness).
+- **Fixed Local Generator:** 4-bit `Qwen/Qwen2.5-VL-3B-Instruct` (greedy, max 64 tokens, top-3 contexts, `$0` API cost) evaluated in `native` mode (Clean/Mild/Severe) and `image` mode (Severe).
+
+---
+
+## Repository Structure
 
 ```text
 ViScanRAG/
-├── configs/
-│   └── experiment.yaml            # Cấu hình 4 dataset công bố, 3 mức nhiễu, RRF & models
-├── data/
-│   ├── external/                  # Dataset gốc đã tải (ignored by git)
-│   ├── pages/                     # Tập ảnh test đã trích & sinh nhiễu: clean/, mild/, severe/
-│   └── annotations/               # benchmark_corpus.csv (550 ảnh) & benchmark_qa.jsonl (280 QA)
+├── configs/experiment.yaml                # Benchmark, degradation, retrieval, fusion & QA config
+├── data/annotations/                      # benchmark_corpus.csv (1,092 imgs), benchmark_qa.jsonl (600 QA)
 ├── src/
-│   ├── data/                      # download_external.py, build_public_benchmark.py, degrade.py
-│   ├── pipelines/                 # common.py, p1_paddleocr.py, p2_docling.py, p3_colqwen2.py, p4_hybrid_rrf.py
-│   ├── generation/                # gemini_generator.py (Gemini 2.5 Flash QA + LLM-as-a-Judge)
-│   └── eval/                      # retrieval_metrics.py, qa_metrics.py, analyze_results.py,
-│                                  # plot_degradation_samples.py, plot_paper_figures.py,
-│                                  # plot_architecture_and_cases.py, export_latex_tables.py
-├── notebooks/
-│   └── run_viscanrag_t4.ipynb     # Notebook chạy trọn gói P1-P4 + QA + phân tích trên GPU T4 16GB
-├── tests/
-│   └── test_end_to_end_mock.py    # Bộ kiểm thử đầu-cuối (P4, thống kê, vẽ hình, xuất bảng LaTeX)
-├── artifacts_cache/               # Cache OCR text, Markdown, embeddings, rankings (ignored by git)
-├── results/                       # Bảng CSV tổng hợp, error analysis, hình vẽ 300 DPI/PDF
-├── paper/                         # main.tex, references.bib, figures/, tables/, proposal_summary.tex/.pdf
-└── PLAN.md                        # Checklist thực thi chi tiết tới khi nộp bài TAIMMA 2027
+│   ├── data/                              # download_external.py, build_public_benchmark.py, degrade.py
+│   ├── pipelines/                         # common.py, b0_bm25_and_ablations.py, p1_paddleocr.py,
+│   │                                      # p2_docling.py, p2b_vlm_ocr.py, p3_colqwen2.py, p4_hybrid_rrf.py
+│   ├── generation/                        # open_vlm_generator.py (local Qwen2.5-VL-3B), gemini_generator.py (optional)
+│   └── eval/                              # retrieval_metrics.py, qa_metrics.py, analyze_results.py,
+│                                          # plot_paper_figures.py, plot_architecture_and_cases.py, export_latex_tables.py
+├── scripts/run_package_b_12gb.py          # Staged 12 GB VRAM runner (data, retrieval, extra-seeds, fusion, qa, analysis)
+├── results/                               # Held-out Test CSVs, bootstrap CIs, Holm-Bonferroni tests & 300 DPI figures
+├── paper/
+│   ├── taimma2027_submission/             # English Springer LNCS manuscript (main.tex, references.bib, tables/, figures/)
+│   └── taimma2027_submission_vi/          # Vietnamese synchronized manuscript (main_vi.tex)
+└── tests/test_end_to_end_mock.py          # End-to-end integration test on isolated temporary data
 ```
 
 ---
 
-## Hướng dẫn Chạy trọn gói (Quick Start)
+## Quick Start
 
-1. **Cài đặt thư viện & chạy test kiểm chứng mã nguồn:**
+1. **Install dependencies and run the end-to-end mock test:**
    ```bash
    pip install -r requirements.txt
    python -m tests.test_end_to_end_mock
    ```
-2. **Tạo tập Benchmark v1.0 & sinh 2 mức nhiễu `Mild` / `Severe` (`seed=42`):**
+2. **Build the benchmark (`seed=42`) and generate synthetic degradations:**
    ```bash
    python -m src.data.build_public_benchmark --config configs/experiment.yaml
-   python -m src.data.degrade --config configs/experiment.yaml
-   python -m src.eval.plot_degradation_samples --config configs/experiment.yaml
+   python -m src.data.degrade --config configs/experiment.yaml --seeds 42
    ```
-3. **Chạy thực nghiệm P1–P4 & Gemini QA (khuyên dùng [run_viscanrag_t4.ipynb](notebooks/run_viscanrag_t4.ipynb) trên GPU T4 16GB):**
+3. **Run retrievers, ablations, fusion, local QA, and statistical analysis (12 GB VRAM):**
    ```bash
-   python -m src.pipelines.p1_paddleocr --config configs/experiment.yaml --levels clean mild severe
-   python -m src.pipelines.p2_docling --config configs/experiment.yaml --levels clean mild severe
-   python -m src.pipelines.p3_colqwen2 --config configs/experiment.yaml --levels clean mild severe
-   python -m src.pipelines.p4_hybrid_rrf --config configs/experiment.yaml --levels clean mild severe
-   python -m src.generation.gemini_generator --config configs/experiment.yaml --judge
+   python scripts/run_package_b_12gb.py --stage retrieval
+   python scripts/run_package_b_12gb.py --stage fusion
+   python scripts/run_package_b_12gb.py --stage qa
+   python scripts/run_package_b_12gb.py --stage analysis
    ```
-4. **Phân tích thống kê, trích 30 ca lỗi, vẽ toàn bộ hình bài báo & xuất bảng LaTeX:**
-   ```bash
-   python -m src.eval.analyze_results --config configs/experiment.yaml
-   python -m src.eval.plot_paper_figures --results-dir results --out-dir results/figures
-   python -m src.eval.plot_architecture_and_cases --config configs/experiment.yaml
-   python -m src.eval.export_latex_tables --results-dir results --out-dir paper/tables
-   ```
+   *(To regenerate Holm-Bonferroni paired tests including `combsum_zscore` (`F-Z`) vs. `P3` once cached per-query rankings are present under `artifacts_cache/`, run `python -m src.eval.analyze_results --config configs/experiment.yaml --levels clean mild severe --split test`.)*

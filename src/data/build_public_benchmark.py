@@ -1,7 +1,7 @@
 """Build the 100% peer-reviewed published-dataset ViScanRAG v2.0 benchmark.
 
 Converts official test splits into a unified Multimodal RAG evaluation suite with:
-  - 500 corpus images & 200 QA per domain (60 Dev / 140 Test split, seed=42)
+  - Configurable scale via `configs/experiment.yaml` (Package B paper release: 1,092 imgs & 600 QA; 30% Dev / 70% Test, seed=42)
   - Strict series/title deduplication & zero answer-leakage for ViOCRVQA
   - Domain-matched EN InfographicVQA control (`vidore/infovqa_test_subsampled`)
   - Optional authentic MC-OCR 2021 (IEEE-RIVF 2021) real-world smartphone receipts

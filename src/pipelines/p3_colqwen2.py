@@ -1,10 +1,10 @@
 """Pipeline P3: OCR-Free Visual Retrieval (ColQwen2.5-v0.2 / ColQwen2, 4-bit NF4 on T4).
 
-Features (v2.0):
+Features:
   - Supports `vidore/colqwen2.5-v0.2` (Qwen2.5-VL-3B backbone, dynamic resolution)
     with graceful fallback to `ColQwen2` for legacy checkpoints
-  - Strictly uses `torch.float16` (safe on Turing T4 16GB which lacks native `bf16`)
-  - Searches within each dataset pool (500 imgs per domain) for domain-matched EN vs. VI
+  - Auto-selects `torch.bfloat16` on supported GPUs (e.g., RTX 12GB), falling back to `float16`
+  - Searches strictly within each dataset pool (up to 300 imgs per domain in Package B)
   - Built-in `--quant-audit-n 100` mode comparing FP16 vs. 4-bit NF4 retrieval rankings
     (NDCG@5 delta + mean Spearman rank correlation) to verify quantization fidelity
 

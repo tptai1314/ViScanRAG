@@ -1,0 +1,165 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\@writefile{toc}{\contentsline {title}{ViScanRAG: Đánh giá RAG Đa phương thức Dựa trên OCR và Không dùng OCR trên Ảnh Văn bản và Thị giác Tiếng Việt Suy giảm Chất lượng}{1}{chapter.1}\protected@file@percent }
+\@writefile{toc}{\authcount {4}}
+\@writefile{toc}{\contentsline {author}{ Tran Tai\,\orcidlinkX  {}{0009-0001-2606-0218}{} \and Pham Kha Vy\textsuperscript  {(*)}\,\orcidlinkX  {}{0009-0008-1958-3070}{} \and Cao Hong Nga\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0343-6523}{} \and Jia-Ching Wang\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0024-6732}{} }{1}{chapter.1}\protected@file@percent }
+\citation{lewis2020rag}
+\citation{chen2024bgem3,livathinos2024docling}
+\citation{faysse2025colpali}
+\citation{yu2025visrag}
+\citation{faysse2025colpali,mace2025vidorev2}
+\citation{pham2025viocrvqa}
+\citation{nguyen2025vitextvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{doan2024vintern}
+\citation{faysse2025colpali}
+\citation{zhang2025ohrbench}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Giới thiệu}{2}{section.1}\protected@file@percent }
+\newlabel{sec:intro}{{1}{2}{Giới thiệu}{section.1}{}}
+\citation{fox1994combsum}
+\citation{cormack2009rrf}
+\citation{holm1979simple}
+\citation{du2020ppocr}
+\citation{livathinos2024docling}
+\citation{robertson2009bm25}
+\citation{chen2024bgem3}
+\citation{zhang2025ohrbench}
+\citation{faysse2025colpali}
+\citation{khattab2020colbert}
+\citation{yu2025visrag}
+\citation{mace2025vidorev2}
+\citation{bai2025qwen25vl}
+\citation{dettmers2023qlora}
+\citation{pham2025viocrvqa}
+\citation{nguyen2025vitextvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{vu2021mcocr}
+\citation{doan2024vintern}
+\citation{mathew2021docvqa}
+\citation{biten2019stvqa}
+\citation{faysse2025colpali,mathew2022infographicvqa}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Các công trình liên quan}{3}{section.2}\protected@file@percent }
+\newlabel{sec:related}{{2}{3}{Các công trình liên quan}{section.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{RAG Tài liệu Dựa trên OCR và Lỗi Lan truyền.}{3}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Truy hồi Thị giác Không dùng OCR.}{3}{section*.3}\protected@file@percent }
+\citation{cormack2009rrf}
+\citation{fox1994combsum}
+\citation{montague2001normalization}
+\citation{pechpacheco2000diatom}
+\citation{bai2025qwen25vl}
+\citation{pham2025viocrvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{nguyen2025vitextvqa}
+\citation{faysse2025colpali,mathew2022infographicvqa}
+\@writefile{toc}{\contentsline {paragraph}{Bộ chuẩn Văn bản và Thị giác Tiếng Việt cùng Nhóm Đối chứng.}{4}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Hợp nhất Thứ hạng và Điểm số Không cần Huấn luyện.}{4}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Bộ chuẩn ViScanRAG}{4}{section.3}\protected@file@percent }
+\newlabel{sec:benchmark}{{3}{4}{Bộ chuẩn ViScanRAG}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Tổng quan Giao thức và Thống kê Dữ liệu}{4}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:datasets}{{3.1}{4}{Tổng quan Giao thức và Thống kê Dữ liệu}{subsection.3.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Chuyển đổi Truy vấn, Phân chia Dev/Test và Suy giảm Tổng hợp}{4}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:conversion_degrade}{{3.2}{4}{Chuyển đổi Truy vấn, Phân chia Dev/Test và Suy giảm Tổng hợp}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Khử ngữ cảnh và Lọc câu hỏi.}{4}{section*.6}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Giao thức ViScanRAG đầu cuối. Khung nét liền đánh dấu các mô-đun chuyển đổi, suy giảm ảnh và đánh giá tách biệt, còn khung nét đứt đánh dấu mô hình có sẵn và các bộ hợp nhất P2b + P3 tinh chỉnh trên Dev. Mũi tên nét liền truyền ảnh trang (1$\rightarrow $2), ảnh suy giảm (2$\rightarrow $3), top-3 ngữ cảnh (3$\rightarrow $4) và đáp án (4$\rightarrow $5). Đường nét đứt tím đưa P2b + P3 vào khối hợp nhất, còn đường chấm xanh gửi trực tiếp bảng xếp hạng top-20. $^{\dagger }$Truy vấn ViOCRVQA được khử ngữ cảnh theo nhan đề bìa sách.}}{5}{figure.1}\protected@file@percent }
+\newlabel{fig:architecture}{{1}{5}{Giao thức ViScanRAG đầu cuối. Khung nét liền đánh dấu các mô-đun chuyển đổi, suy giảm ảnh và đánh giá tách biệt, còn khung nét đứt đánh dấu mô hình có sẵn và các bộ hợp nhất P2b + P3 tinh chỉnh trên Dev. Mũi tên nét liền truyền ảnh trang (1$\rightarrow $2), ảnh suy giảm (2$\rightarrow $3), top-3 ngữ cảnh (3$\rightarrow $4) và đáp án (4$\rightarrow $5). Đường nét đứt tím đưa P2b + P3 vào khối hợp nhất, còn đường chấm xanh gửi trực tiếp bảng xếp hạng top-20. $^{\dagger }$Truy vấn ViOCRVQA được khử ngữ cảnh theo nhan đề bìa sách}{figure.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Phân chia Dev/Test Không rò rỉ.}{5}{section*.7}\protected@file@percent }
+\citation{chen2024bgem3}
+\citation{du2020ppocr}
+\citation{livathinos2024docling}
+\citation{bai2025qwen25vl}
+\citation{robertson2009bm25}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Thống kê bộ chuẩn ViScanRAG (\texttt  {seed=42}). Mỗi truy vấn ánh xạ tới đúng một ảnh đích (gold) trong tập dữ liệu của nó. $^{\dagger }$Toàn bộ 150 truy vấn ViOCRVQA được khử ngữ cảnh bằng nhan đề bìa sách. Các truy vấn đối chứng tiếng Anh không có đáp án chuẩn trong ViDoRe và chỉ dùng để đối chứng truy hồi.}}{6}{table.1}\protected@file@percent }
+\newlabel{tab:datasets}{{1}{6}{Thống kê bộ chuẩn ViScanRAG (\texttt {seed=42}). Mỗi truy vấn ánh xạ tới đúng một ảnh đích (gold) trong tập dữ liệu của nó. $^{\dagger }$Toàn bộ 150 truy vấn ViOCRVQA được khử ngữ cảnh bằng nhan đề bìa sách. Các truy vấn đối chứng tiếng Anh không có đáp án chuẩn trong ViDoRe và chỉ dùng để đối chứng truy hồi}{table.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Suy giảm Ảnh chụp Tổng hợp.}{6}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Hệ thống Đánh giá, Độ đo và Thiết lập}{6}{section.4}\protected@file@percent }
+\newlabel{sec:methods}{{4}{6}{Hệ thống Đánh giá, Độ đo và Thiết lập}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Quy trình OCR, Cơ sở Từ vựng và Truy hồi Không dùng OCR}{6}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:retrievers}{{4.1}{6}{Quy trình OCR, Cơ sở Từ vựng và Truy hồi Không dùng OCR}{subsection.4.1}{}}
+\citation{faysse2025colpali,bai2025qwen25vl}
+\citation{dettmers2023qlora}
+\citation{khattab2020colbert}
+\citation{cormack2009rrf}
+\citation{fox1994combsum,montague2001normalization}
+\citation{pechpacheco2000diatom}
+\citation{bai2025qwen25vl}
+\citation{biten2019stvqa}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Bộ Hợp nhất Không cần Huấn luyện và Bộ sinh Nguồn mở Cố định}{7}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:fusion_gen}{{4.2}{7}{Bộ Hợp nhất Không cần Huấn luyện và Bộ sinh Nguồn mở Cố định}{subsection.4.2}{}}
+\newlabel{eq:fusion}{{1}{7}{Bộ Hợp nhất Không cần Huấn luyện và Bộ sinh Nguồn mở Cố định}{equation.1}{}}
+\newlabel{eq:laplacian}{{2}{7}{Bộ Hợp nhất Không cần Huấn luyện và Bộ sinh Nguồn mở Cố định}{equation.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Độ đo, Kiểm định Thống kê và Kiểm toán Lượng tử hóa}{7}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:metrics_setup}{{4.3}{7}{Độ đo, Kiểm định Thống kê và Kiểm toán Lượng tử hóa}{subsection.4.3}{}}
+\citation{efron1993bootstrap}
+\citation{holm1979simple}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Kết quả và Phân tích}{8}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{5}{8}{Kết quả và Phân tích}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}RQ1: Quy trình Dựa trên OCR so với Truy hồi Thị giác Không dùng OCR}{8}{subsection.5.1}\protected@file@percent }
+\newlabel{sec:rq1}{{5.1}{8}{RQ1: Quy trình Dựa trên OCR so với Truy hồi Thị giác Không dùng OCR}{subsection.5.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Hiệu năng mức Clean và Đường cong Suy giảm.}{8}{section*.9}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Kết quả chính trên tập Test tiếng Việt tách biệt ($n=315$ truy vấn): truy hồi (\texttt  {R@1}, \texttt  {NDCG@5}, \%) và hỏi đáp đầu-cuối theo ngữ cảnh nguyên bản (\texttt  {ANLS}, \%, Qwen2.5-VL-3B) qua các mức suy giảm ảnh chụp. Mọi phương pháp hợp nhất đều kết hợp P2b và P3 bằng trọng số được chọn trên tập Dev ($n=135$). Giá trị trung bình cao nhất mỗi cột được in \textbf  {đậm}.}}{9}{table.2}\protected@file@percent }
+\newlabel{tab:main_results}{{2}{9}{Kết quả chính trên tập Test tiếng Việt tách biệt ($n=315$ truy vấn): truy hồi (\texttt {R@1}, \texttt {NDCG@5}, \%) và hỏi đáp đầu-cuối theo ngữ cảnh nguyên bản (\texttt {ANLS}, \%, Qwen2.5-VL-3B) qua các mức suy giảm ảnh chụp. Mọi phương pháp hợp nhất đều kết hợp P2b và P3 bằng trọng số được chọn trên tập Dev ($n=135$). Giá trị trung bình cao nhất mỗi cột được in \textbf {đậm}}{table.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces (a) Chỉ số NDCG@5 trên tập Test tiếng Việt ($n=315$) qua ba mức suy giảm ảnh chụp Clean, Mild và Severe. (b) Mức thay đổi tương đối NDCG@5 (\%) từ Clean sang Severe giữa ViInfographicVQA (VI, 192 trang, $n=105$) và ViDoRe InfoVQA (EN, 300 trang, $n=105$); RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive.}}{9}{figure.2}\protected@file@percent }
+\newlabel{fig:degradation}{{2}{9}{(a) Chỉ số NDCG@5 trên tập Test tiếng Việt ($n=315$) qua ba mức suy giảm ảnh chụp Clean, Mild và Severe. (b) Mức thay đổi tương đối NDCG@5 (\%) từ Clean sang Severe giữa ViInfographicVQA (VI, 192 trang, $n=105$) và ViDoRe InfoVQA (EN, 300 trang, $n=105$); RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive}{figure.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Độ nhạy Theo miền và Kiểm tra Bỏ ViOCRVQA.}{9}{section*.10}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Kết quả truy hồi theo từng miền trên tập Test tiếng Việt tách biệt (\texttt  {NDCG@5}, \%, $n=105$ mỗi miền) tại Clean so với Severe, cùng kiểm tra độ nhạy khi loại bỏ tập ViOCRVQA đã khử ngữ cảnh (Orig. VI: ViInfographicVQA + ViTextVQA, $n=210$). Giá trị trung bình cao nhất mỗi cột được in \textbf  {đậm}.}}{10}{table.3}\protected@file@percent }
+\newlabel{tab:domain_results}{{3}{10}{Kết quả truy hồi theo từng miền trên tập Test tiếng Việt tách biệt (\texttt {NDCG@5}, \%, $n=105$ mỗi miền) tại Clean so với Severe, cùng kiểm tra độ nhạy khi loại bỏ tập ViOCRVQA đã khử ngữ cảnh (Orig. VI: ViInfographicVQA + ViTextVQA, $n=210$). Giá trị trung bình cao nhất mỗi cột được in \textbf {đậm}}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces (a) NDCG@5 mức Severe theo từng miền tiếng Việt ($n=105$ mỗi miền) và tập câu hỏi gốc bỏ ViOCRVQA (Orig.\ VI, $n=210$); RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive. (b) Đường cong tinh chỉnh Dev của RRF có trọng số (P2b + P3, $k=60$, $n=135$ truy vấn Dev VI) cho thấy điểm trung bình giảm đơn điệu từ điểm biên $w_{\text  {OCR}}=0.1$.}}{10}{figure.3}\protected@file@percent }
+\newlabel{fig:domain_ablation}{{3}{10}{(a) NDCG@5 mức Severe theo từng miền tiếng Việt ($n=105$ mỗi miền) và tập câu hỏi gốc bỏ ViOCRVQA (Orig.\ VI, $n=210$); RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive. (b) Đường cong tinh chỉnh Dev của RRF có trọng số (P2b + P3, $k=60$, $n=135$ truy vấn Dev VI) cho thấy điểm trung bình giảm đơn điệu từ điểm biên $w_{\text {OCR}}=0.1$}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}RQ2: Độ nhạy Dấu thanh, So khớp Từ vựng và Đối chứng Tiếng Anh}{10}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:rq2}{{5.2}{10}{RQ2: Độ nhạy Dấu thanh, So khớp Từ vựng và Đối chứng Tiếng Anh}{subsection.5.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Bỏ dấu Phía tài liệu, DER và BM25 so với BGE-M3.}{10}{section*.11}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Chẩn đoán độ nhạy dấu tiếng Việt. \textbf  {Phần A}: Tước dấu phía tài liệu (\texttt  {NoDiac.}, truy vấn giữ nguyên dấu) và so sánh BM25 từ vựng với BGE-M3 dày đặc (\texttt  {NDCG@5}, \%, VI $n=315$; đối chứng EN không đổi). \textbf  {Phần B}: Độ ổn định OCR so với đầu ra Clean của chính bộ OCR trên toàn bộ ảnh tiếng Việt ($n=791$ cho P1 do có một trang Clean trống; $n=792$ cho P2a/P2b).}}{11}{table.4}\protected@file@percent }
+\newlabel{tab:diacritics}{{4}{11}{Chẩn đoán độ nhạy dấu tiếng Việt. \textbf {Phần A}: Tước dấu phía tài liệu (\texttt {NoDiac.}, truy vấn giữ nguyên dấu) và so sánh BM25 từ vựng với BGE-M3 dày đặc (\texttt {NDCG@5}, \%, VI $n=315$; đối chứng EN không đổi). \textbf {Phần B}: Độ ổn định OCR so với đầu ra Clean của chính bộ OCR trên toàn bộ ảnh tiếng Việt ($n=791$ cho P1 do có một trang Clean trống; $n=792$ cho P2a/P2b)}{table.4}{}}
+\newlabel{sec:en_vs_vi}{{5.2}{11}{Đối chứng Đồ họa Thông tin Tiếng Anh và Tiếng Việt Tương đồng Miền}{section*.12}{}}
+\@writefile{toc}{\contentsline {paragraph}{Đối chứng Đồ họa Thông tin Tiếng Anh và Tiếng Việt Tương đồng Miền.}{11}{section*.12}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces (a) Tỷ lệ Lỗi Dấu (DER, \%) cấp từ tiếng Việt so với đầu ra Clean theo từng miền ở mức suy giảm Mild và Severe. (b) NDCG@5 mức Severe tiếng Việt so với độ trễ truy hồi trung bình (ms/truy vấn), diện tích điểm tỷ lệ với chi phí lập chỉ mục (s/ảnh); ô phóng to minh họa cụm P3 và các điểm hợp nhất cộng gộp P2b + P3 (RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive).}}{12}{figure.4}\protected@file@percent }
+\newlabel{fig:der_tradeoff}{{4}{12}{(a) Tỷ lệ Lỗi Dấu (DER, \%) cấp từ tiếng Việt so với đầu ra Clean theo từng miền ở mức suy giảm Mild và Severe. (b) NDCG@5 mức Severe tiếng Việt so với độ trễ truy hồi trung bình (ms/truy vấn), diện tích điểm tỷ lệ với chi phí lập chỉ mục (s/ảnh); ô phóng to minh họa cụm P3 và các điểm hợp nhất cộng gộp P2b + P3 (RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive)}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces So sánh đồ họa thông tin tương đồng miền (\texttt  {NDCG@5}, \%): ViInfographicVQA (VI, 192 trang, $n=105$) so với ViDoRe InfoVQA (EN, 300 trang, $n=105$). Tương tác $\Delta _{\text  {int}} = \text  {drop}_{\text  {VI}} - \text  {drop}_{\text  {EN}}$ (đpt) và trị số $p$ bootstrap hai phía (5,000 lần lấy mẫu lại); không có tương tác nào đạt $p < 0.05$.}}{12}{table.5}\protected@file@percent }
+\newlabel{tab:en_vs_vi}{{5}{12}{So sánh đồ họa thông tin tương đồng miền (\texttt {NDCG@5}, \%): ViInfographicVQA (VI, 192 trang, $n=105$) so với ViDoRe InfoVQA (EN, 300 trang, $n=105$). Tương tác $\Delta _{\text {int}} = \text {drop}_{\text {VI}} - \text {drop}_{\text {EN}}$ (đpt) và trị số $p$ bootstrap hai phía (5,000 lần lấy mẫu lại); không có tương tác nào đạt $p < 0.05$}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{13}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:rq3}{{5.3}{13}{RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Chuẩn hóa Điểm số Dẫn đầu Trung bình; RRF Thích nghi Kém hiệu quả.}{13}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{QA Đầu cuối và Lan truyền Lỗi giữa Ngữ cảnh Nguyên bản và Ảnh.}{13}{section*.14}\protected@file@percent }
+\citation{vu2021mcocr}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Hiệu năng hệ thống trên một GPU 12\,GB đơn lẻ (NVIDIA RTX 5070 Ti Laptop) với bộ sinh cục bộ Qwen2.5-VL-3B 4-bit (chi phí API \$0). Độ trễ truy hồi phản ánh tìm kiếm vét cạn trên từng tập dữ liệu ($\le 300$ trang). Độ trễ sinh tính trung bình trên các lượt chạy Test tiếng Việt ngữ cảnh nguyên bản qua Clean, Mild và Severe. $^{\dagger }$Ước lượng cộng gộp từ P2b + P3 cộng thêm 0.5\,ms chi phí hợp nhất.}}{14}{table.6}\protected@file@percent }
+\newlabel{tab:system_efficiency}{{6}{14}{Hiệu năng hệ thống trên một GPU 12\,GB đơn lẻ (NVIDIA RTX 5070 Ti Laptop) với bộ sinh cục bộ Qwen2.5-VL-3B 4-bit (chi phí API \$0). Độ trễ truy hồi phản ánh tìm kiếm vét cạn trên từng tập dữ liệu ($\le 300$ trang). Độ trễ sinh tính trung bình trên các lượt chạy Test tiếng Việt ngữ cảnh nguyên bản qua Clean, Mild và Severe. $^{\dagger }$Ước lượng cộng gộp từ P2b + P3 cộng thêm 0.5\,ms chi phí hợp nhất}{table.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{14}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:eff_case}{{5.4}{14}{Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{subsection.5.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Hạn chế và Kết luận}{14}{section.6}\protected@file@percent }
+\newlabel{sec:conclusion}{{6}{14}{Hạn chế và Kết luận}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{Hạn chế.}{14}{section*.15}\protected@file@percent }
+\bibstyle{splncs04}
+\bibdata{references}
+\bibcite{bai2025qwen25vl}{1}
+\bibcite{biten2019stvqa}{2}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt  {vitextvqa\_021}, ảnh đích \texttt  {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text  {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1.}}{15}{figure.5}\protected@file@percent }
+\newlabel{fig:qualitative}{{5}{15}{Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt {vitextvqa\_021}, ảnh đích \texttt {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1}{figure.5}{}}
+\@writefile{toc}{\contentsline {paragraph}{Kết luận.}{15}{section*.16}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{Tuyên bố xung đột lợi ích.}{15}{section*.17}\protected@file@percent }
+\bibcite{chen2024bgem3}{3}
+\bibcite{cormack2009rrf}{4}
+\bibcite{dettmers2023qlora}{5}
+\bibcite{doan2024vintern}{6}
+\bibcite{du2020ppocr}{7}
+\bibcite{efron1993bootstrap}{8}
+\bibcite{faysse2025colpali}{9}
+\bibcite{fox1994combsum}{10}
+\bibcite{holm1979simple}{11}
+\bibcite{khattab2020colbert}{12}
+\bibcite{lewis2020rag}{13}
+\bibcite{livathinos2024docling}{14}
+\bibcite{mace2025vidorev2}{15}
+\bibcite{mathew2022infographicvqa}{16}
+\bibcite{mathew2021docvqa}{17}
+\bibcite{montague2001normalization}{18}
+\bibcite{nguyen2025vitextvqa}{19}
+\bibcite{pechpacheco2000diatom}{20}
+\bibcite{pham2025viocrvqa}{21}
+\bibcite{robertson2009bm25}{22}
+\bibcite{vandinh2026viinfographicvqa}{23}
+\bibcite{vu2021mcocr}{24}
+\bibcite{yu2025visrag}{25}
+\bibcite{zhang2025ohrbench}{26}
+\gdef \@abspage@last{17}

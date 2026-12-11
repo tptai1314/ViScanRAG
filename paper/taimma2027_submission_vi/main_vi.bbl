@@ -1,0 +1,151 @@
+\begin{thebibliography}{10}
+\providecommand{\url}[1]{\texttt{#1}}
+\providecommand{\urlprefix}{URL }
+\providecommand{\doi}[1]{https://doi.org/#1}
+
+\bibitem{bai2025qwen25vl}
+Bai, S., Chen, K., Liu, X., Wang, J., Ge, W., Song, S., Dang, K., Wang, P.,
+  Wang, S., Tang, J., et~al.: {Qwen2.5-VL} technical report. arXiv preprint
+  arXiv:2502.13923  (2025)
+
+\bibitem{biten2019stvqa}
+Biten, A.F., Tito, R., Mafla, A., G{\'o}mez, L., Rusi{\~n}ol, M., Valveny, E.,
+  Jawahar, C.V., Karatzas, D.: Scene text visual question answering. In:
+  Proceedings of the IEEE/CVF International Conference on Computer Vision
+  (ICCV). pp. 4291--4301 (2019). \doi{10.1109/ICCV.2019.00439}
+
+\bibitem{chen2024bgem3}
+Chen, J., Xiao, S., Zhang, P., Luo, K., Lian, D., Liu, Z.: {BGE M3-Embedding}:
+  Multi-lingual, multi-functionality, multi-granularity text embeddings through
+  self-knowledge distillation. arXiv preprint arXiv:2402.03216  (2024)
+
+\bibitem{cormack2009rrf}
+Cormack, G.V., Clarke, C.L.A., Buettcher, S.: Reciprocal rank fusion
+  outperforms {Condorcet} and individual rank learning methods. In: Proceedings
+  of the 32nd International ACM SIGIR Conference on Research and Development in
+  Information Retrieval (SIGIR). pp. 758--759 (2009).
+  \doi{10.1145/1571941.1572114}
+
+\bibitem{dettmers2023qlora}
+Dettmers, T., Pagnoni, A., Holtzman, A., Zettlemoyer, L.: {QLoRA}: Efficient
+  finetuning of quantized {LLMs}. In: Advances in Neural Information Processing
+  Systems (NeurIPS) (2023), arXiv:2305.14314
+
+\bibitem{doan2024vintern}
+Doan, K.T., Huynh, B.G., Hoang, D.T., Pham, T.D., Pham, N.H., Nguyen, Q.T.M.,
+  Vo, B.Q., Hoang, S.N.: {Vintern-1B}: An efficient multimodal large language
+  model for {Vietnamese}. arXiv preprint arXiv:2408.12480  (2024)
+
+\bibitem{du2020ppocr}
+Du, Y., Li, C., Guo, R., Yin, X., Liu, W., Zhou, J., Bai, Y., Yu, Z., Yang, Y.,
+  Dang, Q., Wang, H.: {PP-OCR}: A practical ultra lightweight {OCR} system.
+  arXiv preprint arXiv:2009.09941  (2020)
+
+\bibitem{efron1993bootstrap}
+Efron, B., Tibshirani, R.J.: An Introduction to the Bootstrap, Monographs on
+  Statistics and Applied Probability, vol.~57. Chapman \& Hall (1993)
+
+\bibitem{faysse2025colpali}
+Faysse, M., Sibille, H., Wu, T., Omrani, B., Viaud, G., Hudelot, C., Colombo,
+  P.: {ColPali}: Efficient document retrieval with vision language models. In:
+  International Conference on Learning Representations (ICLR) (2025),
+  arXiv:2407.01449
+
+\bibitem{fox1994combsum}
+Fox, E.A., Shaw, J.A.: Combination of multiple searches. In: Proceedings of the
+  Second Text REtrieval Conference (TREC-2). pp. 243--252 (1994)
+
+\bibitem{holm1979simple}
+Holm, S.: A simple sequentially rejective multiple test procedure. Scandinavian
+  Journal of Statistics  \textbf{6}(2),  65--70 (1979)
+
+\bibitem{khattab2020colbert}
+Khattab, O., Zaharia, M.: {ColBERT}: Efficient and effective passage search via
+  contextualized late interaction over {BERT}. In: Proceedings of the 43rd
+  International ACM SIGIR Conference on Research and Development in Information
+  Retrieval (SIGIR). pp. 39--48 (2020). \doi{10.1145/3397271.3401075}
+
+\bibitem{lewis2020rag}
+Lewis, P., Perez, E., Piktus, A., Petroni, F., Karpukhin, V., Goyal, N.,
+  K{\"u}ttler, H., Lewis, M., Yih, W.T., Rockt{\"a}schel, T., Riedel, S.,
+  Kiela, D.: Retrieval-augmented generation for knowledge-intensive {NLP}
+  tasks. In: Advances in Neural Information Processing Systems (NeurIPS).
+  vol.~33, pp. 9459--9474 (2020)
+
+\bibitem{livathinos2024docling}
+Livathinos, N., Auer, C., Lysak, M., Nassar, A., Dolfi, M., Vagenas, P.,
+  Berrospi, C., Omenetti, M., Dinkla, K., Kim, Y., et~al.: Docling technical
+  report. arXiv preprint arXiv:2408.09869  (2024)
+
+\bibitem{mace2025vidorev2}
+Mac{\'e}, Q., Loison, A., Faysse, M.: {ViDoRe} benchmark {V2}: Raising the bar
+  for visual retrieval. arXiv preprint arXiv:2505.17166  (2025)
+
+\bibitem{mathew2022infographicvqa}
+Mathew, M., Bagal, V., Tito, R., Karatzas, D., Valveny, E., Jawahar, C.V.:
+  {InfographicVQA}. In: Proceedings of the IEEE/CVF Winter Conference on
+  Applications of Computer Vision (WACV). pp. 2582--2591 (2022).
+  \doi{10.1109/WACV51458.2022.00264}
+
+\bibitem{mathew2021docvqa}
+Mathew, M., Karatzas, D., Jawahar, C.V.: {DocVQA}: A dataset for {VQA} on
+  document images. In: Proceedings of the IEEE/CVF Winter Conference on
+  Applications of Computer Vision (WACV). pp. 2199--2208 (2021).
+  \doi{10.1109/WACV48630.2021.00225}
+
+\bibitem{montague2001normalization}
+Montague, M., Aslam, J.A.: Relevance score normalization for metasearch. In:
+  Proceedings of the 10th International Conference on Information and Knowledge
+  Management (CIKM). pp. 427--433 (2001). \doi{10.1145/502585.502657}
+
+\bibitem{nguyen2025vitextvqa}
+Nguyen, Q.V., Tran, D.Q., Pham, H.Q., Nguyen, T.K.B., Nguyen, N.H., Nguyen,
+  K.V., Nguyen, N.L.T.: {ViTextVQA}: A large-scale visual question answering
+  dataset and a novel multimodal feature fusion method for {Vietnamese} text
+  comprehension in images. Expert Systems with Applications  (2025).
+  \doi{10.1016/j.eswa.2025.130839}, arXiv:2404.10652
+
+\bibitem{pechpacheco2000diatom}
+Pech-Pacheco, J.L., Crist{\'o}bal, G., Chamorro-Mart{\'i}nez, J.,
+  Fern{\'a}ndez-Valdivia, J.: Diatom autofocusing in brightfield microscopy: A
+  comparative study. In: Proceedings 15th International Conference on Pattern
+  Recognition (ICPR). vol.~3, pp. 314--317 (2000).
+  \doi{10.1109/ICPR.2000.903548}
+
+\bibitem{pham2025viocrvqa}
+Pham, H.Q., Nguyen, T.K.B., Nguyen, Q.V., Tran, D.Q., Nguyen, N.H., Nguyen,
+  K.V., Nguyen, N.L.T.: {ViOCRVQA}: Novel benchmark dataset and {VisionReader}
+  for visual question answering by understanding {Vietnamese} text in images.
+  Multimedia Systems  (2025). \doi{10.1007/s00530-025-01696-7},
+  arXiv:2404.18397
+
+\bibitem{robertson2009bm25}
+Robertson, S., Zaragoza, H.: The probabilistic relevance framework: {BM25} and
+  beyond. Foundations and Trends in Information Retrieval  \textbf{3}(4),
+  333--389 (2009). \doi{10.1561/1500000019}
+
+\bibitem{vandinh2026viinfographicvqa}
+Van-Dinh, T.T., Tran, H.D., Duong, T.B., Pham, M.H., Le-Nguyen, B.N., Nguyen,
+  Q.T.: {ViInfographicVQA}: A benchmark for single and multi-image visual
+  question answering on {Vietnamese} infographics. In: AI4Research Workshop at
+  AAAI (AAAIW) (2026), arXiv:2512.12424
+
+\bibitem{vu2021mcocr}
+Vu, X.S., Bui, Q.A., Nguyen, N.V., Nguyen, T.T.H., Vu, T.: {MC-OCR} challenge:
+  Mobile-captured image document recognition for {Vietnamese} receipts. In:
+  2021 RIVF International Conference on Computing and Communication
+  Technologies (RIVF). pp.~1--6 (2021). \doi{10.1109/RIVF51545.2021.9642077}
+
+\bibitem{yu2025visrag}
+Yu, S., Tang, C., Xu, B., Cui, J., Ran, J.F., Yan, Y., Liu, Z., Wang, S., Han,
+  X., Liu, Z., Sun, M.: {VisRAG}: Vision-based retrieval-augmented generation
+  on multi-modality documents. In: International Conference on Learning
+  Representations (ICLR) (2025), arXiv:2410.10594
+
+\bibitem{zhang2025ohrbench}
+Zhang, J., Zhang, Q., Wang, B., Ouyang, L., Wen, Z., Li, Y., Chow, K.H., He,
+  C., Zhang, W.: {OCR} hinders {RAG}: Evaluating the cascading impact of {OCR}
+  on retrieval-augmented generation. In: Proceedings of the IEEE/CVF
+  International Conference on Computer Vision (ICCV) (2025), arXiv:2412.02592
+
+\end{thebibliography}

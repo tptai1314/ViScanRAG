@@ -1,0 +1,165 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{lewis2020rag}
+\citation{chen2024bgem3,livathinos2024docling}
+\citation{faysse2025colpali}
+\citation{yu2025visrag}
+\citation{faysse2025colpali,mace2025vidorev2}
+\@writefile{toc}{\contentsline {title}{ViScanRAG: Evaluating OCR-Based and OCR-Free Multimodal RAG on Degraded Vietnamese Visual-Text Images}{1}{chapter.1}\protected@file@percent }
+\@writefile{toc}{\authcount {4}}
+\@writefile{toc}{\contentsline {author}{ Tran Tai\,\orcidlinkX  {}{0009-0001-2606-0218}{} \and Pham Kha Vy\textsuperscript  {(*)}\,\orcidlinkX  {}{0009-0008-1958-3070}{} \and Cao Hong Nga\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0343-6523}{} \and Jia-Ching Wang\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0024-6732}{} }{1}{chapter.1}\protected@file@percent }
+\citation{pham2025viocrvqa}
+\citation{nguyen2025vitextvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{doan2024vintern}
+\citation{faysse2025colpali}
+\citation{zhang2025ohrbench}
+\citation{fox1994combsum}
+\citation{cormack2009rrf}
+\citation{holm1979simple}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{2}{section.1}\protected@file@percent }
+\newlabel{sec:intro}{{1}{2}{Introduction}{section.1}{}}
+\citation{du2020ppocr}
+\citation{livathinos2024docling}
+\citation{robertson2009bm25}
+\citation{chen2024bgem3}
+\citation{zhang2025ohrbench}
+\citation{faysse2025colpali}
+\citation{khattab2020colbert}
+\citation{yu2025visrag}
+\citation{mace2025vidorev2}
+\citation{bai2025qwen25vl}
+\citation{dettmers2023qlora}
+\citation{pham2025viocrvqa}
+\citation{nguyen2025vitextvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{vu2021mcocr}
+\citation{doan2024vintern}
+\citation{mathew2021docvqa}
+\citation{biten2019stvqa}
+\citation{faysse2025colpali,mathew2022infographicvqa}
+\citation{cormack2009rrf}
+\citation{fox1994combsum}
+\citation{montague2001normalization}
+\citation{pechpacheco2000diatom}
+\citation{bai2025qwen25vl}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{3}{section.2}\protected@file@percent }
+\newlabel{sec:related}{{2}{3}{Related Work}{section.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{OCR-Based Document RAG and Cascading Errors.}{3}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{OCR-Free Visual Retrieval.}{3}{section*.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Vietnamese Visual-Text Benchmarks and Controls.}{3}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Training-Free Rank and Score Fusion.}{3}{section*.5}\protected@file@percent }
+\citation{pham2025viocrvqa}
+\citation{vandinh2026viinfographicvqa}
+\citation{nguyen2025vitextvqa}
+\citation{faysse2025colpali,mathew2022infographicvqa}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces End-to-end ViScanRAG protocol. Solid borders mark conversion, degradation, and held-out evaluation modules, while dashed borders mark off-the-shelf models and Dev-tuned P2b + P3 fusion baselines. Solid arrows carry pages (1$\rightarrow $2), degraded images (2$\rightarrow $3), top-3 contexts (3$\rightarrow $4), and answers (4$\rightarrow $5). Purple dashed feeds P2b + P3 into fusion, and green dotted sends top-20 rankings directly. $^{\dagger }$ViOCRVQA queries use cover-title de-contextualization.}}{4}{figure.1}\protected@file@percent }
+\newlabel{fig:architecture}{{1}{4}{End-to-end ViScanRAG protocol. Solid borders mark conversion, degradation, and held-out evaluation modules, while dashed borders mark off-the-shelf models and Dev-tuned P2b + P3 fusion baselines. Solid arrows carry pages (1$\rightarrow $2), degraded images (2$\rightarrow $3), top-3 contexts (3$\rightarrow $4), and answers (4$\rightarrow $5). Purple dashed feeds P2b + P3 into fusion, and green dotted sends top-20 rankings directly. $^{\dagger }$ViOCRVQA queries use cover-title de-contextualization}{figure.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}The ViScanRAG Benchmark}{4}{section.3}\protected@file@percent }
+\newlabel{sec:benchmark}{{3}{4}{The ViScanRAG Benchmark}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Protocol Overview and Corpus Statistics}{4}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:datasets}{{3.1}{4}{Protocol Overview and Corpus Statistics}{subsection.3.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Query Conversion, Dev/Test Split, and Synthetic Degradation}{4}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:conversion_degrade}{{3.2}{4}{Query Conversion, Dev/Test Split, and Synthetic Degradation}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{De-Contextualization and Filtering.}{4}{section*.6}\protected@file@percent }
+\citation{chen2024bgem3}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Benchmark statistics of ViScanRAG (\texttt  {seed=42}). Every query maps to exactly one gold image within its dataset pool. $^{\dagger }$All 150 ViOCRVQA queries are de-contextualized with their cover title. English control queries have no ground-truth answers in ViDoRe and serve as a retrieval-only control.}}{5}{table.1}\protected@file@percent }
+\newlabel{tab:datasets}{{1}{5}{Benchmark statistics of ViScanRAG (\texttt {seed=42}). Every query maps to exactly one gold image within its dataset pool. $^{\dagger }$All 150 ViOCRVQA queries are de-contextualized with their cover title. English control queries have no ground-truth answers in ViDoRe and serve as a retrieval-only control}{table.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Leak-Free Dev/Test Partitioning.}{5}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Synthetic Capture Degradation.}{5}{section*.8}\protected@file@percent }
+\citation{du2020ppocr}
+\citation{livathinos2024docling}
+\citation{bai2025qwen25vl}
+\citation{robertson2009bm25}
+\citation{faysse2025colpali,bai2025qwen25vl}
+\citation{dettmers2023qlora}
+\citation{khattab2020colbert}
+\citation{cormack2009rrf}
+\citation{fox1994combsum,montague2001normalization}
+\citation{pechpacheco2000diatom}
+\citation{bai2025qwen25vl}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Evaluated Systems, Metrics, and Setup}{6}{section.4}\protected@file@percent }
+\newlabel{sec:methods}{{4}{6}{Evaluated Systems, Metrics, and Setup}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}OCR-Based Pipelines, Lexical Baseline, and OCR-Free Retrieval}{6}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:retrievers}{{4.1}{6}{OCR-Based Pipelines, Lexical Baseline, and OCR-Free Retrieval}{subsection.4.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Training-Free Fusion Suite and Fixed Open-Source Generator}{6}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:fusion_gen}{{4.2}{6}{Training-Free Fusion Suite and Fixed Open-Source Generator}{subsection.4.2}{}}
+\newlabel{eq:fusion}{{1}{6}{Training-Free Fusion Suite and Fixed Open-Source Generator}{equation.1}{}}
+\newlabel{eq:laplacian}{{2}{6}{Training-Free Fusion Suite and Fixed Open-Source Generator}{equation.2}{}}
+\citation{biten2019stvqa}
+\citation{efron1993bootstrap}
+\citation{holm1979simple}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Metrics, Statistical Testing, and Quantization Audit}{7}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:metrics_setup}{{4.3}{7}{Metrics, Statistical Testing, and Quantization Audit}{subsection.4.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Results and Analysis}{7}{section.5}\protected@file@percent }
+\newlabel{sec:results}{{5}{7}{Results and Analysis}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}RQ1: OCR-Based Pipelines vs.\ OCR-Free Visual Retrieval}{7}{subsection.5.1}\protected@file@percent }
+\newlabel{sec:rq1}{{5.1}{7}{RQ1: OCR-Based Pipelines vs.\ OCR-Free Visual Retrieval}{subsection.5.1}{}}
+\@writefile{toc}{\contentsline {paragraph}{Clean Performance and Degradation Curves.}{7}{section*.9}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Main Vietnamese held-out Test results ($n=315$ queries): retrieval (\texttt  {R@1}, \texttt  {NDCG@5}, \%) and native-context end-to-end QA (\texttt  {ANLS}, \%, Qwen2.5-VL-3B) across capture degradation levels. All fusion methods combine P2b and P3 using weights selected on Dev ($n=135$). Highest mean per column in \textbf  {bold}.}}{8}{table.2}\protected@file@percent }
+\newlabel{tab:main_results}{{2}{8}{Main Vietnamese held-out Test results ($n=315$ queries): retrieval (\texttt {R@1}, \texttt {NDCG@5}, \%) and native-context end-to-end QA (\texttt {ANLS}, \%, Qwen2.5-VL-3B) across capture degradation levels. All fusion methods combine P2b and P3 using weights selected on Dev ($n=135$). Highest mean per column in \textbf {bold}}{table.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces (a) Vietnamese held-out Test NDCG@5 ($n=315$) across Clean, Mild, and Severe capture degradation. (b) Matched-domain relative NDCG@5 change (\%) from Clean to Severe comparing ViInfographicVQA (VI, 192 pages, $n=105$) against ViDoRe InfoVQA (EN, 300 pages, $n=105$); RRF-Fix/Adp denote RRF-Fixed/Adaptive.}}{8}{figure.2}\protected@file@percent }
+\newlabel{fig:degradation}{{2}{8}{(a) Vietnamese held-out Test NDCG@5 ($n=315$) across Clean, Mild, and Severe capture degradation. (b) Matched-domain relative NDCG@5 change (\%) from Clean to Severe comparing ViInfographicVQA (VI, 192 pages, $n=105$) against ViDoRe InfoVQA (EN, 300 pages, $n=105$); RRF-Fix/Adp denote RRF-Fixed/Adaptive}{figure.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Domain Sensitivity and Non-ViOCRVQA Check.}{8}{section*.10}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Per-domain Vietnamese held-out Test retrieval (\texttt  {NDCG@5}, \%, $n=105$ per domain) at Clean vs. Severe, alongside the sensitivity check excluding de-contextualized ViOCRVQA (Orig. VI: ViInfographicVQA + ViTextVQA, $n=210$). Highest mean per column in \textbf  {bold}.}}{9}{table.3}\protected@file@percent }
+\newlabel{tab:domain_results}{{3}{9}{Per-domain Vietnamese held-out Test retrieval (\texttt {NDCG@5}, \%, $n=105$ per domain) at Clean vs. Severe, alongside the sensitivity check excluding de-contextualized ViOCRVQA (Orig. VI: ViInfographicVQA + ViTextVQA, $n=210$). Highest mean per column in \textbf {bold}}{table.3}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces (a) Per-domain Severe Test NDCG@5 across the three Vietnamese domains ($n=105$ each) and the non-ViOCRVQA original-query pool (Orig.\ VI, $n=210$); RRF-Fix/Adp denote RRF-Fixed/Adaptive. (b) Weighted RRF Dev tuning curves (P2b + P3, $k=60$, $n=135$ VI Dev queries) showing monotonic mean decline from the boundary optimum $w_{\text  {OCR}}=0.1$.}}{9}{figure.3}\protected@file@percent }
+\newlabel{fig:domain_ablation}{{3}{9}{(a) Per-domain Severe Test NDCG@5 across the three Vietnamese domains ($n=105$ each) and the non-ViOCRVQA original-query pool (Orig.\ VI, $n=210$); RRF-Fix/Adp denote RRF-Fixed/Adaptive. (b) Weighted RRF Dev tuning curves (P2b + P3, $k=60$, $n=135$ VI Dev queries) showing monotonic mean decline from the boundary optimum $w_{\text {OCR}}=0.1$}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}RQ2: Diacritic Sensitivity, Lexical Matching, and English Control}{9}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:rq2}{{5.2}{9}{RQ2: Diacritic Sensitivity, Lexical Matching, and English Control}{subsection.5.2}{}}
+\@writefile{toc}{\contentsline {paragraph}{Document-Side Diacritic Stripping, DER, and BM25 vs.\ BGE-M3.}{9}{section*.11}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Vietnamese diacritic diagnostics. \textbf  {Panel A}: Document-side diacritic stripping (\texttt  {NoDiac.}, accented queries) and lexical BM25 vs. dense BGE-M3 (\texttt  {NDCG@5}, \%, VI $n=315$; EN control unchanged). \textbf  {Panel B}: OCR stability relative to each engine's Clean output across all Vietnamese images ($n=791$ for P1 due to one empty Clean page; $n=792$ for P2a/P2b).}}{10}{table.4}\protected@file@percent }
+\newlabel{tab:diacritics}{{4}{10}{Vietnamese diacritic diagnostics. \textbf {Panel A}: Document-side diacritic stripping (\texttt {NoDiac.}, accented queries) and lexical BM25 vs. dense BGE-M3 (\texttt {NDCG@5}, \%, VI $n=315$; EN control unchanged). \textbf {Panel B}: OCR stability relative to each engine's Clean output across all Vietnamese images ($n=791$ for P1 due to one empty Clean page; $n=792$ for P2a/P2b)}{table.4}{}}
+\newlabel{sec:en_vs_vi}{{5.2}{10}{Domain-Matched English vs.\ Vietnamese Infographic Control}{section*.12}{}}
+\@writefile{toc}{\contentsline {paragraph}{Domain-Matched English vs.\ Vietnamese Infographic Control.}{10}{section*.12}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces (a) Word-level Vietnamese Diacritic Error Rate (DER, \%) relative to Clean output across domains at Mild and Severe degradation. (b) Vietnamese Severe NDCG@5 vs.\ mean retrieval latency (ms/query), with marker area scaled by indexing cost (s/image); inset zooms into P3 and additive P2b + P3 fusion points (RRF-Fix/Adp denote RRF-Fixed/Adaptive).}}{11}{figure.4}\protected@file@percent }
+\newlabel{fig:der_tradeoff}{{4}{11}{(a) Word-level Vietnamese Diacritic Error Rate (DER, \%) relative to Clean output across domains at Mild and Severe degradation. (b) Vietnamese Severe NDCG@5 vs.\ mean retrieval latency (ms/query), with marker area scaled by indexing cost (s/image); inset zooms into P3 and additive P2b + P3 fusion points (RRF-Fix/Adp denote RRF-Fixed/Adaptive)}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Domain-matched infographic comparison (\texttt  {NDCG@5}, \%): ViInfographicVQA (VI, 192 pages, $n=105$) vs. ViDoRe InfoVQA (EN, 300 pages, $n=105$). Interaction $\Delta _{\text  {int}} = \text  {drop}_{\text  {VI}} - \text  {drop}_{\text  {EN}}$ (pp) and two-sided bootstrap $p$-values (5,000 resamples); no interaction reaches $p < 0.05$.}}{11}{table.5}\protected@file@percent }
+\newlabel{tab:en_vs_vi}{{5}{11}{Domain-matched infographic comparison (\texttt {NDCG@5}, \%): ViInfographicVQA (VI, 192 pages, $n=105$) vs. ViDoRe InfoVQA (EN, 300 pages, $n=105$). Interaction $\Delta _{\text {int}} = \text {drop}_{\text {VI}} - \text {drop}_{\text {EN}}$ (pp) and two-sided bootstrap $p$-values (5,000 resamples); no interaction reaches $p < 0.05$}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}RQ3: Training-Free Fusion and End-to-End QA Error Propagation}{11}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:rq3}{{5.3}{11}{RQ3: Training-Free Fusion and End-to-End QA Error Propagation}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Score Normalization Leads Means; Adaptive RRF Underperforms.}{11}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{End-to-End QA and Native-vs.-Image Error Propagation.}{12}{section*.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}System Efficiency and Qualitative Diagnostic Case}{12}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:eff_case}{{5.4}{12}{System Efficiency and Qualitative Diagnostic Case}{subsection.5.4}{}}
+\citation{vu2021mcocr}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces System efficiency on a single 12\,GB GPU (NVIDIA RTX 5070 Ti Laptop) with local 4-bit Qwen2.5-VL-3B generation (\$0 API cost). Retrieval latency reflects exhaustive search over dataset pools ($\le 300$ pages). Generation latency averages native-context Vietnamese Test runs across Clean, Mild, and Severe. $^{\dagger }$Additive estimate from P2b + P3 plus 0.5\,ms fusion overhead.}}{13}{table.6}\protected@file@percent }
+\newlabel{tab:system_efficiency}{{6}{13}{System efficiency on a single 12\,GB GPU (NVIDIA RTX 5070 Ti Laptop) with local 4-bit Qwen2.5-VL-3B generation (\$0 API cost). Retrieval latency reflects exhaustive search over dataset pools ($\le 300$ pages). Generation latency averages native-context Vietnamese Test runs across Clean, Mild, and Severe. $^{\dagger }$Additive estimate from P2b + P3 plus 0.5\,ms fusion overhead}{table.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Severe retrieval failure from ViTextVQA Test (\texttt  {vitextvqa\_021}, gold \texttt  {vitextvqa\_13499}). Neon glare corrupts Clean P1; Severe noise strips marks on every word ($\text  {DER}=1.00$: {\fontencoding  {T5}\fontfamily  {lmr}\selectfont  ĐÀO}$\rightarrow ${\fontencoding  {T5}\fontfamily  {lmr}\selectfont  DÀO}, {\fontencoding  {T5}\fontfamily  {lmr}\selectfont  TỪ}$\rightarrow ${\fontencoding  {T5}\fontfamily  {lmr}\selectfont  TU}, {\fontencoding  {T5}\fontfamily  {lmr}\selectfont  SƯỜN}$\rightarrow ${\fontencoding  {T5}\fontfamily  {lmr}\selectfont  SUÒN}), causing all five logged branches to return wrong top-1 pages.}}{13}{figure.5}\protected@file@percent }
+\newlabel{fig:qualitative}{{5}{13}{Severe retrieval failure from ViTextVQA Test (\texttt {vitextvqa\_021}, gold \texttt {vitextvqa\_13499}). Neon glare corrupts Clean P1; Severe noise strips marks on every word ($\text {DER}=1.00$: \vi {ĐÀO}$\rightarrow $\vi {DÀO}, \vi {TỪ}$\rightarrow $\vi {TU}, \vi {SƯỜN}$\rightarrow $\vi {SUÒN}), causing all five logged branches to return wrong top-1 pages}{figure.5}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Limitations and Conclusion}{13}{section.6}\protected@file@percent }
+\newlabel{sec:conclusion}{{6}{13}{Limitations and Conclusion}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{Limitations.}{13}{section*.15}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Conclusion.}{13}{section*.16}\protected@file@percent }
+\bibstyle{splncs04}
+\bibdata{references}
+\bibcite{bai2025qwen25vl}{1}
+\bibcite{biten2019stvqa}{2}
+\bibcite{chen2024bgem3}{3}
+\bibcite{cormack2009rrf}{4}
+\bibcite{dettmers2023qlora}{5}
+\bibcite{doan2024vintern}{6}
+\bibcite{du2020ppocr}{7}
+\bibcite{efron1993bootstrap}{8}
+\bibcite{faysse2025colpali}{9}
+\bibcite{fox1994combsum}{10}
+\bibcite{holm1979simple}{11}
+\bibcite{khattab2020colbert}{12}
+\bibcite{lewis2020rag}{13}
+\@writefile{toc}{\contentsline {subsubsection}{Disclosure of Interests.}{14}{section*.17}\protected@file@percent }
+\bibcite{livathinos2024docling}{14}
+\bibcite{mace2025vidorev2}{15}
+\bibcite{mathew2022infographicvqa}{16}
+\bibcite{mathew2021docvqa}{17}
+\bibcite{montague2001normalization}{18}
+\bibcite{nguyen2025vitextvqa}{19}
+\bibcite{pechpacheco2000diatom}{20}
+\bibcite{pham2025viocrvqa}{21}
+\bibcite{robertson2009bm25}{22}
+\bibcite{vandinh2026viinfographicvqa}{23}
+\bibcite{vu2021mcocr}{24}
+\bibcite{yu2025visrag}{25}
+\bibcite{zhang2025ohrbench}{26}
+\gdef \@abspage@last{15}

@@ -176,6 +176,10 @@ def compute_significance_tests(
     seed: int = 42,
 ) -> list[dict[str, Any]]:
     pairs = [
+        ("combsum_zscore", "p3"),
+        ("combsum_zscore", "p2b"),
+        ("combsum_zscore", "p4"),
+        ("combsum_zscore", "p4_adaptive"),
         ("p4", "p1"),
         ("p4", "p2"),
         ("p4", "p2b"),
@@ -193,7 +197,7 @@ def compute_significance_tests(
 
     for level in levels:
         loaded: dict[str, dict[str, dict[str, Any]]] = {}
-        for p in ("p1", "p2", "p2b", "p3", "combsum_minmax", "p4", "p4_oracle_level", "p4_adaptive"):
+        for p in ("p1", "p2", "p2b", "p3", "combsum_minmax", "combsum_zscore", "p4", "p4_oracle_level", "p4_adaptive"):
             path = cache_dir / f"rankings_{p}_{level}.jsonl"
             if path.exists():
                 loaded[p] = {

@@ -33,16 +33,18 @@ def _draw_box(
     facecolor: str = "#F4F7FA",
     edgecolor: str = "#1B365D",
     title_color: str = "#1B365D",
-    lw: float = 1.15,
+    lw: float = 1.35,
     ls: str = "-",
-    title_size: float = 7.8,
-    body_size: float = 6.5,
+    title_size: float = 9.2,
+    body_size: float = 8.2,
+    title_frac: float | None = None,
+    body_frac: float | None = None,
 ) -> None:
     patch = FancyBboxPatch(
         (x, y),
         w,
         h,
-        boxstyle="round,pad=0.008,rounding_size=0.014",
+        boxstyle="round,pad=0.006,rounding_size=0.012",
         facecolor=facecolor,
         edgecolor=edgecolor,
         linewidth=lw,
@@ -51,8 +53,10 @@ def _draw_box(
     )
     ax.add_patch(patch)
     if body:
-        title_y = y + h * (0.86 if h > 0.45 else 0.74)
-        body_y = y + h * (0.43 if h > 0.45 else 0.34)
+        t_frac = title_frac if title_frac is not None else (0.87 if h > 0.45 else 0.76)
+        b_frac = body_frac if body_frac is not None else (0.42 if h > 0.45 else 0.34)
+        title_y = y + h * t_frac
+        body_y = y + h * b_frac
         ax.text(
             x + w / 2,
             title_y,
@@ -62,6 +66,7 @@ def _draw_box(
             fontsize=title_size,
             fontweight="bold",
             color=title_color,
+            linespacing=1.12,
             zorder=3,
         )
         ax.text(
@@ -71,8 +76,8 @@ def _draw_box(
             ha="center",
             va="center",
             fontsize=body_size,
-            color="#222222",
-            linespacing=1.28 if h > 0.45 else 1.20,
+            color="#111827",
+            linespacing=1.22 if h > 0.45 else 1.18,
             zorder=3,
         )
     else:
@@ -95,9 +100,9 @@ def _arrow(
     y1: float,
     x2: float,
     y2: float,
-    color: str = "#334E68",
+    color: str = "#1E293B",
     ls: str = "-",
-    lw: float = 1.15,
+    lw: float = 1.35,
 ) -> None:
     ax.annotate(
         "",
@@ -110,13 +115,13 @@ def _arrow(
             linestyle=ls,
             shrinkA=0,
             shrinkB=0,
-            mutation_scale=9.0,
+            mutation_scale=10.5,
         ),
         zorder=5,
     )
 
 
-def _pill(ax: Any, x: float, y: float, text: str, color: str = "#334E68", fc: str = "#FFFFFF", ec: str = "#CBD5E1", fs: float = 5.8) -> None:
+def _pill(ax: Any, x: float, y: float, text: str, color: str = "#1E293B", fc: str = "#FFFFFF", ec: str = "#94A3B8", fs: float = 7.2) -> None:
     ax.text(
         x,
         y,
@@ -126,164 +131,165 @@ def _pill(ax: Any, x: float, y: float, text: str, color: str = "#334E68", fc: st
         fontsize=fs,
         fontweight="bold",
         color=color,
-        linespacing=1.08,
-        bbox=dict(boxstyle="round,pad=0.22", facecolor=fc, edgecolor=ec, linewidth=0.65),
+        linespacing=1.05,
+        bbox=dict(boxstyle="round,pad=0.14", facecolor=fc, edgecolor=ec, linewidth=0.75),
         zorder=6,
     )
 
 
 def plot_fig1_architecture(out_dirs: list[Path]) -> None:
-    fig, ax = plt.subplots(figsize=(10.4, 4.35), dpi=300)
-    ax.set_xlim(0.0, 1.0)
-    ax.set_ylim(0.0, 1.0)
+    plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
+    fig, ax = plt.subplots(figsize=(9.0, 4.45), dpi=300)
+    ax.set_xlim(-0.012, 1.012)
+    ax.set_ylim(-0.010, 1.005)
     ax.axis("off")
 
     # Stage header badges along top
     headers = [
         (0.088, "1. Benchmark Corpus", "#1A365D"),
-        (0.285, "2. Capture Degradation", "#334E68"),
-        (0.524, "3. Retrieval & Fusion", "#334E68"),
-        (0.750, "4. Fixed Generator", "#744210"),
-        (0.925, "5. Held-Out Test Eval", "#22543D"),
+        (0.289, "2. Degradation", "#334E68"),
+        (0.525, "3. Retrieval & Fusion", "#334E68"),
+        (0.752, "4. Generator", "#744210"),
+        (0.924, "5. Test Eval", "#22543D"),
     ]
     for hx, htxt, hcol in headers:
-        ax.text(hx, 0.955, htxt, ha="center", va="center", fontsize=7.8, fontweight="bold", color=hcol)
+        ax.text(hx, 0.962, htxt, ha="center", va="center", fontsize=10.0, fontweight="bold", color=hcol)
 
-    # Subtle shaded container for Stage 2 and Stage 3 (Stage 3 cleanly encloses purple fusion bracket)
+    # Subtle shaded container for Stage 2 and Stage 3
     for gx, gy, gw, gh, gfc, gec in [
-        (0.218, 0.10, 0.135, 0.81, "#F8FAFC", "#CBD5E1"),
-        (0.410, 0.10, 0.228, 0.81, "#F8FAFC", "#CBD5E1"),
+        (0.222, 0.095, 0.134, 0.825, "#F8FAFC", "#94A3B8"),
+        (0.412, 0.095, 0.226, 0.825, "#F8FAFC", "#94A3B8"),
     ]:
         ax.add_patch(
             FancyBboxPatch(
                 (gx, gy), gw, gh,
-                boxstyle="round,pad=0.008,rounding_size=0.015",
-                facecolor=gfc, edgecolor=gec, linewidth=0.75, linestyle=":", zorder=1,
+                boxstyle="round,pad=0.006,rounding_size=0.014",
+                facecolor=gfc, edgecolor=gec, linewidth=0.9, linestyle=":", zorder=1,
             )
         )
 
     # Column 1: Benchmark Corpus (solid border -> ViScanRAG protocol)
     _draw_box(
-        ax, 0.008, 0.10, 0.160, 0.81,
+        ax, 0.005, 0.095, 0.166, 0.825,
         "Official Test Splits\n(seed = 42)",
-        "• ViOCRVQA† (VI)\n  300 imgs / 150 QA\n• ViInfoVQA (VI)\n  192 imgs / 150 QA\n• ViTextVQA (VI)\n  300 imgs / 150 QA\n• ViDoRe InfoVQA (EN)\n  300 imgs / 150 QA\n\nTotal: 1,092 imgs\n600 QA (180 Dev / 420 Test)\nWithin-dataset pools",
+        "• ViOCRVQA† (VI)\n  300 imgs / 150 QA\n• ViInfoVQA (VI)\n  192 imgs / 150 QA\n• ViTextVQA (VI)\n  300 imgs / 150 QA\n• ViDoRe Info (EN)\n  300 imgs / 150 QA\n\n1,092 imgs | 600 QA\n180 Dev / 420 Test\nPer-dataset pools",
         facecolor="#EBF4FF", edgecolor="#2B6CB0", title_color="#1A365D",
-        lw=1.35, ls="-", title_size=7.3, body_size=6.1,
+        lw=1.5, ls="-", title_size=9.0, body_size=7.9, title_frac=0.90, body_frac=0.43,
     )
 
     # Column 2: Capture Degradation (solid borders -> ViScanRAG protocol)
     _draw_box(
-        ax, 0.226, 0.67, 0.119, 0.21,
-        "Clean (1.00×)", "Original test raster\n(no noise)",
+        ax, 0.229, 0.675, 0.120, 0.225,
+        "Clean (1.00×)", "Original test\nimages",
         facecolor="#E6FFFA", edgecolor="#2C7A7B", title_color="#234E52",
-        lw=1.25, ls="-", title_size=7.1, body_size=6.0,
+        lw=1.4, ls="-", title_size=8.6, body_size=8.0, title_frac=0.73, body_frac=0.31,
     )
     _draw_box(
-        ax, 0.226, 0.40, 0.119, 0.21,
-        "Mild (0.675×)", "0.675× scale,\nskew ±3°, Q=60",
+        ax, 0.229, 0.395, 0.120, 0.225,
+        "Mild (0.675×)", "Scale 0.675×,\n±3°, JPEG 60",
         facecolor="#FEFCBF", edgecolor="#B7791F", title_color="#744210",
-        lw=1.25, ls="-", title_size=7.1, body_size=6.0,
+        lw=1.4, ls="-", title_size=8.6, body_size=8.0, title_frac=0.73, body_frac=0.31,
     )
     _draw_box(
-        ax, 0.226, 0.13, 0.119, 0.21,
-        "Severe (0.40×)", "0.40×, 3×3 blur,\n±7°, shadow, Q=35",
+        ax, 0.229, 0.115, 0.120, 0.225,
+        "Severe (0.40×)", "Blur 3×3, ±7°,\nshadow, Q=35",
         facecolor="#FED7D7", edgecolor="#C53030", title_color="#742A2A",
-        lw=1.25, ls="-", title_size=7.1, body_size=6.0,
+        lw=1.4, ls="-", title_size=8.6, body_size=8.0, title_frac=0.73, body_frac=0.31,
     )
 
-    # Clean single arrow Col 1 -> Col 2 container
-    _arrow(ax, 0.174, 0.505, 0.212, 0.505, color="#334E68")
-    _pill(ax, 0.193, 0.575, "Pages")
+    # Clean single arrow Col 1 -> Col 2 container (wide 0.051 gutter!)
+    _arrow(ax, 0.177, 0.508, 0.216, 0.508, color="#1E293B")
+    _pill(ax, 0.1965, 0.565, "Pages", fs=6.8)
 
     # Column 3: Retrieval & Fusion (dashed borders -> off-the-shelf / training-free)
     _draw_box(
-        ax, 0.418, 0.72, 0.194, 0.165,
+        ax, 0.420, 0.735, 0.194, 0.170,
         "Legacy OCR: P1 & P2a",
-        "P1 PaddleOCR → BGE-M3 & B0 BM25\nP2a Docling (RapidOCR) → BGE-M3",
+        "P1 PaddleOCR → BGE-M3/B0\nP2a Docling → BGE-M3",
         facecolor="#FFF5F0", edgecolor="#D55E00", title_color="#9C4221",
-        lw=1.15, ls="--", title_size=7.1, body_size=6.0,
+        lw=1.35, ls="--", title_size=8.6, body_size=7.9, title_frac=0.76, body_frac=0.32,
     )
     _draw_box(
-        ax, 0.418, 0.52, 0.194, 0.165,
+        ax, 0.420, 0.530, 0.194, 0.170,
         "VLM-OCR: P2b",
-        "Qwen2.5-VL-3B (4-bit, 768px)\n→ BGE-M3, B0 BM25 & NoDiac.",
+        "Qwen2.5-VL (4-bit, 768px)\n→ BGE-M3, B0 & NoDiac.",
         facecolor="#FFFBEB", edgecolor="#D69E2E", title_color="#744210",
-        lw=1.15, ls="--", title_size=7.1, body_size=6.0,
+        lw=1.35, ls="--", title_size=8.6, body_size=7.9, title_frac=0.76, body_frac=0.32,
     )
     _draw_box(
-        ax, 0.418, 0.32, 0.194, 0.165,
+        ax, 0.420, 0.325, 0.194, 0.170,
         "OCR-Free Visual: P3",
-        "ColQwen2.5-v0.2 (4-bit NF4)\n→ Patch Multi-Vector MaxSim",
+        "ColQwen2.5-v0.2 (4-bit NF4)\n→ Multi-Vector MaxSim",
         facecolor="#E6FFFA", edgecolor="#009E73", title_color="#22543D",
-        lw=1.15, ls="--", title_size=7.1, body_size=6.0,
+        lw=1.35, ls="--", title_size=8.6, body_size=7.9, title_frac=0.76, body_frac=0.32,
     )
     _draw_box(
-        ax, 0.418, 0.12, 0.194, 0.165,
-        "Training-Free Fusion (P2b + P3)",
-        "Score: F-MM, F-Z (CombSUM)\nRank: RRF-Fix/Ora/Adp (Dev-tuned)",
+        ax, 0.420, 0.115, 0.194, 0.175,
+        "Fusion (P2b + P3)",
+        "Score: F-MM, F-Z (CombSUM)\nRank: RRF-Fix/Ora/Adp",
         facecolor="#F3E8FF", edgecolor="#6B46C1", title_color="#44337A",
-        lw=1.15, ls="--", title_size=6.8, body_size=6.0,
+        lw=1.35, ls="--", title_size=8.6, body_size=7.9, title_frac=0.76, body_frac=0.32,
     )
 
-    # Clean single arrow Col 2 container -> Col 3 container
-    _arrow(ax, 0.359, 0.505, 0.404, 0.505, color="#334E68")
-    _pill(ax, 0.381, 0.585, "Degraded\nImages")
+    # Clean single arrow Col 2 container -> Col 3 container (wide 0.056 gutter!)
+    _arrow(ax, 0.362, 0.508, 0.406, 0.508, color="#1E293B")
+    _pill(ax, 0.384, 0.578, "Degraded\nImgs", fs=6.6)
 
-    # Dedicated Purple Dashed Bracket enclosed INSIDE Stage 3 container (x=0.630)
-    ax.plot([0.617, 0.630], [0.602, 0.602], color="#6B46C1", lw=1.15, ls="--", zorder=4)
-    ax.plot([0.617, 0.630], [0.402, 0.402], color="#6B46C1", lw=1.15, ls="--", zorder=4)
-    ax.plot([0.630, 0.630], [0.202, 0.602], color="#6B46C1", lw=1.15, ls="--", zorder=4)
-    _arrow(ax, 0.630, 0.202, 0.618, 0.202, color="#6B46C1", ls="--", lw=1.15)
+    # Dedicated Purple Dashed Bracket enclosed INSIDE Stage 3 container (x=0.629)
+    ax.plot([0.618, 0.629], [0.615, 0.615], color="#6B46C1", lw=1.35, ls="--", zorder=4)
+    ax.plot([0.618, 0.629], [0.410, 0.410], color="#6B46C1", lw=1.35, ls="--", zorder=4)
+    ax.plot([0.629, 0.629], [0.202, 0.615], color="#6B46C1", lw=1.35, ls="--", zorder=4)
+    _arrow(ax, 0.629, 0.202, 0.619, 0.202, color="#6B46C1", ls="--", lw=1.35)
 
     # Column 4: Fixed Open Generator (dashed border)
     _draw_box(
-        ax, 0.692, 0.23, 0.114, 0.46,
-        "Qwen2.5-VL-3B\n(4-bit, greedy)",
-        "Top-3 context\n+ query\n($0 API cost)\n\nModes:\n• Native (txt/img)\n• Image (Severe)",
+        ax, 0.692, 0.175, 0.120, 0.555,
+        "Qwen2.5-VL\n(3B, 4-bit)",
+        "Top-3 context\n+ query\n(greedy, $0)\n\nModes:\n• Native\n  (txt / img)\n• Image\n  (Severe)",
         facecolor="#FFFBEB", edgecolor="#B7791F", title_color="#744210",
-        lw=1.15, ls="--", title_size=7.0, body_size=6.0,
+        lw=1.35, ls="--", title_size=8.6, body_size=7.9, title_frac=0.87, body_frac=0.39,
     )
 
-    # Clean arrow Stage 3 container -> Col 4 Generator
-    _arrow(ax, 0.646, 0.460, 0.687, 0.460, color="#334E68")
-    _pill(ax, 0.667, 0.540, "Top-3\nCtx")
+    # Clean arrow Stage 3 container -> Col 4 Generator (wide 0.054 gutter!)
+    _arrow(ax, 0.644, 0.452, 0.686, 0.452, color="#1E293B")
+    _pill(ax, 0.665, 0.520, "Top-3\nCtx", fs=6.8)
 
     # Column 5: Evaluation Suite (solid border -> ViScanRAG protocol)
     _draw_box(
-        ax, 0.858, 0.10, 0.134, 0.81,
+        ax, 0.858, 0.095, 0.137, 0.825,
         "Held-Out Test\n(n = 315 VI)",
-        "Retrieval:\n• R@1, NDCG@5\n• 95% Bootstrap CI\n• Holm–Bonferroni\n\nEnd-to-End QA:\n• ANLS (τ=0.5, VI)\n• Native vs. Image\n\nDiagnostics:\n• CER, WER, DER\n• NoDiac. & EN Ctrl\n• Latency & VRAM",
+        "Retrieval:\n• R@1, NDCG@5\n• 95% Boot. CI\n• Holm-Bonf.\n\nEnd-to-End QA:\n• ANLS (τ=0.5)\n• Native vs. Img\n\nDiagnostics:\n• CER/WER/DER\n• NoDiac., EN\n• Latency/VRAM",
         facecolor="#F0FFF4", edgecolor="#2F855A", title_color="#22543D",
-        lw=1.35, ls="-", title_size=7.2, body_size=6.0,
+        lw=1.5, ls="-", title_size=8.8, body_size=7.8, title_frac=0.90, body_frac=0.42,
     )
 
-    # Clean arrow Col 4 -> Col 5 (generous 0.052 gutter for Ans. pill!)
-    _arrow(ax, 0.812, 0.460, 0.853, 0.460, color="#334E68")
-    _pill(ax, 0.832, 0.530, "Ans.")
+    # Clean arrow Col 4 -> Col 5 (wide 0.046 gutter!)
+    _arrow(ax, 0.818, 0.452, 0.852, 0.452, color="#1E293B")
+    _pill(ax, 0.835, 0.512, "Ans.", fs=6.9)
 
     # Direct Retrieval Evaluation Bypass: straight clean dotted arrow from Stage 3 container -> Stage 5
-    _arrow(ax, 0.646, 0.835, 0.853, 0.835, color="#2F855A", ls=":", lw=1.3)
-    _pill(ax, 0.750, 0.835, "Top-20 Page Rankings (Direct Eval)", color="#22543D", fc="#F0FFF4", ec="#2F855A", fs=5.8)
+    _arrow(ax, 0.644, 0.840, 0.852, 0.840, color="#2F855A", ls=":", lw=1.6)
+    _pill(ax, 0.748, 0.840, "Top-20 Rankings (Direct)", color="#22543D", fc="#F0FFF4", ec="#2F855A", fs=7.4)
 
     # Clean 4-item bottom legend
     leg_y = 0.032
-    ax.plot([0.04, 0.072], [leg_y, leg_y], color="#1B365D", lw=1.35, ls="-")
-    ax.text(0.078, leg_y, "ViScanRAG protocol", va="center", ha="left", fontsize=6.5, color="#1B365D")
+    ax.plot([0.025, 0.058], [leg_y, leg_y], color="#1B365D", lw=1.6, ls="-")
+    ax.text(0.064, leg_y, "ViScanRAG protocol", va="center", ha="left", fontsize=8.4, fontweight="bold", color="#1B365D")
 
-    ax.plot([0.245, 0.277], [leg_y, leg_y], color="#555555", lw=1.2, ls="--")
-    ax.text(0.283, leg_y, "Off-the-shelf models / fusion", va="center", ha="left", fontsize=6.5, color="#444444")
+    ax.plot([0.265, 0.298], [leg_y, leg_y], color="#475569", lw=1.5, ls="--")
+    ax.text(0.304, leg_y, "Off-the-shelf / fusion", va="center", ha="left", fontsize=8.4, fontweight="bold", color="#334155")
 
-    ax.plot([0.515, 0.547], [leg_y, leg_y], color="#6B46C1", lw=1.2, ls="--")
-    ax.text(0.553, leg_y, "P2b + P3 → Fusion", va="center", ha="left", fontsize=6.5, color="#44337A")
+    ax.plot([0.525, 0.558], [leg_y, leg_y], color="#6B46C1", lw=1.5, ls="--")
+    ax.text(0.564, leg_y, "P2b + P3 → Fusion", va="center", ha="left", fontsize=8.4, fontweight="bold", color="#44337A")
 
-    ax.plot([0.720, 0.752], [leg_y, leg_y], color="#2F855A", lw=1.3, ls=":")
-    ax.text(0.758, leg_y, "Direct top-20 retrieval eval", va="center", ha="left", fontsize=6.5, color="#22543D")
+    ax.plot([0.745, 0.778], [leg_y, leg_y], color="#2F855A", lw=1.6, ls=":")
+    ax.text(0.784, leg_y, "Direct top-20 eval", va="center", ha="left", fontsize=8.4, fontweight="bold", color="#22543D")
 
-    fig.tight_layout(pad=0.15)
+    fig.tight_layout(pad=0.10)
     for d in out_dirs:
         d.mkdir(parents=True, exist_ok=True)
-        fig.savefig(d / "fig1_architecture.png", dpi=300, bbox_inches="tight", pad_inches=0.04)
-        fig.savefig(d / "fig1_architecture.pdf", bbox_inches="tight", pad_inches=0.04)
+        fig.savefig(d / "fig1_architecture.png", dpi=300, bbox_inches="tight", pad_inches=0.06)
+        fig.savefig(d / "fig1_architecture.pdf", bbox_inches="tight", pad_inches=0.06)
         print(f"[DONE] Saved {d / 'fig1_architecture'}.{{png,pdf}}")
     plt.close(fig)
 

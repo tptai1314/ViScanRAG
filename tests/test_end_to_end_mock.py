@@ -195,6 +195,10 @@ def run_test() -> None:
             loaded["combsum_minmax"] = fused_mm
             save_rankings(fused_mm, cache_dir / f"rankings_combsum_minmax_{lvl}.jsonl")
 
+            fused_zs = fuse_ranking_files(loaded["p2"], loaded["p3"], method="zscore", weight_ocr=0.4)
+            loaded["combsum_zscore"] = fused_zs
+            save_rankings(fused_zs, cache_dir / f"rankings_combsum_zscore_{lvl}.jsonl")
+
             for p, recs in loaded.items():
                 ev = evaluate_ranking_records(recs, split="test")
                 ret_rows.append(
@@ -266,13 +270,14 @@ def run_test() -> None:
         errs = mine_error_cases(cache_dir, res_dir, split="test")
 
         assert len(ci_rows) > 0 and len(sig) > 0 and "p_holm" in sig[0]
+        assert any(r["pipeline_a"] == "combsum_zscore" and r["pipeline_b"] == "p3" for r in sig)
         assert len(slopes) >= 4 and "p1" in inter and len(sys_tbl) >= 4
         assert agree is not None and agree["inter_rater_cohen_kappa"] == 1.0
         assert len(errs) > 0
 
-        plot_fig2_degradation(res_dir, fig_dir)
-        plot_fig3_domain_and_ablation(res_dir, fig_dir)
-        plot_fig4_der_and_tradeoff(res_dir, fig_dir)
+        plot_fig2_degradation(res_dir, [fig_dir])
+        plot_fig3_domain_and_ablation(res_dir, [fig_dir])
+        plot_fig4_der_and_tradeoff(res_dir, [fig_dir])
 
         tex_dir = root / "tables"
         for fn in (export_main_table, export_domain_table, export_en_vs_vi_table, export_system_table):
