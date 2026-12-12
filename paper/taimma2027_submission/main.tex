@@ -24,12 +24,12 @@
 \titlerunning{ViScanRAG: Multimodal RAG on Degraded Vietnamese Images}
 
 \author{
-  Tran Tai\inst{1}\,\orcidlink{0009-0001-2606-0218} \and
+  Tran Phat Tai\inst{1}\,\orcidlink{0009-0001-2606-0218} \and
   Pham Kha Vy\inst{1}\textsuperscript{(*)}\,\orcidlink{0009-0008-1958-3070} \and
   Cao Hong Nga\inst{1}\textsuperscript{(*)}\,\orcidlink{0000-0003-0343-6523} \and
   Jia-Ching Wang\inst{2}\textsuperscript{(*)}\,\orcidlink{0000-0003-0024-6732}
 }
-\authorrunning{T. Tai et al.}
+\authorrunning{T. P. Tai et al.}
 \institute{
   FPT University, Can Tho Campus, Can Tho, Vietnam\\
   \email{taitpce181632@fpt.edu.vn}, \email{vypkce182254@fpt.edu.vn},\\
@@ -38,7 +38,7 @@
   Department of Computer Science \& Information Engineering,\\
   National Central University, Taoyuan, Taiwan\\
   \email{jcw@csie.ncu.edu.tw}\\
-  \textsuperscript{(*)}are the corresponding authors.
+  \textsuperscript{(*)}~are the corresponding authors.
 }
 
 \maketitle
@@ -334,7 +334,7 @@ Under Severe noise ($0.40\times$, blur, skew), P1 outputs ``\texttt{DÀO DUY TU 
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.80\textwidth]{figures/fig5_qualitative_case.pdf}
+\includegraphics[width=0.94\textwidth]{figures/fig5_qualitative_case.pdf}
 \caption{%
   Severe retrieval failure from ViTextVQA Test (\texttt{vitextvqa\_021}, gold \texttt{vitextvqa\_13499}).
   Neon glare corrupts Clean P1; Severe noise strips marks on every word ($\text{DER}=1.00$: \vi{ĐÀO}$\rightarrow$\vi{DÀO}, \vi{TỪ}$\rightarrow$\vi{TU}, \vi{SƯỜN}$\rightarrow$\vi{SUÒN}), causing all five logged branches to return wrong top-1 pages.}

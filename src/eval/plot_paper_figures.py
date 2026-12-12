@@ -78,7 +78,7 @@ def plot_fig2_degradation(results_dir: Path, out_dirs: list[Path]) -> None:
     if not ret_rows:
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.35), dpi=300)
 
     # Panel (a): VI Test NDCG@5 across Clean -> Mild -> Severe
     levels = ["clean", "mild", "severe"]
@@ -130,23 +130,24 @@ def plot_fig2_degradation(results_dir: Path, out_dirs: list[Path]) -> None:
         vi_chg = [-float(by_s[p]["vi_rel_drop_pct"]) for p in pipes]
         en_chg = [-float(by_s[p]["en_rel_drop_pct"]) for p in pipes]
         bx = np.arange(len(pipes))
-        w = 0.36
+        w = 0.34
         b1 = ax2.bar(bx - w / 2, vi_chg, width=w, label="ViInfographicVQA (VI, 192p)", color="#C0392B", alpha=0.88)
         b2 = ax2.bar(bx + w / 2, en_chg, width=w, label="ViDoRe InfoVQA (EN, 300p)", color="#2980B9", alpha=0.88)
         ax2.axhline(0.0, color="#333333", linewidth=0.8)
-        for bars in (b1, b2):
+        for is_en, bars in enumerate((b1, b2)):
             for bar in bars:
                 h = bar.get_height()
                 va = "bottom" if h >= 0 else "top"
                 dy = 2 if h >= 0 else -2
+                dx = -1.2 if is_en == 0 else 1.2
                 ax2.annotate(
                     f"{h:+.1f}",
                     xy=(bar.get_x() + bar.get_width() / 2, h),
-                    xytext=(0, dy),
+                    xytext=(dx, dy),
                     textcoords="offset points",
                     ha="center",
                     va=va,
-                    fontsize=6.4,
+                    fontsize=5.5,
                 )
         ax2.set_xticks(bx)
         ax2.set_xticklabels([PIPELINE_STYLE[p]["short"] for p in pipes], rotation=18, ha="right")
@@ -166,7 +167,7 @@ def plot_fig3_domain_and_ablation(results_dir: Path, out_dirs: list[Path]) -> No
     if not dom_rows and not abl_rows:
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.35), dpi=300)
 
     # Panel (a): Severe NDCG@5 per VI domain + Orig. VI (n=210)
     if dom_rows:
@@ -265,7 +266,7 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
     if not (der_p1 or der_p2 or der_p2b) and not sys_rows:
         return
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.2, 3.35), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.35), dpi=300)
 
     # Panel (a): DER across Mild & Severe by domain
     if der_p1 or der_p2 or der_p2b:
@@ -348,12 +349,12 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
                 )
 
         # Clean zoomed inset for the top-right cluster (P3, F-Z, RRF-Fix, RRF-Adp)
-        ax_ins = ax2.inset_axes([0.23, 0.44, 0.41, 0.48])
+        ax_ins = ax2.inset_axes([0.225, 0.44, 0.435, 0.48])
         ins_offsets = {
-            "p3": (4, 11),
-            "combsum_zscore": (-9, 0),
-            "p4": (-9, 0),
-            "p4_adaptive": (-9, 0),
+            "p3": (0, 11),
+            "combsum_zscore": (-9, 1),
+            "p4": (-9, 2),
+            "p4_adaptive": (-7, -8),
         }
         for p in ("p3", "combsum_zscore", "p4", "p4_adaptive"):
             if p not in sev_ndcg or p not in by_sys:
@@ -383,17 +384,17 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
                 ha=ha_val,
                 va="center",
                 fontweight="bold",
-                fontsize=5.6,
+                fontsize=5.8,
                 color=st["color"],
             )
-        ax_ins.set_xlim(11.7, 16.3)
-        ax_ins.set_ylim(68.9, 75.5)
+        ax_ins.set_xlim(11.4, 16.4)
+        ax_ins.set_ylim(68.2, 75.5)
         ax_ins.set_xticks([12.8, 15.6])
         ax_ins.set_yticks([70, 72, 74])
-        ax_ins.tick_params(labelsize=5.7, pad=1.5)
+        ax_ins.tick_params(labelsize=5.8, pad=1.5)
         ax_ins.grid(True, linestyle="--", alpha=0.35)
         ax_ins.set_facecolor("#FAFBFD")
-        ax_ins.set_title("Zoom: P3 & Fusion", fontsize=6.2, fontweight="bold", pad=2, color="#334E68")
+        ax_ins.set_title("Zoom: P3 & Fusion", fontsize=6.4, fontweight="bold", pad=2, color="#334E68")
         for sp in ax_ins.spines.values():
             sp.set_visible(True)
             sp.set_edgecolor("#475569")
@@ -406,7 +407,7 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
         ax2.annotate(
             "",
             xy=(12.2, 72.1),
-            xytext=(11.6, 72.1),
+            xytext=(11.7, 72.1),
             arrowprops=dict(arrowstyle="->", color="#475569", lw=0.8, ls="--"),
         )
 
@@ -416,7 +417,7 @@ def plot_fig4_der_and_tradeoff(results_dir: Path, out_dirs: list[Path]) -> None:
         ax2.set_ylim(20, 84)
         ax2.set_title("(b) Severe Accuracy vs. Latency (Size = Index s/img)", fontweight="bold")
         ax2.grid(True, linestyle="--", alpha=0.35)
-        ax2.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=6.0, borderpad=0.3, markerscale=0.65, labelspacing=0.3)
+        ax2.legend(loc="lower right", frameon=True, framealpha=0.94, fontsize=6.4, borderpad=0.32, markerscale=0.70, labelspacing=0.32)
 
     fig.tight_layout(w_pad=1.6)
     _save_both(fig, out_dirs, "fig4_der_and_tradeoff")

@@ -4,7 +4,7 @@
 \providecommand\HyField@AuxAddToCoFields[2]{}
 \@writefile{toc}{\contentsline {title}{ViScanRAG: Đánh giá RAG Đa phương thức Dựa trên OCR và Không dùng OCR trên Ảnh Văn bản và Thị giác Tiếng Việt Suy giảm Chất lượng}{1}{chapter.1}\protected@file@percent }
 \@writefile{toc}{\authcount {4}}
-\@writefile{toc}{\contentsline {author}{ Tran Tai\,\orcidlinkX  {}{0009-0001-2606-0218}{} \and Pham Kha Vy\textsuperscript  {(*)}\,\orcidlinkX  {}{0009-0008-1958-3070}{} \and Cao Hong Nga\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0343-6523}{} \and Jia-Ching Wang\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0024-6732}{} }{1}{chapter.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {author}{ Tran Phat Tai\,\orcidlinkX  {}{0009-0001-2606-0218}{} \and Pham Kha Vy\textsuperscript  {(*)}\,\orcidlinkX  {}{0009-0008-1958-3070}{} \and Cao Hong Nga\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0343-6523}{} \and Jia-Ching Wang\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0024-6732}{} }{1}{chapter.1}\protected@file@percent }
 \citation{lewis2020rag}
 \citation{chen2024bgem3,livathinos2024docling}
 \citation{faysse2025colpali}
@@ -118,27 +118,27 @@
 \newlabel{fig:der_tradeoff}{{4}{12}{(a) Tỷ lệ Lỗi Dấu (DER, \%) cấp từ tiếng Việt so với đầu ra Clean theo từng miền ở mức suy giảm Mild và Severe. (b) NDCG@5 mức Severe tiếng Việt so với độ trễ truy hồi trung bình (ms/truy vấn), diện tích điểm tỷ lệ với chi phí lập chỉ mục (s/ảnh); ô phóng to minh họa cụm P3 và các điểm hợp nhất cộng gộp P2b + P3 (RRF-Fix/Adp ký hiệu RRF-Fixed/Adaptive)}{figure.4}{}}
 \@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces So sánh đồ họa thông tin tương đồng miền (\texttt  {NDCG@5}, \%): ViInfographicVQA (VI, 192 trang, $n=105$) so với ViDoRe InfoVQA (EN, 300 trang, $n=105$). Tương tác $\Delta _{\text  {int}} = \text  {drop}_{\text  {VI}} - \text  {drop}_{\text  {EN}}$ (đpt) và trị số $p$ bootstrap hai phía (5,000 lần lấy mẫu lại); không có tương tác nào đạt $p < 0.05$.}}{12}{table.5}\protected@file@percent }
 \newlabel{tab:en_vs_vi}{{5}{12}{So sánh đồ họa thông tin tương đồng miền (\texttt {NDCG@5}, \%): ViInfographicVQA (VI, 192 trang, $n=105$) so với ViDoRe InfoVQA (EN, 300 trang, $n=105$). Tương tác $\Delta _{\text {int}} = \text {drop}_{\text {VI}} - \text {drop}_{\text {EN}}$ (đpt) và trị số $p$ bootstrap hai phía (5,000 lần lấy mẫu lại); không có tương tác nào đạt $p < 0.05$}{table.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{13}{subsection.5.3}\protected@file@percent }
-\newlabel{sec:rq3}{{5.3}{13}{RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{subsection.5.3}{}}
-\@writefile{toc}{\contentsline {paragraph}{Chuẩn hóa Điểm số Dẫn đầu Trung bình; RRF Thích nghi Kém hiệu quả.}{13}{section*.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{12}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:rq3}{{5.3}{12}{RQ3: Hợp nhất Không cần Huấn luyện và Lan truyền Lỗi QA Đầu cuối}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{Chuẩn hóa Điểm số Dẫn đầu Trung bình; RRF Thích nghi Kém hiệu quả.}{12}{section*.13}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{QA Đầu cuối và Lan truyền Lỗi giữa Ngữ cảnh Nguyên bản và Ảnh.}{13}{section*.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{13}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:eff_case}{{5.4}{13}{Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{subsection.5.4}{}}
 \citation{vu2021mcocr}
 \@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Hiệu năng hệ thống trên một GPU 12\,GB đơn lẻ (NVIDIA RTX 5070 Ti Laptop) với bộ sinh cục bộ Qwen2.5-VL-3B 4-bit (chi phí API \$0). Độ trễ truy hồi phản ánh tìm kiếm vét cạn trên từng tập dữ liệu ($\le 300$ trang). Độ trễ sinh tính trung bình trên các lượt chạy Test tiếng Việt ngữ cảnh nguyên bản qua Clean, Mild và Severe. $^{\dagger }$Ước lượng cộng gộp từ P2b + P3 cộng thêm 0.5\,ms chi phí hợp nhất.}}{14}{table.6}\protected@file@percent }
 \newlabel{tab:system_efficiency}{{6}{14}{Hiệu năng hệ thống trên một GPU 12\,GB đơn lẻ (NVIDIA RTX 5070 Ti Laptop) với bộ sinh cục bộ Qwen2.5-VL-3B 4-bit (chi phí API \$0). Độ trễ truy hồi phản ánh tìm kiếm vét cạn trên từng tập dữ liệu ($\le 300$ trang). Độ trễ sinh tính trung bình trên các lượt chạy Test tiếng Việt ngữ cảnh nguyên bản qua Clean, Mild và Severe. $^{\dagger }$Ước lượng cộng gộp từ P2b + P3 cộng thêm 0.5\,ms chi phí hợp nhất}{table.6}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{14}{subsection.5.4}\protected@file@percent }
-\newlabel{sec:eff_case}{{5.4}{14}{Hiệu năng Hệ thống và Ca Chẩn đoán Định tính}{subsection.5.4}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6}Hạn chế và Kết luận}{14}{section.6}\protected@file@percent }
-\newlabel{sec:conclusion}{{6}{14}{Hạn chế và Kết luận}{section.6}{}}
-\@writefile{toc}{\contentsline {paragraph}{Hạn chế.}{14}{section*.15}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt  {vitextvqa\_021}, ảnh đích \texttt  {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text  {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1.}}{14}{figure.5}\protected@file@percent }
+\newlabel{fig:qualitative}{{5}{14}{Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt {vitextvqa\_021}, ảnh đích \texttt {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1}{figure.5}{}}
 \bibstyle{splncs04}
 \bibdata{references}
 \bibcite{bai2025qwen25vl}{1}
 \bibcite{biten2019stvqa}{2}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt  {vitextvqa\_021}, ảnh đích \texttt  {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text  {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1.}}{15}{figure.5}\protected@file@percent }
-\newlabel{fig:qualitative}{{5}{15}{Ca thất bại truy hồi định tính từ tập Test ViTextVQA (\texttt {vitextvqa\_021}, ảnh đích \texttt {vitextvqa\_13499}). Ánh chói đèn neon làm hỏng đầu ra P1 ngay trên ảnh Clean; mức Severe làm mất dấu ở mọi từ ($\text {DER}=1.00$: ĐÀO$\rightarrow $DÀO, TỪ$\rightarrow $TU, SƯỜN$\rightarrow $SUÒN), khiến cả năm nhánh ghi nhận đều truy hồi sai trang top-1}{figure.5}{}}
+\bibcite{chen2024bgem3}{3}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Hạn chế và Kết luận}{15}{section.6}\protected@file@percent }
+\newlabel{sec:conclusion}{{6}{15}{Hạn chế và Kết luận}{section.6}{}}
+\@writefile{toc}{\contentsline {paragraph}{Hạn chế.}{15}{section*.15}\protected@file@percent }
 \@writefile{toc}{\contentsline {paragraph}{Kết luận.}{15}{section*.16}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsubsection}{Tuyên bố xung đột lợi ích.}{15}{section*.17}\protected@file@percent }
-\bibcite{chen2024bgem3}{3}
 \bibcite{cormack2009rrf}{4}
 \bibcite{dettmers2023qlora}{5}
 \bibcite{doan2024vintern}{6}
