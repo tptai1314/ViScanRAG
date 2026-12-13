@@ -111,6 +111,7 @@ def main() -> None:
                     "--config", CFG,
                     "--adapter", adapter_dir,
                     "--tag", f"p3_{mode}_u{u_sz}",
+                    "--overwrite",
                 ],
                 args.dry_run,
             )

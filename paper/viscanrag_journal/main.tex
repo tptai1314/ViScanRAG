@@ -1,0 +1,364 @@
+% AnchorPatch Complete Conference Manuscript (Springer LNCS Format)
+\documentclass[runningheads]{llncs}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T5,T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{orcidlink}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+% Macro for crisp Vietnamese diacritics inside English text
+\newcommand{\vi}[1]{{\fontencoding{T5}\fontfamily{lmr}\selectfont #1}}
+
+\begin{document}
+
+\title{AnchorPatch: Query-Anchored Semi-Supervised QLoRA for Degraded Vietnamese Visual Document Retrieval}
+\titlerunning{AnchorPatch: Degraded Vietnamese Visual Document Retrieval}
+
+\author{
+  Pham Kha Vy\inst{1}\,\orcidlink{0009-0008-1958-3070} \and
+  Tran Tai\inst{1}\,\orcidlink{0009-0001-2606-0218} \and
+  Cao Hong Nga\inst{1}\textsuperscript{(*)}\,\orcidlink{0000-0003-0343-6523} \and
+  Jia-Ching Wang\inst{2}\textsuperscript{(*)}\,\orcidlink{0000-0003-0024-6732}
+}
+\authorrunning{P. K. Vy et al.}
+\institute{
+  FPT University, Can Tho Campus, Can Tho, Vietnam\\
+  \email{phamkhavycm2004@gmail.com}, \email{taitpce181632@fpt.edu.vn},\\
+  \email{caohongnga@gmail.com}
+  \and
+  Department of Computer Science \& Information Engineering,\\
+  National Central University, Taoyuan, Taiwan\\
+  \email{jcw@csie.ncu.edu.tw}\\
+  \textsuperscript{(*)}are the corresponding authors.
+}
+
+\maketitle
+
+\begin{abstract}
+Multimodal document retrieval under poor capture conditions forces an unpleasant trade-off on Vietnamese collections.
+OCR-first pipelines lose stacked vowel and tone marks that distinguish unrelated words: stripping diacritics solely from Clean Qwen2.5-VL OCR text drops BGE-M3 NDCG@5 by 35.74 percentage points (4.4$\times$ the Severe image-noise drop), while corrupted OCR transcripts cost 5.77 to 6.10 ANLS points during answer generation.
+Zero-shot OCR-free retrieval (ColQwen2.5) avoids transcription failures and beats PaddleOCR across every noise level ($p_{\text{holm}}=0.0024$), yet still drops under severe blur and downsampling; training-free Z-score fusion (F-Z) improves baseline means to 78.91\% Clean and 74.10\% Severe NDCG@5, but requires running both VLM-OCR and ColQwen2.5 during indexing (3.00\,s/image).
+To match or surpass dual-branch fusion with one fast OCR-free model on an 8\,GB GPU, we propose \textbf{AnchorPatch}, a semi-supervised 4-bit QLoRA adaptation method.
+We show that naively fine-tuning quantized late-interaction encoders against offline frozen Teacher negatives triggers severe orthogonal query drift (cosine to base queries falls to 0.35), collapsing Vietnamese NDCG@5 to 7.38\% (\texttt{cons\_only}) and 1.56\% (\texttt{full}).
+AnchorPatch resolves this collapse within 3,761.7\,MB peak VRAM by pairing Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$) over 1,000 unlabeled Vietnamese images with a token-aligned Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$).
+Across Clean, Mild, and Severe evaluations ($n=315$ Vietnamese, $n=105$ English), \textbf{AnchorPatch} (\texttt{cons\_only}) reaches \textbf{81.49\%}, \textbf{80.94\%}, and \textbf{77.85\%} Vietnamese NDCG@5 ($+7.74$\,pp over zero-shot P3, raw $p=0.0002$; $+2.80$\,pp over supervised QLoRA, raw $p=0.0232$; $+9.95$\,pp on Severe scene-text ViTextVQA).
+It outperforms two-stage F-Z across every noise level while indexing 5.3$\times$ faster without OCR (0.57\,s/image) and improving English control retrieval (92.47\% vs.\ 91.89\% Severe).
+
+\keywords{Visual Document Retrieval \and Semi-Supervised QLoRA \and Vietnamese Diacritics \and Capture Degradation \and Late Interaction \and Subspace Anchoring.}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Retrieval-augmented generation (RAG) over photographed book covers, street storefronts, and dense infographics must retrieve accurate evidence pages under handheld blur, skew, uneven lighting, and heavy JPEG compression~\cite{lewis2020rag}.
+Existing systems follow two routes: OCR-first pipelines transcribe text with engines such as PaddleOCR~\cite{du2020ppocr}, Docling~\cite{livathinos2024docling}, or vision-language models (VLMs)~\cite{bai2025qwen25vl} before indexing with BM25~\cite{robertson2009bm25} or BGE-M3~\cite{chen2024bgem3}, whereas OCR-free retrievers such as ColPali and ColQwen2.5~\cite{faysse2025colpali} encode raw rasters into patch embeddings scored via MaxSim late interaction~\cite{khattab2020colbert}.
+
+On Vietnamese visual text, both routes face structural weaknesses.
+First, Vietnamese distinguishes lexical meaning through vowel modifiers and five tone marks: \vi{ma}, \vi{má}, \vi{mà}, \vi{mả}, \vi{mã}, and \vi{mạ} share identical base letters yet represent unrelated words.
+Under low-resolution mobile capture, these compact marks disappear before base characters become illegible, causing OCR-based retrieval to fail and corrupted OCR tokens to mislead downstream generators.
+Second, while combining VLM-OCR and ColQwen2.5 via training-free Z-score fusion (F-Z) improves baseline accuracy, running both pipelines raises indexing cost to 3.00\,s/image and still degrades whenever street-scene OCR breaks down.
+
+Adapting an OCR-free multi-vector encoder on consumer hardware (8\,GB VRAM) offers an appealing single-stage alternative, because thousands of unlabeled Vietnamese visual-text images exist in public training splits without costly retrieval annotations.
+However, 8\,GB memory limits forbid keeping both a live Teacher and Student ColQwen2.5 model in GPU memory simultaneously.
+When we pre-cache frozen Teacher negatives offline and train a 4-bit QLoRA Student with contrastive InfoNCE loss, we uncover a critical failure mode: Student Vietnamese query vectors drift orthogonally away from the frozen Teacher embedding space (query cosine to zero-shot drops to 0.3523 while pairwise query cosine collapses to 0.94--0.97), causing retrieval to collapse (7.38\% NDCG@5 for consistency training and 1.56\% for joint training) while unadapted English queries remain functional (90.41\% in \texttt{cons\_only}).
+
+To solve this problem, we introduce \textbf{AnchorPatch} (Fig.~\ref{fig:overview}), a memory-efficient semi-supervised 4-bit QLoRA framework tailored to degraded multi-vector retrieval.
+AnchorPatch pre-computes frozen Teacher clean patch features, hard negatives, and initial token-aligned query anchors offline, freeing GPU memory during adaptation.
+During online training within 3,761.7\,MB peak VRAM, AnchorPatch aligns degraded Student patch vectors to clean Teacher patch representations via Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$) while constraining Student queries via a Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$).
+Evaluating across 1,092 benchmark pages and 600 queries built from four published VQA test splits (ViOCRVQA, ViInfographicVQA, ViTextVQA, and English ViDoRe InfoVQA) under Clean, Mild, and Severe capture noise yields four key findings:
+\begin{enumerate}
+  \item \textbf{Diacritic and Generation Loss Quantification:} Stripping document diacritics from Clean VLM-OCR transcripts lowers BGE-M3 NDCG@5 by 35.74\,pp (4.4$\times$ the Severe noise drop), and passing raw Severe images instead of OCR text recovers 5.77 to 6.10 ANLS points in Qwen2.5-VL-3B QA.
+  \item \textbf{Stability via Query Subspace Anchoring:} Adding $\mathcal{L}_{q\text{-cons}}$ completely removes contrastive query drift, stabilizing 4-bit QLoRA adaptation on 8\,GB GPUs without needing a live in-memory Teacher.
+  \item \textbf{Visual Consistency Beats Synthetic Pseudo-Queries and Two-Stage Fusion:} Trained purely with labeled Dev pairs and unlabeled Bidirectional Patch-MaxSim Consistency (\texttt{cons\_only}, $|D_U|=1{,}000$), single-stage AnchorPatch reaches 81.49\% Clean, 80.94\% Mild, and 77.85\% Severe Vietnamese NDCG@5 ($+7.74$\,pp over zero-shot P3, $p=0.0002$; $+9.95$\,pp on Severe ViTextVQA), surpassing two-stage F-Z (74.10\% Severe) while indexing 5.3$\times$ faster (0.57\,s/image) with no OCR.
+  \item \textbf{Scalable Clean Self-Distillation Without Cross-Lingual Forgetting:} Scaling synthetic VLM pseudo-queries past $|D_U|=250$ dilutes supervision because generated questions outnumber labeled Dev pairs by over 4:1, whereas pure visual consistency scales cleanly to 1,000 images and preserves English retrieval (92.47\% vs.\ 91.89\% zero-shot Severe).
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Vietnamese Visual Document Understanding and Benchmarks.}
+Existing Vietnamese multimodal datasets evaluate single-image VQA across book covers (ViOCRVQA~\cite{pham2025viocrvqa}), scene text (ViTextVQA~\cite{nguyen2025vitextvqa}), infographics (ViInfographicVQA~\cite{vandinh2026viinfographicvqa}), and smartphone receipts (MC-OCR 2021~\cite{vu2021mcocr}), often alongside compact models such as Vintern-1B~\cite{doan2024vintern}.
+Short VQA predictions are standardly graded using Average Normalized Levenshtein Similarity (ANLS)~\cite{mathew2021docvqa,biten2019stvqa}.
+To test multi-page retrieval and isolate cross-lingual orthographic effects without layout confounds, we pair these Vietnamese splits with the ViDoRe test subset of English InfographicVQA~\cite{faysse2025colpali,mathew2022infographicvqa}.
+
+\paragraph{OCR Cascading Failures vs.\ OCR-Free Late Interaction.}
+Traditional document RAG relies on OCR extractors such as PaddleOCR~\cite{du2020ppocr} or layout parsers such as Docling~\cite{livathinos2024docling}, followed by Okapi BM25~\cite{robertson2009bm25} or dense embeddings such as BGE-M3~\cite{chen2024bgem3}.
+OHRBench~\cite{zhang2025ohrbench} documented how OCR character corruption and layout mistakes cascade through retrieval and generation on English and Chinese PDFs.
+OCR-free retrievers avoid text extraction by matching visual patch vectors directly: ColPali~\cite{faysse2025colpali} applies ColBERT MaxSim~\cite{khattab2020colbert} over vision-language patches, VisRAG~\cite{yu2025visrag} links visual retrieval with VLM generation, and ViDoRe V2~\cite{mace2025vidorev2} increases distractor difficulty.
+We compare 4-bit NF4 ColQwen2.5~\cite{faysse2025colpali,bai2025qwen25vl,dettmers2023qlora} directly against OCR driven by the same Qwen2.5-VL-3B backbone~\cite{bai2025qwen25vl}.
+
+\paragraph{Score/Rank Fusion and Low-Memory Consistency Adaptation.}
+Training-free fusion combines OCR and visual rankings using Reciprocal Rank Fusion (RRF)~\cite{cormack2009rrf} or normalized CombSUM~\cite{fox1994combsum,montague2001normalization}, including blur-sensitive weighting via Laplacian variance~\cite{pechpacheco2000diatom}.
+To eliminate dual-branch inference cost, AnchorPatch adapts ColQwen2.5 via Low-Rank Adaptation (LoRA)~\cite{hu2022lora} in 4-bit QLoRA~\cite{dettmers2023qlora}.
+Drawing on teacher-student consistency learning~\cite{tarvainen2017mean}, we replace live EMA teacher weights with pre-cached FP16 Teacher patch features and query anchors, allowing stable semi-supervised training within 8\,GB VRAM.
+
+% ============================================================================
+\section{The AnchorPatch Method}
+\label{sec:method}
+
+Figure~\ref{fig:overview} shows the two-stage AnchorPatch architecture, designed to fit semi-supervised multi-vector adaptation onto an 8\,GB GPU while keeping all test splits isolated.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig1_anchorpatch_overview.pdf}
+\caption{%
+  End-to-end \textbf{AnchorPatch} architecture (peak 3,761.7\,MB VRAM).
+  Stage A caches frozen Teacher clean patches ($E_T$), hard negatives, filtered VLM pseudo-queries ($557/967$), and 692 query anchors ($E_T(q)$) offline.
+  Stage B updates 4-bit QLoRA Student adapters (2.86\% trainable weights) using Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$), supervised Dev InfoNCE ($\mathcal{L}_{\text{sup}}$), and the Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$).}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Anti-Leakage Unlabeled Pool and Offline Teacher Bank}
+\label{sec:pool_cache}
+
+We build an unlabeled Vietnamese pool $\mathcal{D}_U$ of 1,000 images drawn exclusively from the \emph{training splits} of ViInfographicVQA (334), ViOCRVQA (334), and ViTextVQA (332).
+Every candidate is hashed with a 64-bit perceptual difference hash (dHash); any image matching an evaluation ID or within Hamming distance $\le 10$ of any of the 1,092 evaluation images is rejected to prevent near-duplicate leakage.
+For each retained unlabeled image $I_{\text{clean}}$, deterministic Mild ($0.675\times$) and Severe ($0.40\times$) views are generated using the corruption model described in Section~\ref{sec:eval_suite}.
+
+Because co-hosting Teacher and Student ColQwen2.5 models exceeds 8\,GB VRAM during backpropagation, Stage A runs the frozen 4-bit Teacher (\texttt{vidore/\allowbreak colqwen2.5-\allowbreak v0.2}) offline before training:
+\begin{enumerate}
+  \item \textbf{Clean Patch Bank:} Encodes all 1,000 Clean $\mathcal{D}_U$ pages into L2-normalized FP16 patch matrices $E_T(I_{\text{clean}})$ and encodes 135 Clean Vietnamese Dev pages along with their top-16 mined hard negatives.
+  \item \textbf{Confidence-Filtered Pseudo-Queries:} Prompts frozen 4-bit Qwen2.5-VL-3B to generate Vietnamese questions over Clean $\mathcal{D}_U$ pages, retaining only queries where the frozen Teacher retrieves the source page at Rank 1 among all 1,000 unlabeled pages with MaxSim score margin $\ge 0.5$ over Rank 2, keeping \textbf{557 / 967 (57.6\%)}.
+  \item \textbf{Unpadded Query Anchor Cache:} Extracts frozen Teacher query token embeddings $E_T(q)$ across all 135 Dev queries and 557 pseudo-queries (692 anchors total), slicing away batch padding via attention masks so token counts match single-query Student forward passes during training.
+\end{enumerate}
+
+\subsection{Bidirectional Patch-MaxSim Consistency}
+\label{sec:patch_cons}
+
+During Stage B, input images are capped at 512\,px long side, and unlabeled views $I_{\text{view}}$ are sampled dynamically as Clean (20\%), Mild (40\%), and Severe (40\%).
+Severe capture noise includes $\pm 7^\circ$ rotation and $0.40\times$ downsampling, which shift spatial patch coordinates relative to Clean layouts.
+Instead of enforcing rigid element-wise L2/cosine alignment across identical patch indices, AnchorPatch matches L2-normalized Student patches $\hat{\mathbf{s}} \in \mathbb{R}^{N_s \times 128}$ from $I_{\text{view}}$ against frozen Teacher patches $\hat{\mathbf{t}} \in \mathbb{R}^{N_t \times 128}$ from $I_{\text{clean}}$ using permutation-tolerant Bidirectional Patch-MaxSim Consistency:
+\begin{equation}
+\mathcal{L}_{\text{cons}}(I_{\text{view}}, I_{\text{clean}})
+= 1 - \frac{1}{2}\!\left(
+  \frac{1}{N_s}\sum_{i=1}^{N_s} \max_{j} (\hat{\mathbf{s}}_i^\top \hat{\mathbf{t}}_j)
+  + \frac{1}{N_t}\sum_{j=1}^{N_t} \max_{i} (\hat{\mathbf{t}}_j^\top \hat{\mathbf{s}}_i)
+\right).
+\label{eq:lcons}
+\end{equation}
+Intuitively, the first term requires every degraded Student patch to locate its clean visual counterpart, while the second prevents representation collapse by requiring every clean Teacher patch to remain recoverable from the degraded view.
+
+\subsection{Query Subspace Drift and Token-Aligned Anchoring}
+\label{sec:query_anchor}
+
+On labeled Dev pairs $(q, I^+)$ (using a randomly sampled Clean, Mild, or Severe view of gold page $I^+$) and filtered pseudo-pairs, let $s^+ = \mathrm{MaxSim}(E_S(q), E_S(I^+))$ and $s_k^- = \mathrm{MaxSim}(E_S(q), \mathbf{t}_k^-)$ over 16 Teacher hard negatives.
+We compute length-normalized MaxSim InfoNCE with temperature $\tau = 0.07$:
+\begin{equation}
+\mathcal{L}_{\text{NCE}}(q, I^+)
+= -\log \frac{\exp(s^+ / \tau)}
+{\exp(s^+ / \tau) + \sum_{k=1}^{16}\exp(s_k^- / \tau)}.
+\label{eq:infonce}
+\end{equation}
+
+Because $\{\mathbf{t}_k^-\}$ come from the frozen Teacher bank while $E_S(q)$ and $E_S(I^+)$ receive LoRA gradients, optimizing Eq.~\eqref{eq:infonce} alone at $\text{lr}=10^{-4}$ causes an \emph{orthogonal query subspace drift}: Student Vietnamese query vectors rotate out of the Teacher subspace (cosine similarity to zero-shot queries drops to 0.3523, while pairwise cosine across distinct Vietnamese queries rises to 0.94--0.97), causing unanchored \texttt{cons\_only} and \texttt{full} runs to collapse to 7.38\% and 1.56\% Clean NDCG@5 while leaving unadapted English retrieval relatively intact (90.41\% in \texttt{cons\_only}).
+
+AnchorPatch prevents this collapse by anchoring Student query tokens directly to their pre-cached Teacher vectors:
+\begin{equation}
+\mathcal{L}_{q\text{-cons}}(q)
+= 1 - \frac{1}{L_q}\sum_{m=1}^{L_q} \widehat{E_S(q)}_m^\top \widehat{E_T(q)}_m,
+\label{eq:lqcons}
+\end{equation}
+falling back to bidirectional MaxSim if token lengths differ.
+The full training objective combines supervised InfoNCE, unlabeled patch consistency, optional pseudo-query InfoNCE, and query anchoring:
+\begin{equation}
+\mathcal{L}_{\text{total}}
+= \big(\mathcal{L}_{\text{sup}} + \lambda_q \mathcal{L}_{q\text{-cons}}\big)
++ \lambda_1 \mathcal{L}_{\text{cons}}
++ \lambda_2 \big(\mathcal{L}_{\text{pseudo}} + \lambda_q \mathcal{L}_{q\text{-cons}}\big),
+\label{eq:total_loss}
+\end{equation}
+with $\lambda_1 = 1.0$, $\lambda_q = 1.0$, and $\lambda_2 \in \{0, 0.25\}$ (our best configuration \texttt{cons\_only} sets $\lambda_2 = 0$).
+We update ColQwen2.5's existing LoRA adapters directly (59,936,768 trainable weights, 2.86\% of 2.09B parameters) using learning rate $2\times 10^{-5}$ (cosine decay, 10\% warmup, 2 epochs, gradient accumulation 8), 8-bit Paged AdamW, and gradient checkpointing.
+
+% ============================================================================
+\section{Evaluation Protocol and Baselines}
+\label{sec:eval_suite}
+
+\subsection{Multi-Domain Evaluation Benchmark and Synthetic Degradation}
+\label{sec:corpus}
+
+To evaluate degraded Vietnamese RAG alongside a clean English control, we construct an evaluation suite from official test splits of four peer-reviewed datasets (Table~\ref{tab:corpora}, seeds $42+1$ to $42+4$).
+Each dataset yields 150 queries paired with 192 to 300 candidate pages under strict within-dataset retrieval.
+Two dataset asymmetries are preserved transparently: ViInfographicVQA's single-image test split provides 192 valid pages (42 distractors) vs.\ 300 pages (150 distractors) in ViDoRe InfoVQA-EN, and ViDoRe InfoVQA-EN omits ground-truth answer strings, serving solely as a retrieval control while Vietnamese Test ($n=315$) evaluates both retrieval and QA.
+Smartphone receipts from MC-OCR 2021~\cite{vu2021mcocr} were excluded because the official distribution archive was inaccessible publicly.
+
+\input{tables/tab_corpora.tex}
+
+Because original VQA questions often rely on deictic phrasing, deterministic preprocessing removes contextual pointers without leaking answers:
+ViOCRVQA inserts cover titles onto 150 non-title, non-genre questions whose answer text never appears in the title ($\ge 6$ chars) while deduplicating multi-volume editions via 6-token title prefixes;
+ViTextVQA retains questions $\ge 28$ characters (answers $\ge 2$ characters) without spatial/deictic templates (\vi{này}, \vi{bên trái}, \vi{bảng hiệu}) and requires named store/company mentions;
+ViInfographicVQA keeps questions $\ge 40$ characters without generic prefixes; and ViDoRe InfoVQA-EN stays verbatim.
+Because title grounding favors ViOCRVQA text matching, all domain analyses also report \textbf{Orig.\ VI ($n=210$)}, combining unmodified ViInfographicVQA and ViTextVQA queries.
+Each dataset is partitioned deterministically (seed $42+999$) into 30\% Dev (45/dataset: 135 VI, 45 EN) and 70\% held-out Test (105/dataset: 315 VI, 105 EN).
+
+Across the 1,092 evaluation pages and 1,000 unlabeled pages, synthetic capture noise scales relative to native resolution ($600\times 600$\,px covers to $\approx 1270\times 2133$\,px infographics) using per-image SHA-256 OpenCV seeds:
+\textbf{Clean ($1.00\times$)} preserves source rasters;
+\textbf{Mild ($0.675\times$)} applies area downsampling ($135/200$), bilinear upsampling, $\theta \sim \mathcal{U}(-3^\circ,+3^\circ)$ rotation, and JPEG $Q=60$; and
+\textbf{Severe ($0.40\times$)} combines $80/200$ downsampling, $3\times 3$ Gaussian blur, $\theta \sim \mathcal{U}(-7^\circ,+7^\circ)$ rotation, directional shadow shading ($\mathcal{U}(0.62,0.78)$ to $\mathcal{U}(0.98,1.05)$), Gaussian noise ($\sigma=14$), and JPEG $Q=35$.
+
+\subsection{Baselines, Statistical Testing, and Hardware Audit}
+\label{sec:baselines}
+
+All dense OCR baselines chunk transcribed text into 384-word spans (64-word overlap), encode with L2-normalized \texttt{BAAI/bge-m3}~\cite{chen2024bgem3}, and take page-level max cosine similarity (top-20):
+\textbf{P1 (PaddleOCR v3)}~\cite{du2020ppocr} with \texttt{lang="vi"}/\texttt{"en"};
+\textbf{P2a (Docling/RapidOCR)}~\cite{livathinos2024docling} enabling table structure without custom Vietnamese ONNX weights; and
+\textbf{P2b (Qwen2.5-VL OCR)}~\cite{bai2025qwen25vl} running 4-bit \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak VL-3B-\allowbreak Instruct} ($\le 768$\,px, max 384 tokens).
+\textbf{B0 (BM25)}~\cite{robertson2009bm25} provides a lexical control using NFC lowercasing and \texttt{underthesea} tokenization.
+\textbf{P3 (Zero-Shot ColQwen2.5)} runs 4-bit NF4 \texttt{vidore/\allowbreak colqwen2.5-\allowbreak v0.2}~\cite{faysse2025colpali,dettmers2023qlora} with FP16 patch matrices.
+
+Five Dev-tuned fusion methods combine P2b and P3 top-20 lists:
+\begin{equation}
+S_{\text{RRF}}(d) = \frac{w}{k + r_{\text{OCR}}(d)} + \frac{1 - w}{k + r_{\text{VIS}}(d)}, \qquad
+S_{\text{CS}}(d) = w\,\hat{s}_{\text{OCR}}(d) + (1 - w)\,\hat{s}_{\text{VIS}}(d),
+\label{eq:fusion}
+\end{equation}
+covering \textbf{RRF-Fixed} and \textbf{RRF-Oracle} ($k=60$, Dev-selected floor $w_{\text{OCR}}=0.1$, $0.2$ Mild for Oracle)~\cite{cormack2009rrf}, \textbf{F-MM} / \textbf{F-Z} (Min-Max / Z-score normalization)~\cite{fox1994combsum,montague2001normalization}, and \textbf{RRF-Adaptive} mapping grayscale Laplacian variance~\cite{pechpacheco2000diatom} via $q(d)=\mathrm{clip}((\ln(1+\mathrm{Var}(\nabla^2 I_d))-\ln 16)/(\ln 1501-\ln 16),0,1)$ to $w(d) = w_{\min} + (w_{\max}-w_{\min})\,q(d)$.
+End-to-end QA passes top-3 contexts to one local 4-bit Qwen2.5-VL-3B-Instruct generator (greedy, 64 tokens max), comparing \emph{native contexts} (OCR text for P1/P2b vs.\ raw images for P3/hybrids) against a Severe \emph{image-context} control passing raw Severe images to all branches.
+
+We report macro \texttt{R@1}, \texttt{NDCG@5}, and ANLS ($\tau=0.5$), plus OCR stability relative to Clean text via NFC CER, WER, diacritic-free CER, and word-level \textbf{Diacritic Error Rate (DER)} (fraction of accented Clean words reappearing in degraded OCR output with wrong/missing marks).
+Bootstrap 95\% CIs use 3,000 resamples~\cite{efron1993bootstrap}; paired tests use 5,000 two-sided resamples with Holm-Bonferroni correction ($m=12$ off-the-shelf pairs per family)~\cite{holm1979simple}; Language $\times$ Degradation interactions use 5,000 independent resamples.
+
+Off-the-shelf models and QA ran on a 12\,GB RTX 5070 Ti Laptop GPU; an FP16-vs.-NF4 quantization check on 100 Clean ViOCRVQA items confirmed identical \texttt{R@1} (87.0\%), Spearman $\rho=0.9271$, and 62.4\% lower peak VRAM (7,791.8 to 2,930.4\,MB).
+All QLoRA training and adapted evaluations (including zero-shot P3 re-evaluated identically under the same package versions) executed on an 8\,GB RTX 4060 Laptop GPU.
+
+% ============================================================================
+\section{Experimental Results and Mechanistic Analysis}
+\label{sec:results}
+
+\subsection{Diacritic Fragility and OCR Error Attribution}
+\label{sec:diacritic_diag}
+
+To understand why Vietnamese visual RAG benefits from visual adaptation, Table~\ref{tab:diacritics_qa} and Fig.~\ref{fig:diacritic} separate transcription corruption from generation losses.
+Stripping diacritics solely from Clean P2b transcripts while keeping user queries accented cuts BGE-M3 NDCG@5 by \textbf{35.74\,pp} (71.70\% to 35.96\%; R@1 63.49\% to 28.89\%) and BM25 by \textbf{28.84\,pp} (74.03\% to 45.19\%).
+For BGE-M3, losing document diacritics causes \textbf{4.4$\times$} more damage than Severe capture noise (8.21\,pp), whereas English controls remain unaffected (81.54\% and 66.90\%).
+Across all Vietnamese images, P2b keeps Severe DER 2.3 to 3.5$\times$ lower (5.41\%) than P2a (12.22\%) and P1 (18.90\% over 791 pages), though small gaps between CER and diacritic-free CER (1.59--1.95\,pp) confirm widespread word deletions alongside tone errors.
+Because ViTextVQA shop names and ViOCRVQA cover titles reward exact token overlap, BM25 outperforms BGE-M3 on both P1 ($+10.04$ to $+13.05$\,pp) and P2b ($+2.33$ to $+2.97$\,pp).
+
+Downstream QA ANLS (Table~\ref{tab:diacritics_qa}, Panel B) follows retrieval rank: F-Z leads off-the-shelf systems (45.31\% Clean / 44.66\% Mild / 33.51\% Severe), tracked closely by P3 (44.24\% / 43.60\% / 32.65\%) and far ahead of P2b (32.45\% to 23.67\%) and P1 (18.68\% to 12.83\%).
+Replacing Severe OCR transcripts with fixed Severe page images during generation increases ANLS by \textbf{$+6.10$\,pp} for P1 (12.83\% to 18.93\%, 104/315 top-3 hits) and \textbf{$+5.77$\,pp} for P2b (23.67\% to 29.44\%, 206/315 hits), isolating a nearly 6-point penalty caused solely by feeding corrupted OCR strings to the generator.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig2_diacritic_and_error_diagnosis.pdf}
+\caption{%
+  (a) Impact of document-side diacritic removal vs.\ Severe capture noise across dense and lexical retrievers (VI $n=315$).
+  (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR.}
+\label{fig:diacritic}
+\end{figure}
+
+\input{tables/tab_diacritics_qa.tex}
+
+\subsection{Unified Retrieval Comparison and Accuracy-Speed Pareto Frontier}
+\label{sec:main_comp}
+
+Table~\ref{tab:main_benchmark} and Fig.~\ref{fig:main_pareto} compare AnchorPatch against all OCR, visual, and hybrid baselines on held-out Vietnamese Test ($n=315$).
+Among off-the-shelf systems, zero-shot ColQwen2.5 (P3) beats PaddleOCR across all noise levels ($p_{\text{holm}}=0.0024$) and pulls significantly ahead of same-backbone P2b under Mild ($+9.02$\,pp, $p_{\text{holm}}=0.0024$) and Severe noise ($+6.66$\,pp, $p_{\text{holm}}=0.021$).
+Among training-free hybrids, F-Z reaches the highest baseline means (78.91\% Clean, 79.15\% Mild, 74.10\% Severe), whereas RRF-Fixed shows no significant gain over P3 ($p_{\text{holm}} \ge 0.266$) and RRF-Adaptive significantly trails F-MM ($p_{\text{holm}} \le 0.0112$) because textured backgrounds raise Laplacian variance scores even when OCR fails.
+
+Under the unified 8\,GB RTX 4060 evaluation (zero-shot P3 baseline: 75.82\% Clean, 78.35\% Mild, 70.11\% Severe NDCG@5), Dev-only QLoRA fine-tuning (\texttt{sup\_only}) raises scores to 80.57\% / 81.10\% / 75.05\% ($p \le 0.0114$).
+Adding 1,000 unlabeled images via Bidirectional Patch-MaxSim Consistency (\textbf{AnchorPatch} \texttt{cons\_only}) reaches \textbf{81.49\% Clean} ($+5.67$\,pp, raw $p=0.0004$), \textbf{80.94\% Mild} (\texttt{R@1}=74.60\%), and \textbf{77.85\% Severe} (\texttt{R@1}=71.43\%, $+7.74$\,pp over P3, raw $p=0.0002$).
+Over \texttt{sup\_only}, unlabeled patch consistency delivers a statistically significant Severe gain ($+2.80$\,pp NDCG@5, raw $p=0.0232$; $+4.13$\,pp R@1, raw $p=0.0216$).
+As shown on the Severe Pareto frontier (Fig.~\ref{fig:main_pareto}b), AnchorPatch \texttt{cons\_only} outperforms two-stage F-Z across every noise level ($+2.58$\,pp Clean, $+1.79$\,pp Mild, $+3.75$\,pp Severe) while indexing pages 5.3$\times$ faster without OCR (0.57\,s/image vs.\ 3.00\,s/image).
+
+\input{tables/tab_main_benchmark.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig3_main_comparison_and_pareto.pdf}
+\caption{%
+  (a) Vietnamese Test NDCG@5 ($n=315$) across noise levels comparing OCR, hybrid fusion, and QLoRA adaptation.
+  (b) Severe accuracy vs.\ indexing latency frontier: AnchorPatch \texttt{cons\_only} dominates two-stage F-Z in both accuracy and speed (0.57 vs.\ 3.00\,s/image).}
+\label{fig:main_pareto}
+\end{figure}
+
+\subsection{Ablation, Subspace Drift Recovery, and Unlabeled Scaling}
+\label{sec:ablation}
+
+Table~\ref{tab:ablation_scaling} and Fig.~\ref{fig:drift_scaling} analyze each loss component and unlabeled pool size $|D_U|$.
+Without the Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$), training QLoRA against offline Teacher negatives at $\text{lr}=10^{-4}$ collapses Vietnamese retrieval to 7.38\% (\texttt{cons\_only}) and 1.56\% (\texttt{full}) while leaving English Severe scores high in \texttt{cons\_only} (90.41\%), confirming localized orthogonal query drift rather than general weight corruption.
+Enabling $\mathcal{L}_{q\text{-cons}}$ ($\lambda_q=1.0$, $\text{lr}=2\times 10^{-5}$) restores stable convergence across all variants.
+
+Comparing semi-supervised targets at $|D_U|=1{,}000$, \texttt{pseudo\_only} reaches 81.60\% Clean NDCG@5 but lags \texttt{cons\_only} on Severe pages (75.96\% vs.\ 77.85\%, $p=0.0646$) and drops slightly on English Severe pages (90.43\% vs.\ 91.89\% P3).
+Scaling the joint \texttt{full} loss across $|D_U| \in \{250, 500, 1000\}$ (Fig.~\ref{fig:drift_scaling}b) peaks at $|D_U|=250$ (76.58\% Severe, $+1.53$\,pp over \texttt{sup\_only}) before declining to 74.80\% ($u=500$) and 74.78\% ($u=1000$), trailing \texttt{cons\_only} significantly at every noise level ($-1.93$\,pp Clean $p=0.021$; $-2.90$\,pp Mild $p=0.0004$; $-3.07$\,pp Severe $p=0.0004$).
+Because 557 VLM-generated pseudo-queries outnumber the 135 human Dev pairs by more than 4:1 without Dev oversampling, noise in synthetic questions dilutes clean supervision at larger $|D_U|$.
+By operating solely on clean-to-degraded visual patch consistency, \texttt{cons\_only} avoids pseudo-query noise and scales cleanly to 1,000 images.
+
+\input{tables/tab_ablation_scaling.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig4_drift_ablation_scaling.pdf}
+\caption{%
+  (a) Query drift collapse (unanchored, $\cos=0.35$) vs.\ complete recovery via AnchorPatch ($\mathcal{L}_{q\text{-cons}}$).
+  (b) Unlabeled scaling ($|D_U|=0,250,500,1000$) and English Severe control ($n=105$), showing pseudo-query dilution above 250 in \texttt{full} vs.\ 77.85\% VI and 92.47\% EN in \texttt{cons\_only}.}
+\label{fig:drift_scaling}
+\end{figure}
+
+\subsection{Per-Domain Gains, Language Control, and Qualitative Cases}
+\label{sec:domains_qual}
+
+Table~\ref{tab:domain_crosslingual} and Fig.~\ref{fig:domain_en} show per-domain and cross-lingual behavior ($n=105$ per dataset).
+Severe noise hurts OCR pipelines worst on scene text (ViTextVQA: P1 falls to 10.74\%, P2b drops 13.28\,pp to 45.33\%).
+AnchorPatch \texttt{cons\_only} delivers its strongest Severe gain on ViTextVQA, rising from 58.75\% (zero-shot P3) and 61.70\% (\texttt{sup\_only}) to \textbf{68.70\%} ($+9.95$\,pp over P3; $+7.97$\,pp over F-Z at 60.73\%), while lifting Severe ViOCRVQA to \textbf{89.96\%} ($+11.34$\,pp over P3) and unmodified Orig.\ VI ($n=210$) to \textbf{71.80\%} ($+5.94$\,pp over P3).
+
+On domain-matched infographics (Fig.~\ref{fig:domain_en}b), Vietnamese trails English at baseline (77.54\% vs.\ 93.31\% Clean P3) despite fewer distractors (42 vs.\ 150), with no significant off-the-shelf Language $\times$ Degradation interaction (all $p > 0.05$).
+After adapting on 1,000 Vietnamese pages, \texttt{cons\_only} maintains zero English forgetting and even improves InfoVQA-EN at every level (93.85\% to 94.68\% Clean, 92.79\% to 92.83\% Mild, 91.89\% to 92.47\% Severe).
+Finally, Fig.~\ref{fig:qualitative} illustrates both Severe OCR failure (\texttt{vitextvqa\_021}, P1 $\text{DER}=1.00$) and two of the 17 Severe Test queries promoted from outside Top-5 in zero-shot P3 to Rank 1 by \texttt{cons\_only} (\texttt{vitextvqa\_111} and \texttt{vitextvqa\_092}, both missed outside Top-20 by P3).
+
+\input{tables/tab_domain_crosslingual.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig5_domain_and_crosslingual.pdf}
+\caption{%
+  (a) Per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$).
+  (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN).}
+\label{fig:domain_en}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig6_qualitative_diagnosis.pdf}
+\caption{%
+  Severe ViTextVQA case studies.
+  (a) Neon glare and $0.40\times$ blur drive PaddleOCR to $\text{DER}=1.00$ (\texttt{vitextvqa\_021}).
+  (b--c) Severe scene-text queries (\texttt{vitextvqa\_111}, \texttt{vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet recovered at Rank 1 by AnchorPatch \texttt{cons\_only}.}
+\label{fig:qualitative}
+\end{figure}
+
+% ============================================================================
+\section{Limitations and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Limitations.}
+This work has four main limitations.
+First, synthetic capture noise and QLoRA runs used a single random seed (42), while multi-seed variance and authentic smartphone receipts (MC-OCR 2021~\cite{vu2021mcocr}) remain untested; public splits also carry VLM pre-training exposure risk.
+Second, evaluation pools remain moderate (315 Vietnamese Test queries over 192--300 pages), we retained the 192-vs.-300 infographic distractor asymmetry as distributed, and the 100-query verification sheet was left unannotated.
+Third, end-to-end ANLS was evaluated on off-the-shelf systems (12\,GB RTX 5070 Ti), whereas adapted QLoRA models (8\,GB RTX 4060) were evaluated on retrieval only without re-running generation or including F-Z and \texttt{cons\_only} in the $m=12$ Holm family (reported via raw paired bootstrap $p$-values).
+Fourth, unlabeled scaling across $|D_U|\in\{250,500,1000\}$ ran on \texttt{full} rather than \texttt{cons\_only}, and Dev oversampling was not tested alongside pseudo-queries.
+
+\paragraph{Conclusion.}
+We diagnosed why Vietnamese visual-text RAG fails under capture degradation and introduced \textbf{AnchorPatch}, a semi-supervised 4-bit QLoRA adaptation method trainable within 3.67\,GB peak VRAM on 8\,GB GPUs.
+Diagnostic ablations show that losing document diacritics drops BGE-M3 NDCG@5 by 35.74\,pp (4.4$\times$ Severe capture noise), while OCR errors cost 5.77 to 6.10 ANLS points during generation.
+By pairing Bidirectional Patch-MaxSim Consistency over 1,000 unlabeled images with a token-aligned Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$) that eliminates orthogonal query drift, single-stage AnchorPatch (\texttt{cons\_only}) reaches 81.49\% Clean, 80.94\% Mild, and 77.85\% Severe Vietnamese NDCG@5 ($+9.95$\,pp on Severe ViTextVQA), surpassing two-stage Z-score fusion across every noise level while indexing 5.3$\times$ faster (0.57\,s/image) without OCR and improving English control retrieval.
+
+\begin{credits}
+\subsubsection{\discintname}
+The authors have no competing interests to declare that are relevant to the content of this article.
+\end{credits}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

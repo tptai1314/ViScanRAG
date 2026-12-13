@@ -1,0 +1,189 @@
+[
+  {
+    "qid": "vitextvqa_111",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_9739",
+    "question": "cửa hàng kế bên cửa hàng nguyên hồng tên gì ?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 99,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_13648"
+  },
+  {
+    "qid": "vitextvqa_092",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_3771",
+    "question": "tuyên nguyễn là tên của cửa tiệm chuyên việc gì ?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 20,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_9673"
+  },
+  {
+    "qid": "vitextvqa_093",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_9563",
+    "question": "shop mỹ hạnh bán mặt hàng gì ?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 4,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_12560"
+  },
+  {
+    "qid": "vitextvqa_018",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_6926",
+    "question": "tiệm thế linh bán những sản phẩm gì ?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 3,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_13648"
+  },
+  {
+    "qid": "viocrvqa_045",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_27026",
+    "question": "ai đã viết cuốn sách \"gấu con thông minh hình dạng, màu sắc\" để truyền đạt kiến thức cho người đọc?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 2,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_26328"
+  },
+  {
+    "qid": "vitextvqa_117",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_13881",
+    "question": "cửa hàng thư đình chuyên cái gì ?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 2,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_12560"
+  },
+  {
+    "qid": "viocrvqa_077",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_11573",
+    "question": "ai là người đã đặt nền móng cho cuốn sách \"trường học kì lạ cô chủ nhiệm đặc biệt\"?",
+    "answers": [],
+    "p3_rank": 99,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_3401"
+  },
+  {
+    "qid": "vitextvqa_038",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_9844",
+    "question": "cửa hàng thanh nguyệt chuyên bán gì ?",
+    "answers": [],
+    "p3_rank": 19,
+    "sup_rank": 6,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_11148"
+  },
+  {
+    "qid": "vitextvqa_126",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_13507",
+    "question": "quán oanh đặng có chuyên về món gì ?",
+    "answers": [],
+    "p3_rank": 18,
+    "sup_rank": 4,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_3666"
+  },
+  {
+    "qid": "viinfo_062",
+    "dataset": "viinfographicvqa",
+    "gold_id": "viinfographicvqa_5349",
+    "question": "theo dự báo thời tiết ngày 12/06/2017, nhiệt độ thấp nhất ở hà nội là bao nhiêu?",
+    "answers": [],
+    "p3_rank": 16,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "viinfographicvqa_5988"
+  },
+  {
+    "qid": "viocrvqa_029",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_26451",
+    "question": "ai là tác giả chủ đạo của cuốn sách \"tủ sách tuổi mới lớn kem dâu trúng lời nguyền\"?",
+    "answers": [],
+    "p3_rank": 15,
+    "sup_rank": 3,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_14352"
+  },
+  {
+    "qid": "viocrvqa_147",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_5536",
+    "question": "cuốn sách \"khám phá những sắc màu với hoàng tử bé\" do ai sáng tạo ra để giúp chúng ta hiểu thêm về một chủ đề nào đó?",
+    "answers": [],
+    "p3_rank": 14,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_22969"
+  },
+  {
+    "qid": "viocrvqa_118",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_12998",
+    "question": "ai là người đã sáng tạo ra cuốn sách \"tỏ bày với nhân gian\"?",
+    "answers": [],
+    "p3_rank": 13,
+    "sup_rank": 99,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_17153"
+  },
+  {
+    "qid": "viocrvqa_126",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_13590",
+    "question": "ai đã biên tập cuốn sách \"vbt lịch sử 5\"?",
+    "answers": [],
+    "p3_rank": 11,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_3799"
+  },
+  {
+    "qid": "vitextvqa_102",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_14897",
+    "question": "cửa hàng lợi béo báng mặc hàng gì ?",
+    "answers": [],
+    "p3_rank": 8,
+    "sup_rank": 8,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_8789"
+  },
+  {
+    "qid": "vitextvqa_078",
+    "dataset": "vitextvqa",
+    "gold_id": "vitextvqa_15542",
+    "question": "đường đèo gia bắc như thế nào ?",
+    "answers": [],
+    "p3_rank": 7,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "vitextvqa_10226"
+  },
+  {
+    "qid": "viocrvqa_060",
+    "dataset": "viocrvqa",
+    "gold_id": "viocrvqa_13457",
+    "question": "ai đã sáng tạo ra nội dung của cuốn sách \"người chuyển tàu\"?",
+    "answers": [],
+    "p3_rank": 6,
+    "sup_rank": 1,
+    "cons_rank": 1,
+    "p3_top1": "viocrvqa_14352"
+  }
+]

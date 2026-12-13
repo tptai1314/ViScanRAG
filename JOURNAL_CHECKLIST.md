@@ -26,26 +26,26 @@
 ---
 
 ## Giai đoạn 3 — Baseline Zero-Shot `P3` & Smoke Test 8 GB VRAM
-- [ ] Chạy baseline `P3` zero-shot (`python -m src.semi_supervised.eval_adapted_colqwen --adapter none --tag p3`) để có `artifacts_cache/rankings_p3_{clean,mild,severe}.jsonl` làm mốc so sánh paired bootstrap.
+- [x] Chạy baseline `P3` zero-shot (`python -m src.semi_supervised.eval_adapted_colqwen --adapter none --tag p3`) → VI NDCG@5 = `0.7582` (Clean), `0.7835` (Mild), `0.7011` (Severe) (`results/semi_supervised_eval_p3.csv`).
 - [x] Chạy Smoke Test 32 ảnh (`--stage unlabeled`, `--stage teacher`, `--stage smoke`) xác nhận **`peak_vram_mb = 3,702.0 MB` (~3.6 GB / 8 GB)**, không OOM, cả 3 loss đều hội tụ (`2.6290 → 0.2483`), tốc độ `~1.29 s/ảnh`.
 
 ---
 
 ## Giai đoạn 4 — Thực nghiệm Chính Semi-Supervised (1,000 ảnh không nhãn có paper công bố)
-- [ ] Xóa dữ liệu smoke test cũ (`data/unlabeled_vi`, `artifacts_cache/semi_sup`).
-- [ ] Tạo pool ảnh không nhãn $\mathcal{D}_U$ = **1,000 ảnh** từ 3 bộ có paper công bố (`viinfographic_train` + `viocrvqa_train` + `vitextvqa_train`, loại sạch tập `test` + lọc `dHash`).
-- [ ] Chạy `--stage teacher --max-images 1000` (trích Teacher offline + sinh & lọc pseudo-queries + mine Dev hard negatives).
-- [ ] Train đủ 4 chế độ Ablation (`--stage ablation --unlabeled-size 1000 --epochs 2`):
-  - [ ] `sup_only` ($\mathcal{L}_{\text{sup}}$)
-  - [ ] `cons_only` ($\mathcal{L}_{\text{sup}} + \lambda_1\mathcal{L}_{\text{cons}}$)
-  - [ ] `pseudo_only` ($\mathcal{L}_{\text{sup}} + \lambda_2\mathcal{L}_{\text{pseudo}}$)
-  - [ ] `full` ($\mathcal{L}_{\text{sup}} + \lambda_1\mathcal{L}_{\text{cons}} + \lambda_2\mathcal{L}_{\text{pseudo}}$)
-- [ ] Chạy đường cong Scaling kích thước ảnh không nhãn (`--modes full --unlabeled-size 250` và `500`).
+- [x] Xóa dữ liệu smoke test cũ (`data/unlabeled_vi`, các file unlabeled trong `artifacts_cache/semi_sup`, giữ lại cache Dev).
+- [x] Tạo pool ảnh không nhãn $\mathcal{D}_U$ = **1,000 ảnh** từ 3 bộ có paper công bố (`viinfographic_train` 334 + `viocrvqa_train` 334 + `vitextvqa_train` 332, loại sạch tập `test` + lọc `dHash`).
+- [x] Chạy `--stage teacher --max-images 1000` (trích 1,000 Teacher clean embeddings + lọc `557/967` (`57.6%`) pseudo-queries + mine Dev hard negatives).
+- [x] Train lại & đánh giá đủ 4 chế độ Ablation sau khi vá lỗi **Query Subspace Drift** (đồng bộ `lr = 2e-5`, $\lambda_{\text{pseudo}} = 0.25$, $\lambda_q = 1.0$, $\tau = 0.07$, `--overwrite` trên eval):
+  - [x] `sup_only` ($\mathcal{L}_{\text{sup}} + \lambda_q\mathcal{L}_{q\text{-cons}}$): VI NDCG@5 = `0.8057 / 0.8110 / 0.7505` (`p <= 0.0114` vs `P3`)
+  - [x] `cons_only` ($\mathcal{L}_{\text{sup}} + \lambda_1\mathcal{L}_{\text{cons}} + \lambda_q\mathcal{L}_{q\text{-cons}}$, **tốt nhất**): VI NDCG@5 = **`0.8149 / 0.8094 / 0.7785`** (Severe `+7.74 pp`, `p = 0.0002` vs `P3`; EN = `0.9468 / 0.9283 / 0.9247`)
+  - [x] `pseudo_only` ($\mathcal{L}_{\text{sup}} + \lambda_2\mathcal{L}_{\text{pseudo}} + \lambda_q\mathcal{L}_{q\text{-cons}}$): VI NDCG@5 = **`0.8160` / `0.8064` / `0.7596`**
+  - [x] `full` ($\mathcal{L}_{\text{sup}} + \lambda_1\mathcal{L}_{\text{cons}} + \lambda_2\mathcal{L}_{\text{pseudo}} + \lambda_q\mathcal{L}_{q\text{-cons}}$): VI NDCG@5 = `0.7957 / 0.7804 / 0.7478`
+- [x] Chạy đường cong Scaling kích thước ảnh không nhãn (`--modes full --unlabeled-size 250` và `500`): `u250` đạt `0.8065 / 0.8070 / 0.7658`, `u500` đạt `0.8015 / 0.8013 / 0.7480`, `u1000` đạt `0.7957 / 0.7804 / 0.7478`.
 
 ---
 
 ## Giai đoạn 5 — Đánh giá Held-Out Test, Phân tích & Viết Bài Journal
-- [ ] Đánh giá toàn bộ adapter trên Held-Out Test (`n=315` VI, `n=105` EN) → xuất `results/semi_supervised_eval_*.csv` (có `R@1`, `NDCG@5`, `95% CI`, `Δ vs P3`, `p_raw_vs_p3`).
+- [x] Đánh giá toàn bộ adapter trên Held-Out Test (`n=315` VI, `n=105` EN) → xuất đủ 7 file `results/semi_supervised_eval_*.csv` (có `R@1`, `NDCG@5`, `95% CI`, `Δ vs P3`, `p_raw_vs_p3`).
 - [ ] *(Tùy chọn)* Gộp thêm kết quả đa seed (`102, 202`) và `MC-OCR 2021` (Sim-to-Real) + `p_holm` của `F-Z vs. P3`.
-- [ ] Vẽ hình mới cho Journal (sơ đồ Semi-Supervised QLoRA + đồ thị Unlabeled Scaling Curve `|D_U| = 0, 250, 500, 1000`).
-- [ ] Chuyển sang template tạp chí mục tiêu (Elsevier `elsarticle` hoặc Springer `sn-jnl`), viết phần Method + Ablation + Error Analysis, rà soát ngôn ngữ/ref và nộp bài.
+- [x] Vẽ hình mới cho Journal (`fig6_semisup_framework`, `fig7_semisup_ablation_scaling`, `fig8_semisup_domain_recovery` bằng `src/eval/plot_complete_paper_figures.py`).
+- [ ] Chuyển bản thảo hoàn chỉnh [main.tex](paper/viscanrag_complete/main.tex) (đã viết xong phần Method + Ablation + Domain/Recovery Analysis + rà soát ref trên template LNCS 18 trang) sang template tạp chí mục tiêu nếu cần (Elsevier `elsarticle` / Springer `sn-jnl`) và nộp bài.

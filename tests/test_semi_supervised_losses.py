@@ -10,6 +10,7 @@ from src.semi_supervised.build_unlabeled_pool import compute_dhash64, hamming_di
 from src.semi_supervised.train_qlora_colqwen import (
     bidirectional_patch_maxsim_loss,
     maxsim_infonce_loss,
+    query_consistency_loss,
 )
 
 
@@ -51,7 +52,19 @@ def run_tests() -> None:
     l_good.backward()
     assert pos_good.grad is not None and q.grad is not None
 
-    # 4. Verify all semi-supervised modules import cleanly
+    # 4. Verify Query Consistency Anchor loss prevents query subspace drift
+    tq = torch.randn(10, 128)
+    sq_same = tq.clone().detach().requires_grad_(True)
+    l_q_same = query_consistency_loss(sq_same, tq)
+    assert l_q_same.item() < 1e-5, f"Expected ~0 loss on identical query embeddings, got {l_q_same.item()}"
+
+    sq_noisy = (tq + 0.5 * torch.randn_like(tq)).detach().requires_grad_(True)
+    l_q_noisy = query_consistency_loss(sq_noisy, tq)
+    assert l_q_noisy.item() > 0.05, f"Expected >0.05 loss on perturbed query embeddings, got {l_q_noisy.item()}"
+    l_q_noisy.backward()
+    assert sq_noisy.grad is not None and torch.isfinite(sq_noisy.grad).all()
+
+    # 5. Verify all semi-supervised modules import cleanly
     import src.semi_supervised.eval_adapted_colqwen  # noqa: F401
     import src.semi_supervised.extract_teacher_and_pseudo  # noqa: F401
 

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\centering
+\caption{Evaluation corpus and disjoint unlabeled adaptation pool constructed from four peer-reviewed VQA datasets (seed~42). Evaluation pools contain one gold page per query under strict within-dataset retrieval; $\mathcal{D}_U$ samples strictly from training splits after removing matching IDs and perceptual dHash collisions ($\le 10$). $^{\dagger}$Title-grounded de-contextualization.}
+\label{tab:corpora}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Dataset & Lang & Eval Imgs (G/D) & Dev / Test QA & Med.\ $W\times H$ & Unlabeled $\mathcal{D}_U$ & Retained Pseudo-Q \\
+\midrule
+ViOCRVQA~\cite{pham2025viocrvqa}$^{\dagger}$ & VI & 300 (150/150) & 45 / 105 & $600\times 600$ & 334 & \multirow{3}{*}{557 / 967 (57.6\%)} \\
+ViInfographicVQA~\cite{vandinh2026viinfographicvqa} & VI & 192 (150/42) & 45 / 105 & $1269.5\times 2133$ & 334 & \\
+ViTextVQA~\cite{nguyen2025vitextvqa} & VI & 300 (150/150) & 45 / 105 & $800\times 600$ & 332 & \\
+ViDoRe InfoVQA~\cite{faysse2025colpali,mathew2022infographicvqa} & EN & 300 (150/150) & 45 / 105 & $960\times 2133.5$ & 0 & -- \\
+\midrule
+\textbf{Total} & -- & \textbf{1,092} & \textbf{180 / 420} & -- & \textbf{1,000} & \textbf{557 / 967} \\
+\bottomrule
+\end{tabular}
+\end{table}

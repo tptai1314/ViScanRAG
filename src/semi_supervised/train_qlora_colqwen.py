@@ -58,6 +58,15 @@ def bidirectional_patch_maxsim_loss(student_emb: torch.Tensor, teacher_emb: torc
     return 1.0 - 0.5 * (s2t + t2s)
 
 
+def query_consistency_loss(q_student: torch.Tensor, q_teacher: torch.Tensor) -> torch.Tensor:
+    """Token-aligned cosine anchor preventing Student query embeddings from drifting out of Teacher space."""
+    qs = F.normalize(q_student.float(), p=2, dim=-1)
+    qt = F.normalize(q_teacher.detach().float().to(qs.device), p=2, dim=-1)
+    if qs.shape[0] == qt.shape[0]:
+        return (1.0 - F.cosine_similarity(qs, qt, dim=-1)).mean()
+    return bidirectional_patch_maxsim_loss(qs, qt)
+
+
 def maxsim_infonce_loss(
     q_emb: torch.Tensor,
     pos_doc_emb: torch.Tensor,
@@ -244,6 +253,50 @@ def _load_labeled_dev_items(
     return items, dev_bank, hard_negs
 
 
+def _build_or_load_teacher_query_cache(
+    model: Any,
+    processor: Any,
+    dev_items: list[dict[str, Any]],
+    pseudo_by_id: dict[str, dict[str, Any]],
+    cache_pt: Path,
+) -> dict[str, torch.Tensor]:
+    """Cache initial frozen Teacher query embeddings once (~10s) before any LoRA gradient updates."""
+    cached: dict[str, torch.Tensor] = {}
+    if cache_pt.exists():
+        cached = torch.load(cache_pt, map_location="cpu", weights_only=False)
+
+    needed: list[tuple[str, str]] = []
+    for it in dev_items:
+        k = f"dev:{it['qid']}"
+        if k not in cached:
+            needed.append((k, it["question"]))
+    for iid, rec in pseudo_by_id.items():
+        k = f"pseudo:{iid}"
+        if k not in cached:
+            needed.append((k, rec["pseudo_query"]))
+
+    if needed:
+        was_training = model.training
+        model.eval()
+        for start in tqdm(range(0, len(needed), 8), desc="Caching Teacher query anchors"):
+            batch = needed[start : start + 8]
+            q_in = processor.process_queries([txt for _, txt in batch]).to(model.device)
+            with torch.no_grad():
+                q_out = model(**q_in)
+            attn_mask = q_in.get("attention_mask")
+            for j, ((k, _), vec) in enumerate(zip(batch, q_out)):
+                if attn_mask is not None:
+                    vec = vec[attn_mask[j].bool()]
+                cached[k] = F.normalize(vec.float(), p=2, dim=-1).to(dtype=torch.float16, device="cpu")
+            del q_in, q_out
+        if was_training:
+            model.train()
+        cache_pt.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(cached, cache_pt)
+        print(f"[DONE] Cached {len(cached)} Teacher query anchors -> {cache_pt}")
+    return cached
+
+
 def train_semi_supervised(args: argparse.Namespace) -> Path:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -293,6 +346,13 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
         gradient_checkpointing=True,
+    )
+    teacher_q_by_key = _build_or_load_teacher_query_cache(
+        model,
+        processor,
+        dev_items,
+        pseudo_by_id,
+        semi_cache_dir / "teacher_query_embs.pt",
     )
     optimizer = _build_optimizer(model, lr=args.lr, weight_decay=args.weight_decay)
 
@@ -354,15 +414,18 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
 
                 if neg_embs:
                     l_sup = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
+                    q_key = f"dev:{item['qid']}"
+                    if args.lambda_q_cons > 0 and q_key in teacher_q_by_key:
+                        l_sup = l_sup + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
                     loss_val = l_sup
                     log_sup = float(l_sup.item())
                 del doc_in, q_in, doc_out, q_out
 
             else:
-                # Sample Mild or Severe degraded view of unlabeled image
-                lvl_key = rng.choice(["mild_path", "severe_path"])
-                pil_noisy = resize_pil_max_side(Path(item[lvl_key]), max_side=args.max_side)
-                doc_in = processor.process_images([pil_noisy]).to(model.device)
+                # Sample Clean (20%), Mild (40%), or Severe (40%) views of unlabeled image
+                lvl_key = rng.choices(["clean_path", "mild_path", "severe_path"], weights=[0.2, 0.4, 0.4])[0]
+                pil_view = resize_pil_max_side(Path(item[lvl_key]), max_side=args.max_side)
+                doc_in = processor.process_images([pil_view]).to(model.device)
                 doc_out = model(**doc_in)[0]
 
                 total_l = torch.tensor(0.0, device=doc_out.device, dtype=torch.float32)
@@ -381,6 +444,9 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
                     neg_embs = [teacher_by_id[nid] for nid in neg_ids if nid in teacher_by_id]
                     if neg_embs:
                         l_pseudo = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
+                        q_key = f"pseudo:{item['image_id']}"
+                        if args.lambda_q_cons > 0 and q_key in teacher_q_by_key:
+                            l_pseudo = l_pseudo + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
                         total_l = total_l + args.lambda_pseudo * l_pseudo
                         log_pseudo = float(l_pseudo.item())
                     del q_in, q_out
@@ -451,6 +517,7 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         "labeled_dev_size": len(dev_items),
         "lambda_cons": args.lambda_cons,
         "lambda_pseudo": args.lambda_pseudo,
+        "lambda_q_cons": args.lambda_q_cons,
         "lora_r": args.lora_r,
         "max_side": args.max_side,
         "epochs": args.epochs,
@@ -483,14 +550,15 @@ def main() -> None:
     parser.add_argument("--unlabeled-size", type=int, default=1000)
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--grad-accum", type=int, default=8)
-    parser.add_argument("--lr", type=float, default=1e-4)
+    parser.add_argument("--lr", type=float, default=2e-5)
     parser.add_argument("--weight-decay", type=float, default=0.01)
     parser.add_argument("--lora-r", type=int, default=8)
     parser.add_argument("--lora-alpha", type=int, default=16)
     parser.add_argument("--lora-dropout", type=float, default=0.05)
     parser.add_argument("--lambda-cons", type=float, default=1.0)
-    parser.add_argument("--lambda-pseudo", type=float, default=0.5)
-    parser.add_argument("--temperature", type=float, default=0.05)
+    parser.add_argument("--lambda-pseudo", type=float, default=0.25)
+    parser.add_argument("--lambda-q-cons", type=float, default=1.0)
+    parser.add_argument("--temperature", type=float, default=0.07)
     parser.add_argument("--num-negatives", type=int, default=16)
     parser.add_argument("--max-side", type=int, default=512)
     parser.add_argument("--max-steps", type=int, default=0, help="Optional optimizer-step cap (e.g. 5 for VRAM smoke test).")

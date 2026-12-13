@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{Vietnamese diacritic diagnostics and generation error attribution. \textbf{Panel A}: Document-side diacritic removal on Clean OCR text (\texttt{NoDiac.}, queries stay accented, NDCG@5 \%) and Severe DER relative to Clean OCR ($n=791$ for P1, $792$ for P2a/P2b). \textbf{Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau=0.5$, Qwen2.5-VL-3B generator), alongside retrieval latency and VRAM.}
+\label{tab:diacritics_qa}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\multicolumn{8}{@{}l}{\textbf{Panel A: Diacritic Removal Sensitivity (VI $n=315$) \& Severe OCR DER (\%)}} \\
+\midrule
+OCR + Retriever & Clean & Severe & NoDiac. & $\Delta_{\text{NoDiac}}$ & EN Ctrl & Sev.\ CER & Sev.\ DER \\
+\midrule
+P1 + BGE-M3 & 43.91 & 33.13 & 33.27 & $-10.64$ & 81.54 & 56.11 & 18.90 \\
+P1 + B0 (BM25) & 53.95 & 46.18 & 42.00 & $-11.95$ & 80.78 & 56.11 & 18.90 \\
+P2b + BGE-M3 & 71.70 & 63.49 & 35.96 & $-35.74$ & 66.90 & 53.01 & 5.41 \\
+P2b + B0 (BM25) & 74.03 & 66.43 & 45.19 & $-28.84$ & 66.95 & 53.01 & 5.41 \\
+\midrule
+\multicolumn{8}{@{}l}{\textbf{Panel B: Native vs.\ Severe Image-Context QA (ANLS, \%) \& Latency}} \\
+\midrule
+Pipeline & Cln ANLS & Mld ANLS & Sev ANLS (Nat.) & Sev ANLS (Img) & $\Delta_{\text{Img}}$ & Ret.\ (ms) & Gen.\ (ms) \\
+\midrule
+P1 (PaddleOCR) & 18.68 & 16.92 & 12.83 & 18.93 & $+6.10$ & 2.4 & 500.5 \\
+P2b (Qwen2.5-VL OCR) & 32.45 & 30.00 & 23.67 & 29.44 & $+5.77$ & 2.3 & 471.8 \\
+P3 (ColQwen2.5 12\,GB) & 44.24 & 43.60 & 32.65 & 32.65 & 0.00 & 12.8 & 1,094.6 \\
+F-Z (P2b+P3 Z-Score) & \textbf{45.31} & \textbf{44.66} & \textbf{33.51} & \textbf{33.51} & 0.00 & 15.6 & 1,103.7 \\
+RRF-Adaptive & 44.76 & 43.19 & 30.41 & 30.41 & 0.00 & 15.6 & 1,136.4 \\
+\bottomrule
+\end{tabular}
+\end{table}

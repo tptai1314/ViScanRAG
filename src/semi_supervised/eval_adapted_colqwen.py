@@ -80,6 +80,7 @@ def main() -> None:
     parser.add_argument("--levels", nargs="+", default=["clean", "mild", "severe"])
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--query-batch-size", type=int, default=8)
+    parser.add_argument("--overwrite", action="store_true", help="Re-encode doc embeddings instead of loading stale cache.")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -97,6 +98,8 @@ def main() -> None:
     summary_rows: list[dict[str, Any]] = []
     for level in args.levels:
         emb_cache = cache_dir / f"{args.tag}_doc_embs_{level}.pt"
+        if args.overwrite and emb_cache.exists():
+            emb_cache.unlink()
         image_ids, doc_embs, idx_timing = encode_documents(
             model, processor, corpus_rows, pages_dir, level, emb_cache, batch_size=args.batch_size
         )
