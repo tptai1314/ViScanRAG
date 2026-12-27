@@ -76,31 +76,49 @@ def extract_teacher_embeddings(
     max_side: int = 512,
     load_in_4bit: bool = True,
 ) -> dict[str, Any]:
-    """Encode clean unlabeled images with frozen ColQwen2.5 and store FP16 patch tensors on disk."""
+    """Encode clean unlabeled images with frozen ColQwen2.5 and store FP16 patch tensors on disk (resumable)."""
     import torch
 
+    existing_map: dict[str, torch.Tensor] = {}
     if out_pt.exists():
-        payload = torch.load(out_pt, map_location="cpu", weights_only=False)
-        if len(payload.get("image_ids", [])) >= len(rows):
-            print(f"[SKIP] Cached teacher embeddings found: {out_pt} ({len(payload['image_ids'])} imgs)")
-            return payload
+        old_payload = torch.load(out_pt, map_location="cpu", weights_only=False)
+        for iid, emb in zip(old_payload.get("image_ids", []), old_payload.get("embeddings", [])):
+            existing_map[iid] = emb
+        if all(r["image_id"] in existing_map for r in rows):
+            print(f"[SKIP] Cached teacher embeddings cover all {len(rows)} imgs: {out_pt}")
+            return {
+                "image_ids": [r["image_id"] for r in rows],
+                "embeddings": [existing_map[r["image_id"]] for r in rows],
+                "max_side": max_side,
+                "model": model_name,
+            }
+        print(f"[RESUME] Loaded {len(existing_map)} cached teacher embeddings; encoding missing rows up to {len(rows)}.")
 
     out_pt.parent.mkdir(parents=True, exist_ok=True)
+    todo_rows = [r for r in rows if r["image_id"] not in existing_map]
     model, processor = load_colqwen(model_name, load_in_4bit=load_in_4bit)
 
-    image_ids: list[str] = []
-    embs: list[torch.Tensor] = []
-    for r in tqdm(rows, desc="Stage A: Frozen Teacher ColQwen2.5 [clean]"):
+    newly_done = 0
+    for r in tqdm(todo_rows, desc="Stage A: Frozen Teacher ColQwen2.5 [clean]"):
         pil_im = resize_pil_max_side(Path(r["clean_path"]), max_side=max_side)
         inputs = processor.process_images([pil_im]).to(model.device)
         with torch.no_grad():
             out = model(**inputs)
         # Ensure L2-normalized FP16 on CPU
         vec = torch.nn.functional.normalize(out[0].float(), p=2, dim=-1).to(dtype=torch.float16, device="cpu")
-        image_ids.append(r["image_id"])
-        embs.append(vec)
+        existing_map[r["image_id"]] = vec
+        newly_done += 1
         del inputs, out
+        if newly_done % 500 == 0:
+            partial_ids = [x["image_id"] for x in rows if x["image_id"] in existing_map]
+            partial_embs = [existing_map[iid] for iid in partial_ids]
+            torch.save(
+                {"image_ids": partial_ids, "embeddings": partial_embs, "max_side": max_side, "model": model_name},
+                out_pt,
+            )
 
+    image_ids = [r["image_id"] for r in rows if r["image_id"] in existing_map]
+    embs = [existing_map[iid] for iid in image_ids]
     payload = {"image_ids": image_ids, "embeddings": embs, "max_side": max_side, "model": model_name}
     torch.save(payload, out_pt)
     print(f"[DONE] Saved {len(image_ids)} teacher clean embeddings -> {out_pt}")

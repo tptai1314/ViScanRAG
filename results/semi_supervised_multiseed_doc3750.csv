@@ -1,0 +1,4 @@
+level,vi_r1_mean,vi_r1_std,vi_ndcg5_mean,vi_ndcg5_std,en_ndcg5_mean,en_ndcg5_std,delta_vs_p3,p_vs_p3,delta_vs_sup,p_vs_sup,viocr_ndcg5_mean,viocr_ndcg5_std,viinfo_ndcg5_mean,viinfo_ndcg5_std,vitext_ndcg5_mean,vitext_ndcg5_std
+clean,0.7746,0.0146,0.8381,0.0065,0.9504,0.0007,0.0798,0.0002,0.0324,0.007,0.9727,0.002,0.7688,0.003,0.7726,0.0176
+mild,0.7736,0.0066,0.8301,0.0061,0.9268,0.0003,0.0466,0.001,0.0191,0.1248,0.9684,0.0048,0.7767,0.0071,0.7452,0.0152
+severe,0.7408,0.0018,0.7955,0.0046,0.9216,0.0031,0.0944,0.0002,0.045,0.0006,0.9076,0.0054,0.7698,0.006,0.7092,0.0023

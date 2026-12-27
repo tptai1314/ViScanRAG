@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  13 DEC 2026 18:34
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  27 DEC 2026 13:54
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1164,7 +1164,7 @@ LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <7> not available
 LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <5> not available
 (Font)              Font shape `OT1/ptm/b/n' tried instead on input line 45.
 LaTeX Font Info:    Trying to load font information for TS1+ptm on input line 5
-6.
+7.
 
 (C:\Users\Lenovo\AppData\Local\Programs\MiKTeX\tex/latex/psnfss\ts1ptm.fd
 File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
@@ -1173,7 +1173,7 @@ File: ts1ptm.fd 2001/06/04 font definitions for TS1/ptm.
 
 {C:/Users/Lenovo/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/Len
 ovo/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}]
-LaTeX Font Info:    Trying to load font information for T5+lmr on input line 67
+LaTeX Font Info:    Trying to load font information for T5+lmr on input line 68
 .
 
 (C:\Users\Lenovo\AppData\Local\Programs\MiKTeX\tex/latex/lm\t5lmr.fd
@@ -1184,83 +1184,58 @@ File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman
 (RS)
 )
 [2{C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-t5.enc}]
-<figures/fig1_anchorpatch_overview.pdf, id=127, 585.13203pt x 234.79921pt>
+[3]
+<figures/fig1_anchorpatch_overview.pdf, id=157, 585.13203pt x 234.79921pt>
 File: figures/fig1_anchorpatch_overview.pdf Graphic file (type pdf)
 <use figures/fig1_anchorpatch_overview.pdf>
 Package pdftex.def Info: figures/fig1_anchorpatch_overview.pdf  used on input l
-ine 114.
+ine 115.
 (pdftex.def)             Requested size: 340.17958pt x 136.50607pt.
-[3] [4 <./figures/fig1_anchorpatch_overview.pdf>] [5] (tables/tab_corpora.tex)
-Overfull \hbox (5.93033pt too wide) in paragraph at lines 213--219
-\T1/ptm/m/n/10 (-20) (top-20): \T1/ptm/b/n/10 (-20) P1 (Pad-dleOCR v3) \T1/ptm/
-m/n/10 (-20) [[]] with \T1/cmtt/m/n/10 lang="vi"\T1/ptm/m/n/10 (-20) /\T1/cmtt/
-m/n/10 "en"\T1/ptm/m/n/10 (-20) ; \T1/ptm/b/n/10 (-20) P2a (Do-cling/RapidOCR) 
-\T1/ptm/m/n/10 (-20) [[]]
- []
-
-
-Overfull \hbox (10.309pt too wide) in paragraph at lines 213--219
-\T1/ptm/m/n/10 (-20) kens). \T1/ptm/b/n/10 (-20) B0 (BM25) \T1/ptm/m/n/10 (-20)
- [[]] pro-vides a lex-i-cal con-trol us-ing NFC low-er-cas-ing and \T1/cmtt/m/n
-/10 underthesea
- []
-
-
-Overfull \hbox (17.28444pt too wide) in paragraph at lines 213--219
-\T1/ptm/m/n/10 (-20) to-k-eniza-tion. \T1/ptm/b/n/10 (-20) P3 (Zero-Shot ColQwe
-n2.5) \T1/ptm/m/n/10 (-20) runs 4-bit NF4 \T1/cmtt/m/n/10 vidore/colqwen2.5-v0.
-2 \T1/ptm/m/n/10 (-20) [[],[]]
- []
-
-
-Underfull \vbox (badness 1163) has occurred while \output is active []
-
- [6]
-[7]
-<figures/fig2_diacritic_and_error_diagnosis.pdf, id=292, 728.98079pt x 255.7170
+ [4 <./figures/fig1_anchorpatch_overview.pdf>] [5] (tables/tab_corpora.tex)
+[6] [7] [8]
+<figures/fig2_diacritic_and_error_diagnosis.pdf, id=305, 728.98079pt x 255.7170
 4pt>
 File: figures/fig2_diacritic_and_error_diagnosis.pdf Graphic file (type pdf)
 <use figures/fig2_diacritic_and_error_diagnosis.pdf>
 Package pdftex.def Info: figures/fig2_diacritic_and_error_diagnosis.pdf  used o
-n input line 253.
+n input line 263.
 (pdftex.def)             Requested size: 333.24092pt x 116.8977pt.
- (tables/tab_diacritics_qa.tex) [8 <./figures/fig2_diacritic_and_error_diagnosi
+ (tables/tab_diacritics_qa.tex) [9 <./figures/fig2_diacritic_and_error_diagnosi
 s.pdf>] (tables/tab_main_benchmark.tex)
-<figures/fig3_main_comparison_and_pareto.pdf, id=408, 728.98079pt x 259.24849pt
->
+<figures/fig3_main_comparison_and_pareto.pdf, id=421, 728.98079pt x 262.862pt>
 File: figures/fig3_main_comparison_and_pareto.pdf Graphic file (type pdf)
 <use figures/fig3_main_comparison_and_pareto.pdf>
 Package pdftex.def Info: figures/fig3_main_comparison_and_pareto.pdf  used on i
-nput line 278.
-(pdftex.def)             Requested size: 333.24092pt x 118.51205pt.
- (tables/tab_ablation_scaling.tex
+nput line 290.
+(pdftex.def)             Requested size: 333.24092pt x 120.16391pt.
+ [10]
+(tables/tab_ablation_scaling.tex
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <7> not available
-(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 21.
+(Font)              Font shape `T1/cmtt/m/n' tried instead on input line 32.
 )
-<figures/fig4_drift_ablation_scaling.pdf, id=412, 728.90182pt x 259.26254pt>
+<figures/fig4_drift_ablation_scaling.pdf, id=434, 728.98079pt x 262.37286pt>
 File: figures/fig4_drift_ablation_scaling.pdf Graphic file (type pdf)
 <use figures/fig4_drift_ablation_scaling.pdf>
 Package pdftex.def Info: figures/fig4_drift_ablation_scaling.pdf  used on input
- line 301.
-(pdftex.def)             Requested size: 333.24092pt x 118.53035pt.
-
-[9] [10 <./figures/fig3_main_comparison_and_pareto.pdf>]
-(tables/tab_domain_crosslingual.tex)
-<figures/fig5_domain_and_crosslingual.pdf, id=555, 728.9463pt x 255.53078pt>
+ line 315.
+(pdftex.def)             Requested size: 333.24092pt x 119.9403pt.
+ [11] (tables/tab_domain_crosslingual.tex)
+<figures/fig5_domain_and_crosslingual.pdf, id=446, 728.9463pt x 255.53078pt>
 File: figures/fig5_domain_and_crosslingual.pdf Graphic file (type pdf)
 <use figures/fig5_domain_and_crosslingual.pdf>
 Package pdftex.def Info: figures/fig5_domain_and_crosslingual.pdf  used on inpu
-t line 323.
+t line 337.
 (pdftex.def)             Requested size: 333.24092pt x 116.81644pt.
-<figures/fig6_qualitative_diagnosis.pdf, id=556, 801.32976pt x 239.24886pt>
+<figures/fig6_qualitative_diagnosis.pdf, id=447, 801.32976pt x 239.24886pt>
 File: figures/fig6_qualitative_diagnosis.pdf Graphic file (type pdf)
 <use figures/fig6_qualitative_diagnosis.pdf>
 Package pdftex.def Info: figures/fig6_qualitative_diagnosis.pdf  used on input 
-line 332.
+line 346.
 (pdftex.def)             Requested size: 340.17958pt x 101.5644pt.
- [11 <./figures/fig4_drift_ablation_scaling.pdf>] (main.bbl [12 <./figures/fig5
-_domain_and_crosslingual.pdf>] [13 <./figures/fig6_qualitative_diagnosis.pdf>] 
-[14]) [15] (main.aux)
+
+[12 <./figures/fig3_main_comparison_and_pareto.pdf> <./figures/fig4_drift_ablat
+ion_scaling.pdf>] [13] (main.bbl [14 <./figures/fig5_domain_and_crosslingual.pd
+f>] [15 <./figures/fig6_qualitative_diagnosis.pdf>] [16]) [17] (main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -1269,33 +1244,34 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: 1E366A56BC7D9EEEF9B1F7713CFBD602;565.
  ) 
 Here is how much of TeX's memory you used:
- 24733 strings out of 467871
- 456141 string characters out of 5417891
- 885384 words of memory out of 5000000
- 52599 multiletter control sequences out of 15000+600000
- 729106 words of font info for 436 fonts, out of 8000000 for 9000
+ 24753 strings out of 467871
+ 456355 string characters out of 5417891
+ 887335 words of memory out of 5000000
+ 52603 multiletter control sequences out of 15000+600000
+ 730027 words of font info for 445 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  99i,13n,108p,1003b,735s stack positions out of 10000i,1000n,20000p,200000b,200000s
- <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi525\ect
+ <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi525\eci
 t0800.pk> <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi
-600\ectt1000.pk> <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen
-/ec/dpi600\ectt0900.pk><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/typ
-e1/public/amsfonts/cm/cmex10.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX
-/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/Lenovo/AppData/Local/Progr
-ams/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/Lenovo/AppData/Lo
-cal/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/Lenovo/
-AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/Lenovo/
-AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msbm10.pfb><C
-:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/public/rsfs/rsfs10.pfb
-><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb
-><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/usyr.pfb
-><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmb8a.pf
-b><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmr8a.p
-fb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/utmri8a
-.pfb>
-Output written on main.pdf (15 pages, 3379016 bytes).
+525\ectt0800.pk> <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen
+/ec/dpi600\ectt1000.pk> <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/j
+knappen/ec/dpi600\ectt0900.pk><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fo
+nts/type1/public/amsfonts/cm/cmex10.pfb><C:/Users/Lenovo/AppData/Local/Programs
+/MiKTeX/fonts/type1/public/amsfonts/cm/cmmi10.pfb><C:/Users/Lenovo/AppData/Loca
+l/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmr10.pfb><C:/Users/Lenovo/App
+Data/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/cmsy10.pfb><C:/Users/
+Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/
+Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/symbols/msbm10
+.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/public/rsfs/rsf
+s10.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/u
+syr.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/symbol/u
+syr.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/ut
+mb8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/u
+tmr8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/times/
+utmri8a.pfb>
+Output written on main.pdf (17 pages, 3402229 bytes).
 PDF statistics:
- 1125 PDF objects out of 1200 (max. 8388607)
- 91 named destinations out of 1000 (max. 500000)
- 95283 words of extra memory for PDF output out of 106986 (max. 10000000)
+ 1175 PDF objects out of 1200 (max. 8388607)
+ 94 named destinations out of 1000 (max. 500000)
+ 95795 words of extra memory for PDF output out of 106986 (max. 10000000)
 

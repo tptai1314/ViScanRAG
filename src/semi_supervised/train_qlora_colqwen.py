@@ -35,12 +35,54 @@ import time
 from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
+from PIL import Image
 import torch
 import torch.nn.functional as F
 from tqdm import tqdm
 
+from src.data.degrade import degrade_mild, degrade_severe, deterministic_seed
 from src.pipelines.common import load_config, load_corpus, load_qa, resolve_image_path
 from src.semi_supervised.extract_teacher_and_pseudo import resize_pil_max_side
+
+
+def _cap_pil_max_side(rgb: Image.Image, max_side: int) -> Image.Image:
+    if max_side > 0:
+        w, h = rgb.size
+        scale = min(1.0, float(max_side) / max(1, max(w, h)))
+        if scale < 1.0:
+            return rgb.resize(
+                (max(1, int(round(w * scale))), max(1, int(round(h * scale)))),
+                Image.Resampling.BICUBIC,
+            )
+    return rgb
+
+
+def load_unlabeled_view_pil(
+    item: dict[str, Any],
+    lvl_key: str,
+    cfg: dict[str, Any],
+    epoch: int,
+    seed: int,
+    max_side: int,
+) -> Image.Image:
+    """Load pre-rendered unlabeled view or synthesize Mild/Severe on-the-fly in RAM."""
+    path_str = str(item.get(lvl_key, "") or "").strip()
+    if lvl_key == "clean_path" or (path_str and Path(path_str).exists()):
+        return resize_pil_max_side(Path(path_str or item["clean_path"]), max_side=max_side)
+
+    with Image.open(item["clean_path"]) as im:
+        rgb = im.convert("RGB")
+    bgr = cv2.cvtColor(np.asarray(rgb), cv2.COLOR_RGB2BGR)
+    clean_dpi = int(cfg.get("rendering", {}).get("clean_dpi", 200))
+    deg_seed = deterministic_seed(seed, f"{lvl_key}:ep{epoch}:{item['image_id']}")
+    if lvl_key == "mild_path":
+        out_bgr = degrade_mild(bgr, clean_dpi, cfg["degradation"]["mild"], deg_seed)
+    else:
+        out_bgr = degrade_severe(bgr, clean_dpi, cfg["degradation"]["severe"], deg_seed)
+    out_rgb = Image.fromarray(cv2.cvtColor(out_bgr, cv2.COLOR_BGR2RGB))
+    return _cap_pil_max_side(out_rgb, max_side)
 
 
 def bidirectional_patch_maxsim_loss(student_emb: torch.Tensor, teacher_emb: torch.Tensor) -> torch.Tensor:
@@ -171,6 +213,70 @@ def load_qlora_colqwen_student(
     return model, processor
 
 
+def _save_resume_checkpoint(
+    ckpt_path: Path,
+    model: Any,
+    optimizer: Any,
+    scheduler: Any,
+    epoch: int,
+    next_idx: int,
+    opt_step: int,
+    micro_step: int,
+    history: list[dict[str, Any]],
+    elapsed_offset_sec: float,
+    rng_state: Any,
+) -> None:
+    ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = ckpt_path.with_suffix(".pt.tmp")
+    trainable_params = {
+        name: p.detach().cpu()
+        for name, p in model.named_parameters()
+        if p.requires_grad
+    }
+    payload = {
+        "trainable_params": trainable_params,
+        "optimizer": optimizer.state_dict(),
+        "scheduler": scheduler.state_dict(),
+        "epoch": epoch,
+        "next_idx": next_idx,
+        "opt_step": opt_step,
+        "micro_step": micro_step,
+        "history": history,
+        "elapsed_offset_sec": elapsed_offset_sec,
+        "rng_state": rng_state,
+    }
+    torch.save(payload, tmp_path)
+    tmp_path.replace(ckpt_path)
+
+
+def _load_resume_checkpoint(
+    ckpt_path: Path,
+    model: Any,
+    optimizer: Any,
+    scheduler: Any,
+) -> dict[str, Any]:
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    loaded_tensors = 0
+    with torch.no_grad():
+        for name, p in model.named_parameters():
+            if p.requires_grad and name in ckpt["trainable_params"]:
+                p.copy_(ckpt["trainable_params"][name].to(device=p.device, dtype=p.dtype))
+                loaded_tensors += 1
+    try:
+        optimizer.load_state_dict(ckpt["optimizer"])
+    except Exception as exc:
+        print(f"[WARN] Could not restore optimizer state ({exc}); continuing with restored weights & scheduler.")
+    try:
+        scheduler.load_state_dict(ckpt["scheduler"])
+    except Exception as exc:
+        print(f"[WARN] Could not restore scheduler state ({exc}).")
+    print(
+        f"[RESUME] Restored {loaded_tensors} trainable tensors from {ckpt_path} "
+        f"(epoch={ckpt['epoch']}, next_idx={ckpt['next_idx']}, opt_step={ckpt['opt_step']})"
+    )
+    return ckpt
+
+
 def _build_optimizer(model: Any, lr: float, weight_decay: float = 0.01) -> Any:
     trainable = [p for p in model.parameters() if p.requires_grad]
     if torch.cuda.is_available():
@@ -188,12 +294,33 @@ def _load_unlabeled_items(
     teacher_pt: Path,
     pseudo_jsonl: Path,
     unlabeled_size: int,
+    include_sources: list[str] | None = None,
+    stratified: bool = True,
 ) -> tuple[list[dict[str, Any]], dict[str, torch.Tensor], dict[str, dict[str, Any]]]:
     if unlabeled_size <= 0 or not manifest_path.exists() or not teacher_pt.exists():
         return [], {}, {}
 
     with open(manifest_path, "r", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))[:unlabeled_size]
+        all_rows = list(csv.DictReader(f))
+
+    if include_sources:
+        allowed = set(include_sources)
+        all_rows = [r for r in all_rows if r.get("source") in allowed]
+
+    if stratified and all_rows:
+        by_src: dict[str, list[dict[str, Any]]] = {}
+        for r in all_rows:
+            by_src.setdefault(r.get("source", "unknown"), []).append(r)
+        interleaved: list[dict[str, Any]] = []
+        src_keys = list(by_src.keys())
+        max_len = max(len(v) for v in by_src.values())
+        for i in range(max_len):
+            for sk in src_keys:
+                if i < len(by_src[sk]):
+                    interleaved.append(by_src[sk][i])
+        rows = interleaved[:unlabeled_size]
+    else:
+        rows = all_rows[:unlabeled_size]
 
     payload = torch.load(teacher_pt, map_location="cpu", weights_only=False)
     teacher_by_id = {iid: emb for iid, emb in zip(payload["image_ids"], payload["embeddings"])}
@@ -316,23 +443,37 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         semi_cache_dir / "teacher_clean_embs.pt",
         semi_cache_dir / "pseudo_queries_filtered.jsonl",
         args.unlabeled_size if args.mode != "sup_only" else 0,
+        include_sources=getattr(args, "include_sources", None),
+        stratified=not getattr(args, "no_stratified", False),
     )
     dev_items, dev_bank, dev_hard_negs = _load_labeled_dev_items(cfg, semi_cache_dir)
 
-    # Build unified step schedule
-    schedule: list[tuple[str, dict[str, Any]]] = []
-    if use_sup and dev_items:
-        for it in dev_items:
-            schedule.append(("sup", it))
+    # Build unified step schedule with explicit Dev repeat control
+    unlab_schedule: list[tuple[str, dict[str, Any]]] = []
     if use_cons or use_pseudo:
         for r in unlab_rows:
             has_pseudo = r["image_id"] in pseudo_by_id
             if use_cons and use_pseudo and has_pseudo:
-                schedule.append(("unlab_both", r))
+                unlab_schedule.append(("unlab_both", r))
             elif use_cons:
-                schedule.append(("unlab_cons", r))
+                unlab_schedule.append(("unlab_cons", r))
             elif use_pseudo and has_pseudo:
-                schedule.append(("unlab_pseudo", r))
+                unlab_schedule.append(("unlab_pseudo", r))
+
+    sup_schedule: list[tuple[str, dict[str, Any]]] = []
+    if use_sup and dev_items:
+        sup_repeats = max(1, int(getattr(args, "sup_repeats", 1)))
+        target_sup = len(dev_items) * sup_repeats
+        if unlab_schedule and getattr(args, "sup_unlab_ratio", 0.0) > 0:
+            target_sup = max(target_sup, int(round(args.sup_unlab_ratio * len(unlab_schedule))))
+        for idx in range(target_sup):
+            sup_schedule.append(("sup", dev_items[idx % len(dev_items)]))
+
+    schedule = sup_schedule + unlab_schedule
+    src_counts: dict[str, int] = {}
+    for r in unlab_rows:
+        src_counts[r.get("source", "unknown")] = src_counts.get(r.get("source", "unknown"), 0) + 1
+    print(f"[SCHEDULE] sup_steps={len(sup_schedule)} (dev={len(dev_items)}), unlab_steps={len(unlab_schedule)}, sources={src_counts}")
 
     if not schedule:
         raise RuntimeError(
@@ -383,14 +524,39 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
 
     opt_step = 0
     micro_step = 0
+    start_epoch = 1
+    start_idx = 0
+    elapsed_offset_sec = 0.0
+    resume_ckpt = out_dir / "resume_ckpt.pt"
+    if getattr(args, "resume", False) and resume_ckpt.exists():
+        rstate = _load_resume_checkpoint(resume_ckpt, model, optimizer, scheduler)
+        start_epoch = int(rstate.get("epoch", 1))
+        start_idx = int(rstate.get("next_idx", 0))
+        opt_step = int(rstate.get("opt_step", 0))
+        micro_step = int(rstate.get("micro_step", 0))
+        history = list(rstate.get("history", []))
+        elapsed_offset_sec = float(rstate.get("elapsed_offset_sec", 0.0))
+        if rstate.get("rng_state") is not None:
+            rng.setstate(rstate["rng_state"])
+
+    save_every = int(getattr(args, "save_every_steps", 0))
     t0 = time.perf_counter()
 
-    for epoch in range(1, args.epochs + 1):
-        rng.shuffle(schedule)
+    for epoch in range(start_epoch, args.epochs + 1):
+        ep_rng = random.Random(args.seed + epoch * 10007)
+        ep_schedule = list(schedule)
+        ep_rng.shuffle(ep_schedule)
         ep_losses: dict[str, list[float]] = {"total": [], "sup": [], "cons": [], "pseudo": []}
 
-        pbar = tqdm(schedule, desc=f"Epoch {epoch}/{args.epochs} [{args.mode}]")
-        for kind, item in pbar:
+        cur_start = start_idx if epoch == start_epoch else 0
+        last_saved_idx = cur_start
+        pbar = tqdm(
+            enumerate(ep_schedule[cur_start:], start=cur_start),
+            total=len(ep_schedule),
+            initial=cur_start,
+            desc=f"Epoch {epoch}/{args.epochs} [{args.mode}]",
+        )
+        for step_idx, (kind, item) in pbar:
             if args.max_steps > 0 and opt_step >= args.max_steps:
                 break
 
@@ -422,9 +588,9 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
                 del doc_in, q_in, doc_out, q_out
 
             else:
-                # Sample Clean (20%), Mild (40%), or Severe (40%) views of unlabeled image
+                # Sample Clean (20%), Mild (40%), or Severe (40%) views of unlabeled image (supports on-the-fly RAM degradation)
                 lvl_key = rng.choices(["clean_path", "mild_path", "severe_path"], weights=[0.2, 0.4, 0.4])[0]
-                pil_view = resize_pil_max_side(Path(item[lvl_key]), max_side=args.max_side)
+                pil_view = load_unlabeled_view_pil(item, lvl_key, cfg, epoch, args.seed, max_side=args.max_side)
                 doc_in = processor.process_images([pil_view]).to(model.device)
                 doc_out = model(**doc_in)[0]
 
@@ -478,6 +644,22 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
                     loss=f"{ep_losses['total'][-1]:.4f}" if ep_losses["total"] else "0",
                     lr=f"{scheduler.get_last_lr()[0]:.1e}",
                 )
+                if save_every > 0 and (step_idx + 1 - last_saved_idx) >= save_every:
+                    _save_resume_checkpoint(
+                        resume_ckpt,
+                        model,
+                        optimizer,
+                        scheduler,
+                        epoch=epoch,
+                        next_idx=step_idx + 1,
+                        opt_step=opt_step,
+                        micro_step=micro_step,
+                        history=history,
+                        elapsed_offset_sec=elapsed_offset_sec + (time.perf_counter() - t0),
+                        rng_state=rng.getstate(),
+                    )
+                    last_saved_idx = step_idx + 1
+                    print(f"[CKPT] Saved mid-epoch resume checkpoint -> {resume_ckpt} (epoch={epoch}, step={step_idx + 1}/{len(ep_schedule)})")
 
         peak_vram_mb = (
             round(torch.cuda.max_memory_allocated() / (1024**2), 1)
@@ -492,10 +674,32 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
             "mean_cons_loss": round(sum(ep_losses["cons"]) / max(1, len(ep_losses["cons"])), 5) if ep_losses["cons"] else None,
             "mean_pseudo_loss": round(sum(ep_losses["pseudo"]) / max(1, len(ep_losses["pseudo"])), 5) if ep_losses["pseudo"] else None,
             "peak_vram_mb": peak_vram_mb,
-            "elapsed_min": round((time.perf_counter() - t0) / 60.0, 2),
+            "elapsed_min": round((elapsed_offset_sec + (time.perf_counter() - t0)) / 60.0, 2),
         }
         history.append(ep_summary)
         print(f"[EPOCH {epoch}] {json.dumps(ep_summary)}")
+
+        if save_every > 0 and epoch < args.epochs:
+            if micro_step % args.grad_accum != 0:
+                torch.nn.utils.clip_grad_norm_(
+                    [p for p in model.parameters() if p.requires_grad], max_norm=1.0
+                )
+                optimizer.step()
+                optimizer.zero_grad(set_to_none=True)
+            _save_resume_checkpoint(
+                resume_ckpt,
+                model,
+                optimizer,
+                scheduler,
+                epoch=epoch + 1,
+                next_idx=0,
+                opt_step=opt_step,
+                micro_step=micro_step,
+                history=history,
+                elapsed_offset_sec=elapsed_offset_sec + (time.perf_counter() - t0),
+                rng_state=rng.getstate(),
+            )
+            print(f"[CKPT] Saved end-of-epoch {epoch} resume checkpoint -> {resume_ckpt}")
 
         if args.max_steps > 0 and opt_step >= args.max_steps:
             break
@@ -509,6 +713,8 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         optimizer.zero_grad(set_to_none=True)
 
     model.save_pretrained(str(out_dir))
+    if resume_ckpt.exists():
+        resume_ckpt.unlink()
     meta = {
         "run_name": args.run_name,
         "mode": args.mode,
@@ -561,7 +767,41 @@ def main() -> None:
     parser.add_argument("--temperature", type=float, default=0.07)
     parser.add_argument("--num-negatives", type=int, default=16)
     parser.add_argument("--max-side", type=int, default=512)
+    parser.add_argument(
+        "--sup-unlab-ratio",
+        type=float,
+        default=0.0,
+        help="Optional floor ratio of sup_steps / unlab_steps (0 disables automatic oversampling).",
+    )
+    parser.add_argument(
+        "--sup-repeats",
+        type=int,
+        default=1,
+        help="Explicit number of passes over labeled Dev items per epoch (e.g. 2 when epochs=1).",
+    )
+    parser.add_argument(
+        "--include-sources",
+        nargs="*",
+        default=None,
+        help="Optional list of unlabeled manifest source names to keep (e.g. viinfographic_train viocrvqa_train vitextvqa_train).",
+    )
+    parser.add_argument(
+        "--no-stratified",
+        action="store_true",
+        help="Disable round-robin interleaving across unlabeled sources before slicing.",
+    )
     parser.add_argument("--max-steps", type=int, default=0, help="Optional optimizer-step cap (e.g. 5 for VRAM smoke test).")
+    parser.add_argument(
+        "--save-every-steps",
+        type=int,
+        default=1000,
+        help="Save resumable mid-epoch checkpoint every N micro-steps and at end of each epoch (0 disables).",
+    )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume mid-run from out_dir/resume_ckpt.pt if present.",
+    )
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 

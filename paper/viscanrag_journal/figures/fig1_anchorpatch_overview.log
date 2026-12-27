@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  13 DEC 2026 18:31
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  27 DEC 2026 08:32
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -662,7 +662,7 @@ LaTeX Font Info:    Font shape `OT1/ptm/bx/n' in size <4.08003> not available
 
 
 Non-PDF special ignored!
-<special> papersize=585.13245pt,234.79886pt
+<special> papersize=585.13243pt,234.79886pt
 {C:/Users/Lenovo/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/Len
 ovo/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}]
 (fig1_anchorpatch_overview.aux)
@@ -673,8 +673,8 @@ L3 programming layer <2025-12-24>
  ) 
 Here is how much of TeX's memory you used:
  14852 strings out of 467871
- 303151 string characters out of 5417891
- 710538 words of memory out of 5000000
+ 303147 string characters out of 5417891
+ 711539 words of memory out of 5000000
  43419 multiletter control sequences out of 15000+600000
  702434 words of font info for 165 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
@@ -688,7 +688,7 @@ X/fonts/type1/urw/symbol/usyr.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTe
 X/fonts/type1/urw/times/utmb8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKT
 eX/fonts/type1/urw/times/utmr8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiK
 TeX/fonts/type1/urw/times/utmri8a.pfb>
-Output written on fig1_anchorpatch_overview.pdf (1 page, 82062 bytes).
+Output written on fig1_anchorpatch_overview.pdf (1 page, 82029 bytes).
 PDF statistics:
  51 PDF objects out of 1000 (max. 8388607)
  0 named destinations out of 1000 (max. 500000)

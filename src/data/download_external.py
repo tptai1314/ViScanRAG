@@ -42,20 +42,53 @@ ARCHIVES = {
 }
 
 
-def download_stream(url: str, dst: Path, chunk_size: int = 1024 * 1024) -> None:
+def download_stream(url: str, dst: Path, chunk_size: int = 1024 * 1024, max_retries: int = 5) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        total = int(resp.headers.get("Content-Length", 0))
-        with open(dst, "wb") as f, tqdm(
-            total=total, unit="B", unit_scale=True, desc=dst.as_posix()
-        ) as bar:
-            while True:
-                buf = resp.read(chunk_size)
-                if not buf:
-                    break
-                f.write(buf)
-                bar.update(len(buf))
+    part = dst.with_name(dst.name + ".part")
+
+    for attempt in range(1, max_retries + 1):
+        existing = part.stat().st_size if part.exists() else 0
+        headers = {"User-Agent": "Mozilla/5.0"}
+        if existing > 0:
+            headers["Range"] = f"bytes={existing}-"
+
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                status = getattr(resp, "status", 200)
+                if status == 206 and existing > 0:
+                    mode = "ab"
+                    content_range = resp.headers.get("Content-Range", "")
+                    total = int(content_range.split("/")[-1]) if "/" in content_range and content_range.split("/")[-1].isdigit() else (existing + int(resp.headers.get("Content-Length", 0)))
+                else:
+                    mode = "wb"
+                    existing = 0
+                    total = int(resp.headers.get("Content-Length", 0))
+
+                received = existing
+                with open(part, mode) as f, tqdm(
+                    total=total,
+                    initial=existing,
+                    unit="B",
+                    unit_scale=True,
+                    desc=dst.as_posix(),
+                ) as bar:
+                    while True:
+                        buf = resp.read(chunk_size)
+                        if not buf:
+                            break
+                        f.write(buf)
+                        received += len(buf)
+                        bar.update(len(buf))
+
+            if total > 0 and received < total:
+                raise IOError(f"Truncated download: got {received}/{total} bytes")
+            part.replace(dst)
+            return
+        except Exception as exc:
+            if attempt >= max_retries:
+                raise RuntimeError(f"Failed downloading {url} after {max_retries} attempts: {exc}") from exc
+            print(f"[WARN] Download interrupted ({exc}); retrying {attempt}/{max_retries}...")
 
 
 def main() -> None:

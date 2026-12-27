@@ -104,6 +104,12 @@ Montague, M., Aslam, J.A.: Relevance score normalization for metasearch. In:
   Proceedings of the 10th International Conference on Information and Knowledge
   Management (CIKM). pp. 427--433 (2001). \doi{10.1145/502585.502657}
 
+\bibitem{nguyen2023openvivqa}
+Nguyen, N.H., Vo, D.T.D., Nguyen, K.V., Nguyen, N.L.T.: {OpenViVQA}: Task,
+  dataset, and multimodal fusion models for visual question answering in
+  {Vietnamese}. Information Fusion  \textbf{100},  101868 (2023).
+  \doi{10.1016/j.inffus.2023.101868}
+
 \bibitem{nguyen2025vitextvqa}
 Nguyen, Q.V., Tran, D.Q., Pham, H.Q., Nguyen, T.K.B., Nguyen, N.H., Nguyen,
   K.V., Nguyen, N.L.T.: {ViTextVQA}: A large-scale visual question answering

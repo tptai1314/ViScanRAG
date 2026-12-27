@@ -1,0 +1,23 @@
+\begin{table}[t]
+\centering
+\caption{Positioning of \textbf{AnchorPatch} relative to representative visual document retrieval, OCR-RAG diagnostics, and Vietnamese multimodal benchmarks.}
+\label{tab:related_work}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Work / Framework & VI Diacr. & Capture Noise & OCR-Free & Semi-Sup. & 8\,GB GPU & E2E QA \\
+\midrule
+PP-OCR~\cite{du2020ppocr} / Docling~\cite{livathinos2024docling} & Partial & No & No & No & Infer. & No \\
+OHRBench~\cite{zhang2025ohrbench} & No (EN/ZH) & OCR noise & No & No & Infer. & Yes \\
+ColPali / ViDoRe~\cite{faysse2025colpali,mace2025vidorev2} & No (EN/EU) & No & Multi-vec & No & No & No \\
+VisRAG~\cite{yu2025visrag} & No (EN/ZH) & No & Dense 1-vec & No & No & Yes \\
+ViOCRVQA / ViTextVQA~\cite{pham2025viocrvqa,nguyen2025vitextvqa} & Yes & No & No & No & VQA & 1-img \\
+ViInfographicVQA~\cite{vandinh2026viinfographicvqa} & Yes & No & No & No & VQA & 1-img \\
+MC-OCR 2021~\cite{vu2021mcocr} & Yes & Real phone & No & No & OCR & No \\
+OpenViVQA~\cite{nguyen2023openvivqa} & Yes (scene) & No & No & No & VQA & 1-img \\
+\midrule
+\textbf{AnchorPatch (Ours)} & \textbf{Yes} & \textbf{3 levels} & \textbf{4-bit MV} & \textbf{Up to 5k} & \textbf{3.65\,GB} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}

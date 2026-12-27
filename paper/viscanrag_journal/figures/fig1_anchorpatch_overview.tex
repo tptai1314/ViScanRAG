@@ -1,4 +1,4 @@
-\documentclass[border=6pt]{standalone}
+\documentclass[border=8pt]{standalone}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -7,166 +7,227 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,calc,fit,patterns,positioning}
 
+% Refined academic palette (matching clean Springer/Elsevier visual style)
 \definecolor{steelFill}{HTML}{DCEAF6}
-\definecolor{steelEdge}{HTML}{44729D}
+\definecolor{steelEdge}{HTML}{3B6A96}
 \definecolor{sageFill}{HTML}{DCF0E6}
-\definecolor{sageEdge}{HTML}{2D7A56}
-\definecolor{slateFill}{HTML}{ECEEF1}
-\definecolor{slateEdge}{HTML}{7A828C}
-\definecolor{peachFill}{HTML}{F7E5DA}
-\definecolor{peachEdge}{HTML}{B3623A}
-\definecolor{peachHatch}{HTML}{DCA78B}
-\definecolor{boundEdge}{HTML}{9AA3AD}
-\definecolor{textMain}{HTML}{1A202C}
+\definecolor{sageEdge}{HTML}{287350}
+\definecolor{slateFill}{HTML}{ECEFF3}
+\definecolor{slateEdge}{HTML}{66707E}
+\definecolor{peachFill}{HTML}{F8E5D8}
+\definecolor{peachEdge}{HTML}{B35E34}
+\definecolor{peachHatch}{HTML}{DCA688}
+\definecolor{tealFill}{HTML}{E3F2F5}
+\definecolor{tealEdge}{HTML}{2A7585}
+\definecolor{boundEdge}{HTML}{8E99A6}
+\definecolor{legendBg}{HTML}{F8FAFC}
+\definecolor{textMain}{HTML}{16202C}
 \definecolor{textSub}{HTML}{334155}
 
+\newcommand{\boxtitle}[1]{\textbf{\fontsize{9.7}{10.7}\selectfont #1}}
+\newcommand{\boxsub}[1]{{\fontsize{8.0}{9.1}\selectfont\color{textSub} #1}}
+
+\newsavebox{\iconDoc}
+\newsavebox{\iconImg}
+\newsavebox{\iconDb}
+\newsavebox{\iconGraph}
+
 \begin{document}
+\savebox{\iconDoc}{%
+  \begin{tikzpicture}[baseline=-0.35ex, scale=0.17, color=steelEdge]
+    \draw[line width=0.95pt, rounded corners=1pt] (-1,-1.1) rectangle (1,1.1);
+    \draw[line width=0.85pt] (-0.55,0.45) -- (0.55,0.45);
+    \draw[line width=0.85pt] (-0.55,0.0) -- (0.55,0.0);
+    \draw[line width=0.85pt] (-0.55,-0.45) -- (0.28,-0.45);
+  \end{tikzpicture}}
+\savebox{\iconImg}{%
+  \begin{tikzpicture}[baseline=-0.35ex, scale=0.17, color=peachEdge]
+    \draw[line width=0.95pt, rounded corners=1pt] (-1.05,-0.85) rectangle (1.05,0.85);
+    \draw[line width=0.85pt] (-0.75,-0.45) -- (-0.15,0.15) -- (0.25,-0.20) -- (0.65,0.35) -- (0.85,-0.45);
+    \fill (-0.45,0.42) circle (0.15cm);
+  \end{tikzpicture}}
+\savebox{\iconDb}{%
+  \begin{tikzpicture}[baseline=-0.35ex, scale=0.17, color=steelEdge]
+    \draw[line width=0.95pt] (0,0.65) ellipse (1.0cm and 0.34cm);
+    \draw[line width=0.95pt] (-1.0,0.65) -- (-1.0,-0.65) arc (180:360:1.0cm and 0.34cm) -- (1.0,0.65);
+    \draw[line width=0.85pt] (-1.0,0.0) arc (180:360:1.0cm and 0.30cm);
+  \end{tikzpicture}}
+\savebox{\iconGraph}{%
+  \begin{tikzpicture}[baseline=-0.35ex, scale=0.18, color=sageEdge]
+    \draw[line width=0.9pt] (-0.85,0.48) circle (0.32cm);
+    \draw[line width=0.9pt] (0.85,0.48) circle (0.32cm);
+    \draw[line width=0.9pt] (0,-0.62) circle (0.32cm);
+    \draw[line width=0.8pt] (-0.54,0.36) -- (0.54,0.36);
+    \draw[line width=0.8pt] (-0.68,0.16) -- (-0.18,-0.32);
+    \draw[line width=0.8pt] (0.68,0.16) -- (0.18,-0.32);
+  \end{tikzpicture}}
+
 \begin{tikzpicture}[
   font=\rmfamily,
   >=Latex,
   bluebox/.style={
-    rectangle, rounded corners=3.5pt,
+    rectangle, rounded corners=4pt,
     draw=steelEdge, line width=0.95pt, fill=steelFill,
-    align=center, text=textMain, inner sep=6pt, minimum width=2.95cm, minimum height=1.38cm
+    align=center, text=textMain, inner sep=5.5pt
+  },
+  tealbox/.style={
+    rectangle, rounded corners=4pt,
+    draw=tealEdge, line width=0.95pt, fill=tealFill,
+    align=center, text=textMain, inner sep=5.5pt
   },
   graybox/.style={
-    rectangle, rounded corners=3.5pt,
+    rectangle, rounded corners=4pt,
     draw=slateEdge, line width=0.95pt, fill=slateFill,
-    align=center, text=textMain, inner sep=6pt, minimum width=3.15cm, minimum height=1.38cm
+    align=center, text=textMain, inner sep=5.5pt
   },
   greenbox/.style={
-    rectangle, rounded corners=3.5pt,
+    rectangle, rounded corners=4pt,
     draw=sageEdge, line width=0.9pt, double=sageFill, double distance=1.4pt, fill=sageFill,
-    align=center, text=textMain, inner sep=6pt, minimum width=2.85cm, minimum height=1.32cm
-  },
-  widegreenbox/.style={
-    rectangle, rounded corners=3.5pt,
-    draw=sageEdge, line width=0.9pt, double=sageFill, double distance=1.4pt, fill=sageFill,
-    align=center, text=textMain, inner sep=6pt, minimum width=7.20cm, minimum height=1.22cm
+    align=center, text=textMain, inner sep=5.5pt
   },
   hatchbox/.style={
-    rectangle, rounded corners=3.5pt,
+    rectangle, rounded corners=4pt,
     draw=peachEdge, line width=0.95pt,
     fill=peachFill!45!white,
     postaction={pattern=north east lines, pattern color=peachHatch!65!white},
-    align=center, text=textMain, inner sep=6pt, minimum width=2.95cm, minimum height=1.38cm
+    align=center, text=textMain, inner sep=5.5pt
   },
-  dataarrow/.style={->, draw=steelEdge, line width=0.95pt, rounded corners=3pt},
-  degarrow/.style={->, draw=peachEdge, line width=0.95pt, dashed, dash pattern=on 3.2pt off 2.2pt, rounded corners=3pt},
-  consarrow/.style={->, draw=sageEdge, line width=0.75pt, double=white, double distance=1.3pt, rounded corners=3pt},
-  arrlbl/.style={font=\fontsize{7.4}{8.4}\selectfont\rmfamily, text=textSub, fill=white, inner sep=1.5pt},
+  dataarrow/.style={->, draw=steelEdge, line width=1.05pt},
+  degarrow/.style={->, draw=peachEdge, line width=1.05pt, dashed, dash pattern=on 3.5pt off 2.2pt},
+  consarrow/.style={->, draw=sageEdge, line width=0.85pt, double=white, double distance=1.4pt},
+  arrlbl/.style={font=\fontsize{8.0}{9.0}\selectfont\rmfamily, text=textSub, fill=white, inner sep=1.8pt},
+  zonetitle/.style={fill=white, inner xsep=4.5pt, inner ysep=1.5pt, font=\fontsize{8.9}{9.9}\selectfont\rmfamily\bfseries, text=textSub},
 ]
 
-% --- Column 0: Input Corpus & Views (Left Boundary) ---
-\node[bluebox] (clean_in) at (-0.85, 2.40) {%
-  \begin{tikzpicture}[baseline=-0.3ex, scale=0.18, color=steelEdge]
-    \draw[line width=0.9pt, rounded corners=1pt] (-1,-1.1) rectangle (1,1.1);
-    \draw[line width=0.8pt] (-0.55,0.45) -- (0.55,0.45);
-    \draw[line width=0.8pt] (-0.55,0.0) -- (0.55,0.0);
-    \draw[line width=0.8pt] (-0.55,-0.45) -- (0.25,-0.45);
-  \end{tikzpicture}\\[3pt]
-  \textbf{\fontsize{9}{10}\selectfont Clean Page Pool}\\[1pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} 1,000 train $\mathcal{D}_U$ + 135 Dev}
+% ============================================================================
+% ZONE 1 (LEFT COLUMN, x = 0.0, width = 5.10 cm -> x in [-2.55, 2.55])
+% ============================================================================
+\node[bluebox, minimum width=5.10cm, minimum height=1.74cm] (pool) at (0.0, 4.95) {%
+  \usebox{\iconDoc}\hspace{3pt}\boxtitle{Anti-Leakage Clean Pool}\\[2.5pt]
+  \boxsub{3,750 VI docs $\mathcal{D}_U$ + 135 Dev $\mathcal{D}_L$}\\[1pt]
+  \boxsub{5-band dHash ($\le 4$) $\cdot$ compact JPEGs}
 };
 
-\node[hatchbox] (deg_in) at (-0.85, -0.05) {%
-  \begin{tikzpicture}[baseline=-0.3ex, scale=0.18, color=peachEdge]
-    \draw[line width=0.9pt, rounded corners=1pt] (-1.05,-0.85) rectangle (1.05,0.85);
-    \draw[line width=0.8pt] (-0.75,-0.45) -- (-0.15,0.15) -- (0.25,-0.20) -- (0.65,0.35) -- (0.85,-0.45);
-    \fill ( -0.45, 0.42 ) circle (0.15cm);
-  \end{tikzpicture}\\[3pt]
-  \textbf{\fontsize{9}{10}\selectfont Degraded Views}\\[1pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} Mild ($0.675\times$) \& Severe ($0.40\times$)}
+\node[graybox, minimum width=5.10cm, minimum height=1.58cm] (sched) at (0.0, 2.22) {%
+  \boxtitle{Balanced Epoch Scheduler}\\[2.5pt]
+  \boxsub{Fixed Dev exposure $R_{\text{dev}}{=}2$ (270 sup)}\\[1pt]
+  \boxsub{+ 3,750 unlabeled steps (seed $s$)}
 };
 
-% --- Column 1: Anti-Leakage Gate ---
-\node[greenbox] (gate) at (3.70, 1.18) {%
-  \textbf{\fontsize{9}{10}\selectfont Anti-Leakage}\\[0.5pt]
-  \textbf{\fontsize{9}{10}\selectfont \& View Sampler}\\[2pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} $\mathrm{dHash}>10$, $[0.2,0.4,0.4]$}
+\node[hatchbox, minimum width=5.10cm, minimum height=1.74cm] (views) at (0.0, -0.55) {%
+  \usebox{\iconImg}\hspace{3pt}\boxtitle{On-the-Fly View Sampler}\\[2.5pt]
+  \boxsub{RAM views $[0.2,\,0.4,\,0.4]$ (no disk bloat)}\\[1pt]
+  \boxsub{Clean $\cdot$ Mild ($0.675\times$) $\cdot$ Severe ($0.40\times$)}
 };
 
-% --- Column 2: Offline Teacher Cache (Top) & 4-bit QLoRA Student (Mid) ---
-\node[bluebox, minimum width=3.25cm] (teacher) at (8.10, 2.75) {%
-  \begin{tikzpicture}[baseline=-0.3ex, scale=0.17, color=steelEdge]
-    \draw[line width=0.9pt] (0,0.65) ellipse (1.0cm and 0.34cm);
-    \draw[line width=0.9pt] (-1.0,0.65) -- (-1.0,-0.65) arc (180:360:1.0cm and 0.34cm) -- (1.0,0.65);
-    \draw[line width=0.8pt] (-1.0,0.0) arc (180:360:1.0cm and 0.30cm);
-  \end{tikzpicture}\\[3pt]
-  \textbf{\fontsize{9}{10}\selectfont Offline Teacher Cache}\\[1pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} $E_T(I_{\text{clean}})$, $E_T(q)$, 16 negs}
+% ============================================================================
+% ZONE 2 (RIGHT MAIN, x in [4.55, 16.35], center = 10.45 -> 2.00 cm gutter!)
+% ============================================================================
+\node[bluebox, minimum width=11.80cm, minimum height=1.74cm] (teacher) at (10.45, 4.95) {%
+  \usebox{\iconDb}\hspace{4pt}\boxtitle{Stage A: Offline Frozen Teacher Cache ($E_T$, ColQwen2.5-v0.2 4-bit)}\\[2.5pt]
+  \boxsub{Pre-computes FP16 clean patch bank (checkpoint/500 imgs), 16 mined hard negs \& unpadded $E_T(q)$}\\[1pt]
+  \boxsub{Executed once offline (no backprop); Teacher GPU memory fully released before Stage B}
 };
 
-\node[graybox, minimum width=3.25cm] (student) at (8.10, 0.35) {%
-  \textbf{\fontsize{9}{10}\selectfont 4-bit QLoRA}\\[0.5pt]
-  \textbf{\fontsize{9}{10}\selectfont Student Trainer}\\[2pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} 59.9M LoRA (3.67\,GB VRAM)}
+\node[greenbox, minimum width=5.25cm, minimum height=1.58cm] (lcons) at (7.175, 2.22) {%
+  \boxtitle{Patch-MaxSim ($\mathcal{L}_{\text{cons}}$)}\\[2.5pt]
+  \boxsub{Bidirectional shift-tolerant MaxSim}\\[1pt]
+  \boxsub{Aligns $E_S(I_{\text{view}}) \leftrightarrow E_T(I_{\text{clean}})$ on $\mathcal{D}_U$}
 };
 
-% --- Column 3: Patch-MaxSim Consistency (Mid) & Adapted Adapter (Top) ---
-\node[greenbox, minimum width=3.10cm] (lcons) at (13.00, 0.35) {%
-  \textbf{\fontsize{9}{10}\selectfont Patch-MaxSim}\\[0.5pt]
-  \textbf{\fontsize{9}{10}\selectfont Consistency ($\mathcal{L}_{\text{cons}}$)}\\[2pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} Shift-tolerant alignment}
+\node[greenbox, minimum width=5.25cm, minimum height=1.58cm] (lanchor) at (13.725, 2.22) {%
+  \usebox{\iconGraph}\hspace{3pt}\boxtitle{Query Anchor \& InfoNCE}\\[2.5pt]
+  \boxsub{$\mathcal{L}_{\text{sup}}\,(\tau{=}0.07) + \lambda_q \mathcal{L}_{q\text{-cons}}$ on $\mathcal{D}_L$}\\[1pt]
+  \boxsub{Blocks query drift ($\cos\,0.35 \rightarrow$ anchored)}
 };
 
-\node[bluebox, minimum width=3.10cm] (active) at (13.00, 2.75) {%
-  \textbf{\fontsize{9}{10}\selectfont Adapted ColQwen2.5}\\[1pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} Single-stage (0.57\,s/img)}
+\node[graybox, minimum width=11.80cm, minimum height=1.74cm] (student) at (10.45, -0.55) {%
+  \boxtitle{Stage B: Online 4-bit QLoRA Student Trainer ($E_S$, 59.9M LoRA = 2.86\%)}\\[2.5pt]
+  \boxsub{Peak 3.74\,GB VRAM on 8\,GB GPU $\cdot$ 8-bit Paged AdamW $\cdot$ grad accum $G{=}8$ $\cdot$ $\text{lr}{=}1.5{\times}10^{-5}$}\\[1pt]
+  \boxsub{Gradient checkpointing + resumable micro-step checkpoints (502 optimizer steps/seed)}
 };
 
-% --- Bottom Wide Box: Query Subspace Anchor & Contrastive Loss ---
-\node[widegreenbox] (anchor) at (10.55, -1.95) {%
-  \begin{tikzpicture}[baseline=-0.4ex, scale=0.20, color=sageEdge]
-    \draw[line width=0.9pt] (-0.9,0.5) circle (0.34cm);
-    \draw[line width=0.9pt] (0.9,0.5) circle (0.34cm);
-    \draw[line width=0.9pt] (0,-0.65) circle (0.34cm);
-    \draw[line width=0.8pt] (-0.58,0.38) -- (0.58,0.38);
-    \draw[line width=0.8pt] (-0.72,0.18) -- (-0.18,-0.34);
-    \draw[line width=0.8pt] (0.72,0.18) -- (0.18,-0.34);
-  \end{tikzpicture}\hspace{4pt}
-  \textbf{\fontsize{9}{10}\selectfont Query Subspace Anchor \& InfoNCE ($\mathcal{L}_{\text{sup}} + \lambda_q \mathcal{L}_{q\text{-cons}}$)}\\[2pt]
-  {\fontsize{7.4}{8.4}\selectfont\color{textSub} Prevents orthogonal query drift ($\cos=0.35 \rightarrow$ anchored), $\tau=0.07$, optional filtered pseudo-queries (557/967)}
+% ============================================================================
+% ZONE 3 (BOTTOM RIGHT, y = -3.72, aligned flush with lcons & lanchor!)
+% ============================================================================
+\node[tealbox, minimum width=5.25cm, minimum height=1.52cm] (deploy) at (7.175, -3.72) {%
+  \boxtitle{Adapted ColQwen2.5}\\[2.5pt]
+  \boxsub{Single-stage OCR-free (0.57\,s/page)}\\[1pt]
+  \boxsub{Severe NDCG@5: \textbf{79.55\%} (+9.44\,pp)}
 };
 
-% --- Outer Dashed Boundaries with Clean Separation & Floating Titles ---
-\node[draw=boundEdge, dashed, line width=0.75pt, rounded corners=4pt, inner xsep=10pt, inner ysep=10pt, fit=(clean_in)(deg_in)] (left_bound) {};
-\node[fill=white, inner sep=2.5pt, font=\fontsize{8.4}{9.4}\selectfont\rmfamily\color{textSub}] at (left_bound.north) {Input Corpus \& Views};
+\node[tealbox, minimum width=5.25cm, minimum height=1.52cm] (qa) at (13.725, -3.72) {%
+  \boxtitle{Top-3 VLM QA Reader}\\[2.5pt]
+  \boxsub{Qwen2.5-VL-3B (4-bit, 768\,px)}\\[1pt]
+  \boxsub{Clean ANLS: \textbf{47.45\%} $\cdot$ Sev.\ Hit@3: \textbf{82.2\%}}
+};
 
-\node[draw=boundEdge, dashed, line width=0.75pt, rounded corners=4pt, inner xsep=12pt, inner ysep=11pt, fit=(gate)(teacher)(student)(lcons)(active)(anchor)] (right_bound) {};
-\node[fill=white, inner sep=2.5pt, font=\fontsize{8.4}{9.4}\selectfont\rmfamily\color{textSub}] at (right_bound.north) {AnchorPatch 8\,GB Adaptation Boundary (No OCR at Test Time)};
+% ============================================================================
+% LEGEND CARD (BOTTOM LEFT, exact width 5.10 cm aligned flush with Zone 1)
+% ============================================================================
+\node[rectangle, rounded corners=4pt, draw=boundEdge, line width=0.75pt, fill=legendBg,
+      minimum width=5.10cm, minimum height=1.52cm, inner sep=4pt] (legend) at (0.0, -3.72) {};
 
-% --- Orthogonal Right-Angle Routing Arrows ---
-\draw[dataarrow] (clean_in.east) -- ++(1.15,0) |- ($(gate.west)+(0,0.24)$);
-\draw[degarrow] (deg_in.east) -- ++(1.15,0) |- ($(gate.west)+(0,-0.24)$);
+\draw[dataarrow] (-2.15, -3.26) -- (-1.30, -3.26)
+  node[right=5pt, font=\fontsize{8.1}{9.1}\selectfont\color{textMain}] {Data / Teacher features};
+\draw[degarrow] (-2.15, -3.72) -- (-1.30, -3.72)
+  node[right=5pt, font=\fontsize{8.1}{9.1}\selectfont\color{textMain}] {On-the-fly degraded views};
+\draw[consarrow] (-2.15, -4.18) -- (-1.30, -4.18)
+  node[right=5pt, font=\fontsize{8.1}{9.1}\selectfont\color{textMain}] {Loss grad / LoRA promote};
 
-% Gate -> Teacher Cache (Clean) & Student Trainer (Degraded + Clean)
-\draw[dataarrow] ($(gate.east)+(0,0.28)$) -- ++(0.55,0) |- (teacher.west);
-\draw[degarrow] ($(gate.east)+(0,-0.10)$) -- ++(0.55,0) |- (student.west);
+% ============================================================================
+% OUTER DASHED BOUNDARY FRAMES (strictly disjoint, clean wide gutters)
+% ============================================================================
+\node[draw=boundEdge, dashed, line width=0.8pt, rounded corners=5pt,
+      inner xsep=10pt, inner ysep=12pt, fit=(pool)(sched)(views)] (f_left) {};
+\node[zonetitle] at (f_left.north) {1. Input Data \& Views};
 
-% Teacher Cache -> Student (hard negatives) & L_cons (clean patch target)
-\draw[dataarrow] (teacher.south) -- (student.north) node[midway, right=2pt, arrlbl] {batch negs};
-\draw[dataarrow] (teacher.east) -- ++(0.65,0) |- ($(lcons.west)+(0,0.26)$);
+\node[draw=boundEdge, dashed, line width=0.8pt, rounded corners=5pt,
+      inner xsep=11pt, inner ysep=12pt, fit=(teacher)(lcons)(lanchor)(student)] (f_mid) {};
+\node[zonetitle] at (f_mid.north) {2. AnchorPatch Two-Stage 8\,GB Adaptation};
 
-% Student -> L_cons (with generous room for label)
-\draw[dataarrow] (student.east) -- (lcons.west) node[midway, above=2pt, font=\fontsize{6.8}{7.8}\selectfont\rmfamily, text=textSub, fill=white, inner sep=1pt] {$E_S(I_{\text{view}})$};
+\node[draw=boundEdge, dashed, line width=0.8pt, rounded corners=5pt,
+      inner xsep=11pt, inner ysep=11pt, fit=(deploy)(qa)] (f_bot) {};
+\node[zonetitle] at ($(qa.north |- f_bot.north)$) {3. Test-Time Inference (No OCR)};
 
-% Student <-> Query Subspace Anchor (clean parallel vertical routes)
-\draw[dataarrow] ($(student.south)+(-0.65,0)$) -- ($(student.south |- anchor.north)+(-0.65,0)$) node[midway, left=2pt, arrlbl] {$E_S(q), E_S(I^+)$};
-\draw[consarrow] ($(student.south |- anchor.north)+(0.65,0)$) -- ($(student.south)+(0.65,0)$) node[midway, right=2pt, arrlbl] {anchor grad};
+% ============================================================================
+% STRICTLY PLANAR STRAIGHT ARROWS (0 crossings, 0 overlaps!)
+% ============================================================================
+% Zone 1 vertical flow
+\draw[dataarrow] (pool.south) -- (sched.north)
+  node[midway, right=4pt, arrlbl] {$\mathcal{D}_U + \mathcal{D}_L$};
+\draw[dataarrow] (sched.south) -- (views.north)
+  node[midway, right=4pt, arrlbl] {batch sample};
 
-% L_cons -> Anchor (straight down) & Promote Adapted ColQwen2.5 (straight up)
-\draw[consarrow] (lcons.south) -- (lcons.south |- anchor.north) node[midway, right=2pt, arrlbl] {patch grad};
-\draw[consarrow] (lcons.north) -- (active.south) node[midway, right=2pt, arrlbl] {promote};
+% Zone 1 -> Zone 2 horizontal connectors (generous 2.00 cm corridor)
+\draw[dataarrow] (pool.east) -- (teacher.west)
+  node[midway, above=4pt, arrlbl] {$I_{\text{clean}},\, q$};
+\draw[degarrow] (views.east) -- (student.west)
+  node[midway, above=4pt, arrlbl] {$I_{\text{view}},\, q$};
 
-% Gate / Teacher query targets -> Anchor left side cleanly outside text
-\draw[consarrow] (gate.south) |- (anchor.west) node[pos=0.28, right=3pt, arrlbl] {$E_T(q)$ targets};
+% Stage A Teacher Cache -> Loss Modules (pure vertical down)
+\draw[dataarrow] (lcons.north |- teacher.south) -- (lcons.north)
+  node[midway, right=4pt, arrlbl] {$E_T(I_{\text{clean}})$};
+\draw[dataarrow] (lanchor.north |- teacher.south) -- (lanchor.north)
+  node[midway, right=4pt, arrlbl] {16 negs, $E_T(q)$};
 
-% --- Bottom Horizontal Legend ---
-\coordinate (leg_start) at (1.7, -3.35);
-\draw[dataarrow] (leg_start) -- ++(1.0,0) node[right=4pt, font=\fontsize{8}{9}\selectfont\color{textMain}] {data / features};
-\draw[degarrow] ($(leg_start)+(4.2,0)$) -- ++(1.0,0) node[right=4pt, font=\fontsize{8}{9}\selectfont\color{textMain}] {degraded views};
-\draw[consarrow] ($(leg_start)+(8.5,0)$) -- ++(1.0,0) node[right=4pt, font=\fontsize{8}{9}\selectfont\color{textMain}] {consistency / promotion};
+% Stage B Student <-> Patch-MaxSim (parallel vertical pair, 1.60 cm apart)
+\draw[dataarrow] ($(lcons.south |- student.north)+(-0.80,0)$) -- ($(lcons.south)+(-0.80,0)$)
+  node[midway, left=4pt, arrlbl] {$E_S(I_{\text{view}})$};
+\draw[consarrow] ($(lcons.south)+(0.80,0)$) -- ($(lcons.south |- student.north)+(0.80,0)$)
+  node[midway, right=4pt, arrlbl] {patch grad};
+
+% Stage B Student <-> Query Anchor & InfoNCE (parallel vertical pair, 1.60 cm apart)
+\draw[dataarrow] ($(lanchor.south |- student.north)+(-0.80,0)$) -- ($(lanchor.south)+(-0.80,0)$)
+  node[midway, left=4pt, arrlbl] {$E_S(q),\, E_S(I^+)$};
+\draw[consarrow] ($(lanchor.south)+(0.80,0)$) -- ($(lanchor.south |- student.north)+(0.80,0)$)
+  node[midway, right=4pt, arrlbl] {anchor grad};
+
+% Stage B Student -> Zone 3 Test-Time Deployment (label centered in pure gutter!)
+\draw[consarrow] (deploy.north |- student.south) -- (deploy.north)
+  node[pos=0.50, right=5pt, arrlbl] {promote LoRA};
+\draw[dataarrow] (deploy.east) -- (qa.west)
+  node[midway, above=4pt, arrlbl] {top-3};
 
 \end{tikzpicture}
 \end{document}

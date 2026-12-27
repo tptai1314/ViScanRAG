@@ -1,0 +1,20 @@
+\begin{table}[t]
+\centering
+\caption{Evaluation benchmark and disjoint unlabeled pools built from five peer-reviewed VQA datasets. Evaluation pools hold one gold page per query under strict within-dataset retrieval (seed~42). Unlabeled training pools exclude matching evaluation IDs and perceptual dHash near-duplicates. $^{\dagger}$Title-grounded de-contextualization. $^{\star}$Natural-scene control used solely in the 5,000-image mixed-domain diagnostic.}
+\label{tab:corpora}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Dataset & Lang & Eval (G/D) & Dev/Test & Med.\ $W\times H$ & $\mathcal{D}_U$ (Base/Scaled) & Filtered Ps-Q \\
+\midrule
+ViOCRVQA~\cite{pham2025viocrvqa}$^{\dagger}$ & VI & 300 (150/150) & 45 / 105 & $600\times 600$ & 334 / 1,250 & \multirow{3}{*}{557/967 (57.6\%)} \\
+ViInfographicVQA~\cite{vandinh2026viinfographicvqa} & VI & 192 (150/42) & 45 / 105 & $1269.5\times 2133$ & 334 / 1,250 & \\
+ViTextVQA~\cite{nguyen2025vitextvqa} & VI & 300 (150/150) & 45 / 105 & $800\times 600$ & 332 / 1,250 & \\
+OpenViVQA~\cite{nguyen2023openvivqa}$^{\star}$ & VI & -- & -- & Natural scenes & 0 / 1,250$^{\star}$ & -- \\
+ViDoRe InfoVQA~\cite{faysse2025colpali,mathew2022infographicvqa} & EN & 300 (150/150) & 45 / 105 & $960\times 2133.5$ & 0 / 0 & -- \\
+\midrule
+\textbf{Total (In-Domain)} & -- & \textbf{1,092} & \textbf{180 / 420} & -- & \textbf{1,000 / 3,750} & \textbf{557 / 967} \\
+\bottomrule
+\end{tabular}
+\end{table}

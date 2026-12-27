@@ -60,6 +60,67 @@ def _is_near_duplicate(h: int, existing_hashes: list[int], max_hamming: int = 4)
     return False
 
 
+class FastDHashIndex:
+    """Exact O(1)-amortized near-duplicate lookup for Hamming <= 4 via 5 pigeonhole bands."""
+
+    _MASKS = (
+        (0, (1 << 13) - 1),
+        (13, (1 << 13) - 1),
+        (26, (1 << 13) - 1),
+        (39, (1 << 13) - 1),
+        (52, (1 << 12) - 1),
+    )
+
+    def __init__(self, initial_hashes: list[int] | None = None, max_hamming: int = 4) -> None:
+        self.max_hamming = max_hamming
+        self.buckets: list[dict[int, list[int]]] = [{} for _ in self._MASKS]
+        self.exact: set[int] = set()
+        if initial_hashes:
+            for h in initial_hashes:
+                self.add(h)
+
+    def add(self, h: int) -> None:
+        if h in self.exact:
+            return
+        self.exact.add(h)
+        for idx, (shift, mask) in enumerate(self._MASKS):
+            key = (h >> shift) & mask
+            self.buckets[idx].setdefault(key, []).append(h)
+
+    def is_near_duplicate(self, h: int) -> bool:
+        if h in self.exact:
+            return True
+        if self.max_hamming > 4:
+            return any((h ^ eh).bit_count() <= self.max_hamming for eh in self.exact)
+        checked: set[int] = set()
+        for idx, (shift, mask) in enumerate(self._MASKS):
+            key = (h >> shift) & mask
+            for cand in self.buckets[idx].get(key, ()):
+                if cand in checked:
+                    continue
+                checked.add(cand)
+                if (h ^ cand).bit_count() <= self.max_hamming:
+                    return True
+        return False
+
+
+def _collect_benchmark_excluded_ids(corpus_csv: Path) -> set[str]:
+    """Exclude any source image IDs already used in benchmark_corpus.csv even if PNGs are cleaned."""
+    excluded: set[str] = set()
+    if not corpus_csv.exists():
+        return excluded
+    with open(corpus_csv, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            iid = str(r.get("image_id", "")).strip()
+            if iid:
+                excluded.add(iid)
+                # Strip prefix like viocrvqa_3401 -> 3401.jpg / 3401.png
+                if "_" in iid:
+                    raw = iid.split("_", 1)[1]
+                    excluded.add(raw)
+    return excluded
+
+
 def collect_benchmark_hashes(pages_clean_dir: Path) -> list[int]:
     """Hash all existing ViScanRAG clean benchmark images to prevent any Test/Dev leakage."""
     hashes: list[int] = []
@@ -197,7 +258,9 @@ def iter_local_image_dir(img_dir: Path, limit: int = 1000) -> Iterator[tuple[str
             continue
 
 
-def iter_viinfographic_train(limit: int, seed: int = 777) -> Iterator[tuple[str, Image.Image]]:
+def iter_viinfographic_train(
+    limit: int, seed: int = 777, excluded_ids: set[str] | None = None
+) -> Iterator[tuple[str, Image.Image]]:
     """Download ONLY train-split images from ViInfographicVQA (AAAIW 2026), strictly excluding test."""
     import json
     import random
@@ -232,7 +295,11 @@ def iter_viinfographic_train(limit: int, seed: int = 777) -> Iterator[tuple[str,
         except Exception:
             pass
 
-    candidates = sorted(p for p in train_paths_set if p not in test_paths)
+    excl = excluded_ids or set()
+    candidates = sorted(
+        p for p in train_paths_set
+        if p not in test_paths and Path(p).stem not in excl
+    )
     rng = random.Random(seed)
     rng.shuffle(candidates)
 
@@ -279,7 +346,9 @@ def iter_openvivqa_train(limit: int, seed: int = 777) -> Iterator[tuple[str, Ima
                 continue
 
 
-def iter_uit_vqa_train(dataset_key: str, limit: int, seed: int = 777) -> Iterator[tuple[str, Image.Image]]:
+def iter_uit_vqa_train(
+    dataset_key: str, limit: int, seed: int = 777, excluded_ids: set[str] | None = None
+) -> Iterator[tuple[str, Image.Image]]:
     """Load ONLY train-split images from ViOCRVQA (Springer 2025) or ViTextVQA (ESWA 2025), excluding test."""
     import io
     import json
@@ -307,7 +376,8 @@ def iter_uit_vqa_train(dataset_key: str, limit: int, seed: int = 777) -> Iterato
 
     test_fns = _collect_filenames(hf_hub_download(repo, "test.json", repo_type="dataset"))
     train_fns = _collect_filenames(hf_hub_download(repo, "train.json", repo_type="dataset"))
-    allowed = train_fns - test_fns
+    excl = excluded_ids or set()
+    allowed = {fn for fn in (train_fns - test_fns) if Path(fn).stem not in excl}
 
     zip_path = str(local_zip) if local_zip.exists() else hf_hub_download(repo, "images.zip", repo_type="dataset")
     rng = random.Random(seed + (23 if dataset_key == "viocrvqa_train" else 37))
@@ -340,6 +410,16 @@ HF_SOURCE_MAP: dict[str, tuple[str, str]] = {
 }
 
 
+def _write_manifest(manifest_path: Path, rows: list[dict[str, Any]]) -> None:
+    with open(manifest_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(
+            f,
+            fieldnames=["image_id", "source", "clean_path", "mild_path", "severe_path", "width", "height", "dhash"],
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def build_unlabeled_pool(
     cfg: dict[str, Any],
     sources: list[str],
@@ -348,8 +428,10 @@ def build_unlabeled_pool(
     max_clean_side: int = 1024,
     seed: int = 777,
     local_dir: Path | None = None,
+    on_the_fly: bool = False,
 ) -> Path:
     pages_clean_dir = Path(cfg["paths"]["pages_dir"]) / "clean"
+    corpus_csv = Path(cfg["paths"]["corpus_file"])
     clean_dpi = int(cfg["rendering"].get("clean_dpi", 200))
     mild_cfg = cfg["degradation"]["mild"]
     severe_cfg = cfg["degradation"]["severe"]
@@ -357,43 +439,54 @@ def build_unlabeled_pool(
     out_clean = out_dir / "clean"
     out_mild = out_dir / "mild"
     out_severe = out_dir / "severe"
-    for d in (out_clean, out_mild, out_severe):
-        d.mkdir(parents=True, exist_ok=True)
+    out_clean.mkdir(parents=True, exist_ok=True)
+    if not on_the_fly:
+        out_mild.mkdir(parents=True, exist_ok=True)
+        out_severe.mkdir(parents=True, exist_ok=True)
 
     manifest_path = out_dir / "unlabeled_manifest.csv"
     existing_rows: list[dict[str, Any]] = []
-    seen_hashes: list[int] = collect_benchmark_hashes(pages_clean_dir)
+    bench_hashes = collect_benchmark_hashes(pages_clean_dir)
+    excluded_ids = _collect_benchmark_excluded_ids(corpus_csv)
+    hash_index = FastDHashIndex(bench_hashes, max_hamming=4)
+
     if manifest_path.exists():
         with open(manifest_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                existing_rows.append(r)
-                seen_hashes.append(int(r["dhash"], 16))
+                if Path(r["clean_path"]).exists():
+                    existing_rows.append(r)
+                    hash_index.add(int(r["dhash"], 16))
         if len(existing_rows) >= max_images:
-            print(f"[SKIP] Unlabeled pool already has {len(existing_rows)} images (>= {max_images}).")
+            print(f"[SKIP] Unlabeled pool already has {len(existing_rows)} valid images (>= {max_images}).")
             return manifest_path
 
-    remaining = max_images - len(existing_rows)
-    per_source_quota = max(1, (remaining + len(sources) - 1) // max(1, len(sources)))
-
-    next_idx = len(existing_rows)
+    next_idx = 0
+    for r in existing_rows:
+        try:
+            next_idx = max(next_idx, int(str(r["image_id"]).split("_")[-1]) + 1)
+        except Exception:
+            next_idx += 1
     rows = list(existing_rows)
 
-    for src in sources:
+    for s_idx, src in enumerate(sources):
         if len(rows) >= max_images:
             break
-        need = min(per_source_quota, max_images - len(rows))
-        # Fetch 1.3x candidates to absorb near-duplicate rejections
-        fetch_cap = int(need * 1.35) + 20
+        remaining_total = max_images - len(rows)
+        remaining_sources = len(sources) - s_idx
+        need = max(1, (remaining_total + remaining_sources - 1) // remaining_sources)
+        need = min(need, remaining_total)
+        # Fetch 1.35x candidates to absorb near-duplicate rejections
+        fetch_cap = int(need * 1.35) + 30
 
         if src == "viinfographic_train":
             print(f"[INFO] Downloading up to {need} unlabeled train images from ViInfographicVQA (AAAIW 2026)...")
-            stream = iter_viinfographic_train(limit=fetch_cap, seed=seed)
+            stream = iter_viinfographic_train(limit=fetch_cap, seed=seed, excluded_ids=excluded_ids)
         elif src == "openvivqa_train":
             print(f"[INFO] Loading up to {need} unlabeled train images from OpenViVQA (IP&M 2023)...")
             stream = iter_openvivqa_train(limit=fetch_cap, seed=seed)
         elif src in ("viocrvqa_train", "vitextvqa_train"):
             print(f"[INFO] Loading up to {need} unlabeled train images from {src} (excluding test split)...")
-            stream = iter_uit_vqa_train(src, limit=fetch_cap, seed=seed)
+            stream = iter_uit_vqa_train(src, limit=fetch_cap, seed=seed, excluded_ids=excluded_ids)
         elif src in HF_SOURCE_MAP:
             repo_id, split = HF_SOURCE_MAP[src]
             print(f"[INFO] Streaming up to {need} unlabeled images from {repo_id} ({split})...")
@@ -415,32 +508,40 @@ def build_unlabeled_pool(
                 break
             pil_im = _resize_cap(pil_im, max_clean_side)
             dh = compute_dhash64(pil_im)
-            if _is_near_duplicate(dh, seen_hashes, max_hamming=4):
+            if hash_index.is_near_duplicate(dh):
                 continue
-            seen_hashes.append(dh)
+            hash_index.add(dh)
 
             iid = f"unlab_{next_idx:05d}"
             next_idx += 1
 
-            c_path = out_clean / f"{iid}.png"
-            m_path = out_mild / f"{iid}.png"
-            s_path = out_severe / f"{iid}.png"
+            if on_the_fly:
+                c_path = out_clean / f"{iid}.jpg"
+                pil_im.save(c_path, format="JPEG", quality=92, optimize=True)
+                m_path_str = ""
+                s_path_str = ""
+            else:
+                c_path = out_clean / f"{iid}.png"
+                m_path = out_mild / f"{iid}.png"
+                s_path = out_severe / f"{iid}.png"
 
-            pil_im.save(c_path, format="PNG")
-            bgr = cv2.cvtColor(np.asarray(pil_im), cv2.COLOR_RGB2BGR)
+                pil_im.save(c_path, format="PNG")
+                bgr = cv2.cvtColor(np.asarray(pil_im), cv2.COLOR_RGB2BGR)
 
-            s_mild = deterministic_seed(seed, f"mild:{iid}")
-            s_sev = deterministic_seed(seed, f"severe:{iid}")
-            cv2.imwrite(str(m_path), degrade_mild(bgr, clean_dpi, mild_cfg, s_mild))
-            cv2.imwrite(str(s_path), degrade_severe(bgr, clean_dpi, severe_cfg, s_sev))
+                s_mild = deterministic_seed(seed, f"mild:{iid}")
+                s_sev = deterministic_seed(seed, f"severe:{iid}")
+                cv2.imwrite(str(m_path), degrade_mild(bgr, clean_dpi, mild_cfg, s_mild))
+                cv2.imwrite(str(s_path), degrade_severe(bgr, clean_dpi, severe_cfg, s_sev))
+                m_path_str = m_path.as_posix()
+                s_path_str = s_path.as_posix()
 
             rows.append(
                 {
                     "image_id": iid,
                     "source": tag,
                     "clean_path": c_path.as_posix(),
-                    "mild_path": m_path.as_posix(),
-                    "severe_path": s_path.as_posix(),
+                    "mild_path": m_path_str,
+                    "severe_path": s_path_str,
                     "width": pil_im.size[0],
                     "height": pil_im.size[1],
                     "dhash": f"{dh:016x}",
@@ -448,17 +549,13 @@ def build_unlabeled_pool(
             )
             added_here += 1
             pbar.update(1)
+            if len(rows) % 500 == 0:
+                _write_manifest(manifest_path, rows)
         pbar.close()
 
-    with open(manifest_path, "w", encoding="utf-8", newline="") as f:
-        writer = csv.DictWriter(
-            f,
-            fieldnames=["image_id", "source", "clean_path", "mild_path", "severe_path", "width", "height", "dhash"],
-        )
-        writer.writeheader()
-        writer.writerows(rows)
-
-    print(f"[DONE] Saved {len(rows)} unlabeled image triplets -> {manifest_path}")
+    _write_manifest(manifest_path, rows)
+    mode_tag = "on-the-fly JPEG" if on_the_fly else "pre-rendered PNG triplets"
+    print(f"[DONE] Saved {len(rows)} unlabeled images ({mode_tag}) -> {manifest_path}")
     return manifest_path
 
 
@@ -480,6 +577,11 @@ def main() -> None:
     parser.add_argument("--max-clean-side", type=int, default=1024)
     parser.add_argument("--seed", type=int, default=777)
     parser.add_argument("--local-dir", default=None, help="Optional folder path when using source 'local_dir'.")
+    parser.add_argument(
+        "--on-the-fly",
+        action="store_true",
+        help="Store compact Clean JPEGs only (~15x less disk); synthesize Mild/Severe in RAM during training.",
+    )
     args = parser.parse_args()
 
     cfg = load_config(args.config)
@@ -491,6 +593,7 @@ def main() -> None:
         max_clean_side=args.max_clean_side,
         seed=args.seed,
         local_dir=Path(args.local_dir) if args.local_dir else None,
+        on_the_fly=args.on_the_fly,
     )
 
 

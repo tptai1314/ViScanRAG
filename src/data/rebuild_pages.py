@@ -106,6 +106,9 @@ def _rebuild_uit_zip_dataset(ds_key: str, rows: list[dict[str, str]]) -> int:
 
     repo = "nhonhoccode/ViOCRVQA" if ds_key == "viocrvqa" else "nhonhoccode/ViTextVQA"
     url, zip_path = ARCHIVES[ds_key]
+    if zip_path.exists() and not zipfile.is_zipfile(zip_path):
+        print(f"[WARN] Removing corrupted/incomplete archive: {zip_path}")
+        zip_path.unlink()
     if not zip_path.exists() or zip_path.stat().st_size == 0:
         print(f"[INFO] Downloading {ds_key} archive -> {zip_path}")
         download_stream(url, zip_path)

@@ -15,8 +15,16 @@ import argparse
 import csv
 import gc
 import json
+import sys
 from pathlib import Path
 from typing import Any
+
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
 
 import torch
 
