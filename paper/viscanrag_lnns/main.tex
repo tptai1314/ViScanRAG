@@ -81,20 +81,12 @@ To resolve this instability and scale visual adaptation cleanly on an 8\,GB GPU,
 AnchorPatch caches frozen Teacher clean patch features, mined hard negatives, and unpadded token-level query anchors offline before training, then synthesizes degraded Mild and Severe views on the fly in RAM from compact clean JPEGs to avoid disk overhead.
 During online QLoRA training within 3,742.2\,MB peak VRAM, AnchorPatch aligns degraded Student patch vectors to clean Teacher patch representations through permutation-tolerant Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$) while constraining Student query tokens through a Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$).
 
-This study investigates four explicit research questions across 1,092 benchmark pages, 600 evaluation queries, and up to 5,000 unlabeled training images:
-\begin{itemize}
-  \item \textbf{RQ1 (Diacritic and Cascading Error Attribution):} How much retrieval loss on Vietnamese documents comes from losing diacritics versus physical capture noise, and how much downstream QA error is caused specifically by corrupted OCR strings?
-  \item \textbf{RQ2 (Subspace Stability under 8\,GB Constraints):} Why does offline-negative QLoRA fine-tuning collapse late-interaction Vietnamese retrieval, and can token-aligned query anchoring prevent collapse without a live in-memory Teacher?
-  \item \textbf{RQ3 (Unlabeled Scaling Regimes and Multi-Seed Variance):} How does semi-supervised visual consistency behave when scaling from 0 to 5,000 unlabeled images, which domain or scheduling choices trigger degradation, and how stable are the improvements across independent seeds?
-  \item \textbf{RQ4 (End-to-End QA Transfer and Cross-Lingual Retention):} How well do retrieval gains carry over to end-to-end VLM question answering under Clean and Severe capture noise, and does Vietnamese adaptation preserve zero-shot English retrieval?
-\end{itemize}
-
+This paper focuses on advancing low-memory semi-supervised adaptation for OCR-free visual document retrieval on degraded Vietnamese collections.
 Our main contributions are summarized as follows:
 \begin{enumerate}
-  \item \textbf{Quantitative Diacritic and OCR Cascading Audit:} We isolate Vietnamese document diacritic loss on Clean Qwen2.5-VL transcripts and show it drops BGE-M3 NDCG@5 by 35.74\,pp (4.4$\times$ the Severe capture-noise penalty), while swapping Severe OCR transcripts for raw Severe images in Qwen2.5-VL-3B QA recovers 5.77 to 6.10 ANLS points.
-  \item \textbf{AnchorPatch Framework for 8\,GB GPUs:} We diagnose orthogonal query subspace drift under offline-negative QLoRA adaptation and resolve it with token-aligned Query Subspace Anchoring ($\mathcal{L}_{q\text{-cons}}$), Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$), and on-the-fly RAM view synthesis within 3.65\,GB peak VRAM.
-  \item \textbf{Large-Scale Scaling Diagnostics and Multi-Seed Validation:} We show that naive scaling with out-of-domain natural scenes (OpenViVQA~\cite{nguyen2023openvivqa}) and Dev oversampling ($r=0.25$) degrades Severe NDCG@5 to 71.40\%, whereas stratified in-domain scaling over 3,750 text-rich documents with fixed $2\times$ Dev passes scales monotonically across seeds $\{42, 102, 202\}$ to \textbf{83.81\%$\pm$0.65\%} Clean, \textbf{83.01\%$\pm$0.61\%} Mild, and \textbf{79.55\%$\pm$0.46\%} Severe NDCG@5 ($+9.44$\,pp over zero-shot P3, $p=0.0002$; $+4.50$\,pp over supervised QLoRA, $p=0.0006$; $+5.45$\,pp over two-stage F-Z at 5.3$\times$ faster indexing) with zero English forgetting (95.04\% Clean, 92.16\% Severe).
-  \item \textbf{End-to-End QA Bottleneck Analysis:} Evaluating AnchorPatch end-to-end with frozen Qwen2.5-VL-3B yields the highest Clean ANLS across all systems (47.45\%, $+2.14$\,pp over F-Z) while demonstrating that an $+8.25$\,pp Severe Top-3 hit increase (73.97\% to 82.22\%) shifts the remaining Severe bottleneck from the retriever to the unadapted 3B generator (18.58\% ANLS on newly rescued blurred pages).
+  \item \textbf{AnchorPatch: Query-Anchored 8\,GB Semi-Supervised QLoRA Framework.} We diagnose \emph{orthogonal query subspace drift} when adapting quantized late-interaction retrievers against offline frozen Teacher negatives (query cosine drops to 0.3523, collapsing Vietnamese NDCG@5 to 7.38\%/1.56\%), and resolve it within 3.74\,GB peak VRAM by combining offline Teacher caching, on-the-fly RAM view synthesis ($15\times$ smaller disk footprint), Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$), and a token-aligned Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$).
+  \item \textbf{Domain-Aligned Unlabeled Scaling and Balanced Multi-Seed Scheduling ($0 \to 5{,}000$ Images).} We uncover two scaling pitfalls, showing that mixing out-of-domain natural scenes (OpenViVQA~\cite{nguyen2023openvivqa}) and oversampling small Dev splits ($r=0.25$) degrades Severe NDCG@5 to 71.40\%, whereas stratified in-domain scaling over 3,750 text-rich documents with fixed $2\times$ Dev exposure scales monotonically across three independent seeds ($\{42, 102, 202\}$) to \textbf{83.81\%$\pm$0.65\%} Clean, \textbf{83.01\%$\pm$0.61\%} Mild, and \textbf{79.55\%$\pm$0.46\%} Severe NDCG@5 ($+9.44$\,pp over zero-shot P3, $p=0.0002$; $+4.50$\,pp over supervised QLoRA, $p=0.0006$; $+5.45$\,pp over dual-branch F-Z at $5.3\times$ faster OCR-free indexing) with zero English forgetting (95.04\% Clean, 92.16\% Severe).
+  \item \textbf{Diacritic Attribution and End-to-End QA Bottleneck Discovery.} Across 1,092 benchmark pages and 420 held-out test queries ($n=315$ VI, $n=105$ EN), we isolate a 35.74\,pp dense retrieval loss from missing Vietnamese diacritics ($4.4\times$ the Severe capture-noise penalty) and a 5.77--6.10 ANLS penalty from corrupted OCR strings; end-to-end evaluation with frozen Qwen2.5-VL-3B confirms that AnchorPatch achieves the highest Clean ANLS (47.45\%, $+2.14$\,pp over F-Z) while proving that an $+8.25$\,pp Severe Top-3 hit gain (73.97\% to 82.22\%) shifts the remaining Severe QA bottleneck from the retriever to the unadapted 3B reader (18.58\% ANLS on newly rescued blurred pages).
 \end{enumerate}
 
 % ============================================================================
@@ -298,7 +290,7 @@ All QLoRA training, adapted retrieval evaluations (including zero-shot P3 re-eva
 \section{Experimental Results and Analysis}
 \label{sec:results}
 
-\subsection{RQ1: Diacritic Fragility and OCR Error Attribution}
+\subsection{Diacritic Fragility and OCR Error Attribution}
 \label{sec:diacritic_diag}
 
 Table~\ref{tab:diacritics_qa} (Panel A) and Fig.~\ref{fig:diacritic} separate transcription corruption from capture-noise effects.
@@ -342,12 +334,12 @@ On the Severe accuracy-latency frontier (Fig.~\ref{fig:main_pareto}b), single-st
 \label{fig:main_pareto}
 \end{figure}
 
-\subsection{RQ2 and RQ3: Subspace Drift Recovery, Loss Ablation, and Scaling Regimes}
+\subsection{Subspace Drift Recovery, Loss Ablation, and Unlabeled Scaling Regimes}
 \label{sec:ablation}
 
-Table~\ref{tab:ablation_scaling} and Fig.~\ref{fig:drift_scaling} answer RQ2 and RQ3 by dissecting query anchoring, loss components, unlabeled scaling up to 5,000 images, and multi-seed stability.
+Table~\ref{tab:ablation_scaling} and Fig.~\ref{fig:drift_scaling} dissect query anchoring, loss components, unlabeled scaling up to 5,000 images, and multi-seed stability.
 
-\paragraph{Orthogonal Query Subspace Drift (RQ2).}
+\paragraph{Orthogonal Query Subspace Drift.}
 Without the Query Consistency Anchor ($\mathcal{L}_{q\text{-cons}}$), training QLoRA against offline frozen Teacher negatives at $\text{lr}=10^{-4}$ collapses Vietnamese retrieval to 7.38\% (\texttt{cons\_only}) and 1.56\% (\texttt{full}) while leaving English Severe retrieval high in \texttt{cons\_only} (90.41\%).
 This asymmetry confirms localized orthogonal query drift rather than global weight corruption.
 Enabling $\mathcal{L}_{q\text{-cons}}$ ($\lambda_q=1.0$) completely restores stable optimization across every variant.
@@ -356,7 +348,7 @@ Enabling $\mathcal{L}_{q\text{-cons}}$ ($\lambda_q=1.0$) completely restores sta
 At $|D_U|=1{,}000$, \texttt{pseudo\_only} reaches 81.60\% Clean NDCG@5 but trails \texttt{cons\_only} on Severe pages (75.96\% vs.\ 77.85\%, $p=0.0646$) and dips on English Severe retrieval (90.43\% vs.\ 91.89\% P3).
 Scaling the joint \texttt{full} loss across $|D_U| \in \{250, 500, 1000\}$ peaks at $|D_U|=250$ (76.58\% Severe) before declining to 74.80\% ($u=500$) and 74.78\% ($u=1000$), trailing \texttt{cons\_only} significantly across all levels ($-1.93$\,pp Clean $p=0.021$; $-2.90$\,pp Mild $p=0.0004$; $-3.07$\,pp Severe $p=0.0004$) because 557 noisy synthetic questions outnumber the 135 human Dev pairs by over 4:1.
 
-\paragraph{Scaling Diagnostics from 0 to 5,000 Images and Multi-Seed Variance (RQ3).}
+\paragraph{Scaling Diagnostics from 0 to 5,000 Images and Multi-Seed Variance.}
 Extending \texttt{cons\_only} to 5,000 unlabeled images uncovers two decisive design rules (Table~\ref{tab:ablation_scaling}, bottom panels; Fig.~\ref{fig:drift_scaling}b).
 First, enforcing a fixed supervised-to-unlabeled floor ratio ($r=0.25$ over 2 epochs) alongside natural-scene OpenViVQA images causes steady degradation as $|D_U|$ grows: $u=500$ (which triggers zero Dev repetition because $0.25\times 500 < 135$) reaches 81.05\% Clean and 75.91\% Severe, whereas repeating the 135 Dev pairs $3.7\times$ ($u=1{,}000$), $9.3\times$ ($u=2{,}500$), and $18.5\times$ ($u=5{,}000$) together with natural scenes drops accuracy to 76.15\% Clean, 74.59\% Mild ($-3.76$\,pp below zero-shot P3), and 71.40\% Severe ($p=0.4773$).
 Second, eliminating both confounders (excluding natural-scene OpenViVQA, interleaving all 3,750 text-rich documents uniformly, fixing Dev exposure to $2\times$ passes in 1 epoch, and setting $\text{lr}=1.5\times 10^{-5}$) restores monotonic scaling across $u \in \{0, 500, 1000, 3750\}$: Severe VI NDCG@5 rises from 75.05\% to 75.91\%, 77.85\%, and \textbf{79.55\%$\pm$0.46\%}, while Clean climbs from 80.57\% to 81.05\%, 81.49\%, and \textbf{83.81\%$\pm$0.65\%}.
@@ -373,7 +365,7 @@ Across seeds $\{42, 102, 202\}$, every run stays tightly clustered (Clean: 83.09
 \label{fig:drift_scaling}
 \end{figure}
 
-\subsection{RQ4 (Part A): Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}
+\subsection{Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}
 \label{sec:domains_qual}
 
 Table~\ref{tab:domain_crosslingual} and Fig.~\ref{fig:domain_en} break down retrieval across individual domains ($n=105$ per dataset).
@@ -406,7 +398,7 @@ Figure~\ref{fig:qualitative} displays both Severe OCR diacritic collapse (\textt
 \label{fig:qualitative}
 \end{figure}
 
-\subsection{RQ4 (Part B): End-to-End QA Transfer and the Retriever-Generator Bottleneck}
+\subsection{End-to-End QA Transfer and the Retriever-Generator Bottleneck}
 \label{sec:qa_results}
 
 Table~\ref{tab:diacritics_qa} (Panel B) links retrieval quality to downstream Qwen2.5-VL-3B ANLS ($\tau=0.5$).
