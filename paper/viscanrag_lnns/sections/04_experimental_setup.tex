@@ -1,0 +1,59 @@
+% ============================================================================
+\section{Experimental Protocol, Implementation Details, and Baselines}
+\label{sec:eval_suite}
+
+\subsection{Multi-Domain Benchmark and Synthetic Capture Degradation}
+\label{sec:corpus}
+
+To evaluate degraded Vietnamese document retrieval alongside an English control, we construct a four-dataset benchmark from official test splits (Table~\ref{tab:corpora}, seeds $42+1$ to $42+4$).
+Each dataset supplies 150 queries paired with 192 to 300 candidate pages under strict within-dataset retrieval.
+Two source properties are preserved as distributed: ViInfographicVQA's single-image test split has 192 valid pages (42 distractors) compared with 300 pages (150 distractors) in ViDoRe InfoVQA-EN, and ViDoRe InfoVQA-EN does not release ground-truth answers, serving strictly as a cross-lingual retrieval control while Vietnamese Test ($n=315$) evaluates both retrieval and end-to-end QA.
+Smartphone receipts from MC-OCR 2021~\cite{vu2021mcocr} could not be included because the official archive was unavailable.
+
+\input{tables/tab_corpora.tex}
+
+Because single-image VQA questions often rely on implicit visual context, deterministic filtering removes deictic pointers without leaking answers:
+ViOCRVQA prepends book cover titles onto 150 non-title, non-genre questions whose answer does not appear in the title ($\ge 6$ chars) while deduplicating multi-volume editions via 6-token title prefixes;
+ViTextVQA retains questions $\ge 28$ characters (answers $\ge 2$ characters) without spatial/deictic words (\vi{này}, \vi{bên trái}, \vi{bảng hiệu}) and requires named store or organization entities;
+ViInfographicVQA keeps questions $\ge 40$ characters without generic prefixes; and ViDoRe InfoVQA-EN stays unchanged.
+Since title grounding helps ViOCRVQA text matching, all domain breakdowns also report \textbf{Orig.\ VI ($n=210$)}, combining unmodified ViInfographicVQA and ViTextVQA queries.
+Each dataset is split deterministically (seed $42+999$) into 30\% Dev (45/dataset: 135 VI, 45 EN) and 70\% held-out Test (105/dataset: 315 VI, 105 EN).
+
+Across all 1,092 benchmark pages and unlabeled views, synthetic capture degradation scales relative to native resolution ($600\times 600$\,px book covers to $\approx 1270\times 2133$\,px infographics) via deterministic SHA-256 OpenCV seeds:
+\textbf{Clean ($1.00\times$)} keeps original rasters;
+\textbf{Mild ($0.675\times$)} applies area downsampling ($135/200$), bilinear upsampling, $\theta \sim \mathcal{U}(-3^\circ,+3^\circ)$ rotation, and JPEG $Q=60$; and
+\textbf{Severe ($0.40\times$)} combines $80/200$ downsampling, $3\times 3$ Gaussian blur, $\theta \sim \mathcal{U}(-7^\circ,+7^\circ)$ rotation, directional shadow shading ($\mathcal{U}(0.62,0.78)$ to $\mathcal{U}(0.98,1.05)$), Gaussian noise ($\sigma=14$), and JPEG $Q=35$.
+
+\subsection{Implementation Details and Hyperparameter Settings}
+\label{sec:impl_details}
+
+All concrete dataset sizes, model settings, and optimization hyperparameters are grouped below for reproducibility:
+\begin{itemize}
+  \item \textbf{Unlabeled Pools and Anti-Leakage:} Two disjoint unlabeled Vietnamese pools are sampled exclusively from public \emph{training splits}: a balanced 1,000-image ablation pool (ViInfographicVQA 334, ViOCRVQA 334, ViTextVQA 332; 5-band 64-bit dHash $\delta = 10$) and a scaled 5,000-image pool (1,250 each from ViInfographicVQA, ViOCRVQA, ViTextVQA, and OpenViVQA~\cite{nguyen2023openvivqa}; $\delta = 4$). The primary \textbf{3,750-image in-domain pool} keeps the three text-rich sources interleaved round-robin. Clean unlabeled pages are saved as JPEGs ($Q=92$, $S_{\text{store}} = 1024$\,px; $\approx 15\times$ smaller than pre-rendered 3-view PNGs), and the FP16 Teacher patch bank occupies 320\,MB on disk for 5,000 images (checkpointed every 500 pages).
+  \item \textbf{Backbone, Quantization, and LoRA:} Both Teacher $E_T$ and Student $E_S$ use 4-bit NF4 double-quantized \texttt{vidore/\allowbreak colqwen2.5-\allowbreak v0.2} ($d=128$, \texttt{bfloat16} compute). Stage~B directly adapts the backbone's LoRA layers (59,936,768 trainable weights, 2.86\% of 2.09B total parameters) with gradient checkpointing enabled, maintaining peak training VRAM within 3,736.7--3,742.2\,MB on an 8\,GB GPU.
+  \item \textbf{Unified Optimization and Loss Hyperparameters:} Training images are capped at $S_{\max} = 512$\,px, with dynamic RAM views drawn from $\mathbf{p}_v = [0.2, 0.4, 0.4]$ (Clean, Mild, Severe). We set $K=16$ hard negatives, InfoNCE temperature $\tau = 0.07$, loss weights $\lambda_1 = 1.0$, $\lambda_q = 1.0$, and $\lambda_2 \in \{0, 0.25\}$ (optional pseudo-query filter margin $\gamma = 0.5$ retains 557/967 = 57.6\% VLM queries). To ensure fair ablation comparison, all core variants (\texttt{sup\_only}, unanchored \texttt{cons\_only}, anchored \texttt{cons\_only}, \texttt{pseudo\_only}, \texttt{full}) and multi-seed scaled runs share the identical learning rate $\eta = 1.5\times 10^{-5}$, 8-bit Paged AdamW (weight decay $0.01$, gradient clip $1.0$), gradient accumulation $G=8$, and cosine decay with 10\% warmup. Five-epoch convergence checks ($E=5$) run on \texttt{sup\_only} and \texttt{cons\_only} ($|D_U|=1{,}000$), while final 3,750-document runs use $E=1$ with fixed $R_{\text{dev}}=2$ (270 supervised + 3,750 unlabeled steps = 502 optimizer steps, 48.3--66.4\,min/seed over seeds $\{42, 102, 202\}$).
+\end{itemize}
+
+\subsection{Baselines, Statistical Testing, and Unified Hardware Environment}
+\label{sec:baselines}
+
+Dense OCR baselines split extracted text into 384-word chunks (64-word overlap), encode chunks with L2-normalized \texttt{BAAI/\allowbreak bge-m3}~\cite{chen2024bgem3}, and rank pages by maximum cosine similarity (top-20):
+\textbf{P1} (PaddleOCR v3 GPU~\cite{du2020ppocr}, \texttt{PP-OCRv6\_\allowbreak medium}, \texttt{lang="vi"}/\texttt{"en"}); and
+\textbf{P2b} (Qwen2.5-VL OCR~\cite{bai2025qwen25vl}, 4-bit \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak VL-3B-\allowbreak Instruct}, $\le 768$\,px, 384 tokens max).
+\textbf{B0} (BM25~\cite{robertson2009bm25}) provides a lexical control using NFC lowercasing and \texttt{underthesea} tokenization.
+\textbf{P3} (Zero-Shot ColQwen2.5) runs 4-bit NF4 \texttt{vidore/\allowbreak colqwen2.5-\allowbreak v0.2}~\cite{faysse2025colpali,dettmers2023qlora} with FP16 patch matrices.
+
+Five Dev-tuned fusion baselines combine P2b and P3 top-20 rankings:
+\begin{equation}
+S_{\text{RRF}}(d) = \frac{w}{k + r_{\text{OCR}}(d)} + \frac{1 - w}{k + r_{\text{VIS}}(d)}, \qquad
+S_{\text{CS}}(d) = w\,\hat{s}_{\text{OCR}}(d) + (1 - w)\,\hat{s}_{\text{VIS}}(d),
+\label{eq:fusion}
+\end{equation}
+covering \textbf{RRF-Fixed} and \textbf{RRF-Oracle} ($k=60$, Dev-selected floor $w_{\text{OCR}}=0.1$, $0.2$ Mild for Oracle)~\cite{cormack2009rrf}, \textbf{F-MM} / \textbf{F-Z} (Min-Max / Z-score normalization)~\cite{fox1994combsum,montague2001normalization}, and \textbf{RRF-Adaptive} mapping grayscale Laplacian variance~\cite{pechpacheco2000diatom} via $q(d)=\mathrm{clip}((\ln(1+\mathrm{Var}(\nabla^2 I_d))-\ln 16)/(\ln 1501-\ln 16),0,1)$ to $w(d) = w_{\min} + (w_{\max}-w_{\min})\,q(d)$.
+End-to-end QA feeds top-3 retrieved contexts to a local 4-bit Qwen2.5-VL-3B-Instruct reader (greedy decoding, max 64 tokens, $\le 768$\,px), comparing \emph{native contexts} (OCR text for P1/P2b versus raw images for P3, hybrids, and AnchorPatch) against a Severe \emph{image-context} control passing raw Severe images to all branches.
+
+We report macro \texttt{R@1}, \texttt{NDCG@5}, Top-3 Hit Rate, and ANLS ($\tau=0.5$), along with OCR stability relative to Clean text via NFC CER, WER, diacritic-free CER, and word-level \textbf{Diacritic Error Rate (DER)} (the share of accented Clean words reappearing in degraded OCR output with wrong or missing diacritics).
+Bootstrap 95\% confidence intervals use 3,000 resamples~\cite{efron1993bootstrap}; two-sided paired bootstrap tests use 5,000 resamples~\cite{holm1979simple}; multi-seed paired tests compare seed-averaged per-query scores over $\{42, 102, 202\}$.
+
+To avoid cross-hardware or quantization-kernel variance, \textbf{every result in Tables~\ref{tab:diacritics_qa}--\ref{tab:domain_crosslingual}} (OCR baselines P1 GPU and P2b, lexical B0, zero-shot P3, all five fusion methods, all QLoRA ablations, 5-epoch convergence runs, 3-seed scaled runs, and end-to-end QA) was evaluated on the \textbf{same 8\,GB NVIDIA RTX~4060 Laptop GPU} under one software stack.
+An auxiliary FP16-versus-NF4 check on 100 Clean ViOCRVQA items verified identical \texttt{R@1} (87.0\%), Spearman $\rho=0.9271$, and 62.4\% lower peak VRAM (7,791.8 to 2,930.4\,MB).

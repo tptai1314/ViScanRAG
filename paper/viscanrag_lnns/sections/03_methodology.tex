@@ -1,0 +1,118 @@
+% ============================================================================
+\section{Methodology: The AnchorPatch Framework}
+\label{sec:method}
+
+\subsection{Architecture Overview}
+\label{sec:arch_overview}
+
+Figure~\ref{fig:overview} presents the overall architecture of \textbf{AnchorPatch}, a two-stage semi-supervised adaptation framework for quantized OCR-free late-interaction visual retrieval under capture degradation.
+Instead of hosting a live Teacher alongside a trainable Student during backpropagation, AnchorPatch separates representation caching from adapter optimization across three stages:
+\begin{enumerate}
+  \item \textbf{Anti-Leakage Filtering, Balanced Scheduling, and Dynamic View Synthesis:} Unlabeled pages $\mathcal{D}_U$ are filtered against evaluation corpora via perceptual difference hashing ($\mathrm{Hamming} > \delta$) and combined with a small labeled development set $\mathcal{D}_L$ into a balanced training schedule $\mathcal{S} = (R_{\text{dev}} \times \mathcal{D}_L) \cup \mathcal{D}_U$. To avoid storing duplicated views on disk, degraded views $I_{\text{view}} \sim \mathcal{T}_\ell(I_{\text{clean}})$ are synthesized on the fly in RAM according to view distribution $\mathbf{p}_v$.
+  \item \textbf{Stage A (Offline Teacher Caching) and Stage B (Quantized QLoRA Adaptation):} Stage~A runs the frozen Teacher encoder $E_T$ once offline to store compact low-precision clean patch representations $\hat{\mathbf{t}} = E_T(I_{\text{clean}})$, top-$K$ mined hard negatives $\{\mathbf{t}_k^-\}_{k=1}^K$ per labeled query, and unpadded token-level query anchors $E_T(q)$, then frees Teacher GPU memory. Stage~B updates only low-rank LoRA adapters in the quantized Student $E_S$ by jointly optimizing Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$) on $\mathcal{D}_U$, hard-negative MaxSim InfoNCE ($\mathcal{L}_{\text{sup}}$) on $\mathcal{D}_L$, and a Token-Aligned Query Subspace Anchor ($\mathcal{L}_{q\text{-cons}}$) that prevents query drift away from the Teacher subspace.
+  \item \textbf{Single-Stage OCR-Free Inference:} At inference time, only the adapted Student weights $E_S$ are loaded. Document pages are encoded directly from raw images and ranked via late-interaction $\mathrm{MaxSim}(E_S(q), E_S(I))$ without OCR, and the top-$k$ retrieved page images $\{I_{(1)},\dots,I_{(k)}\}$ are passed directly to a vision-language reader to generate answer $\hat{a}$.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_anchorpatch_overview.pdf}
+\caption{%
+  General architecture of the \textbf{AnchorPatch} framework.
+  \textbf{(1)} Anti-leakage perceptual dHash filtering ($\mathrm{Ham} > \delta$) builds a balanced schedule $\mathcal{S}$ over unlabeled documents $\mathcal{D}_U$ and labeled pairs $\mathcal{D}_L$, feeding on-the-fly degraded views $I_{\text{view}} \sim \mathcal{T}_\ell(I_{\text{clean}})$.
+  \textbf{(2)} Stage~A caches frozen Teacher clean patches $\hat{\mathbf{t}}$, $K$ hard negatives $\{\mathbf{t}_k^-\}$, and unpadded query anchors $E_T(q)$ offline; Stage~B trains quantized QLoRA Student adapters $E_S$ via Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$), supervised InfoNCE ($\mathcal{L}_{\text{sup}}$), and the Query Subspace Anchor ($\mathcal{L}_{q\text{-cons}}$).
+  \textbf{(3)} At inference, the adapted retriever ranks pages directly via $\mathrm{MaxSim}$ without OCR and passes top-$k$ page images to a VLM QA reader.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Anti-Leakage Pool Construction and Offline Teacher Bank}
+\label{sec:pool_cache}
+
+To leverage large unlabeled in-domain visual document pools without evaluation leakage, each candidate image $I \in \mathcal{D}_U$ is checked against evaluation IDs and indexed with a multi-band perceptual difference hash (dHash), discarding near-duplicates within Hamming distance $\le \delta$.
+Clean pages are saved as compact rasters bounded by maximum side length $S_{\text{store}}$, while degraded views $\mathcal{T}_\ell(I_{\text{clean}})$ are generated dynamically in RAM using deterministic per-(seed, epoch, image) hashes.
+Multi-source unlabeled pools are interleaved round-robin so every pool prefix retains balanced domain coverage.
+
+Before Stage~B starts, Stage~A executes the frozen Teacher $E_T$ in inference mode to build three disk-backed caches:
+\begin{enumerate}
+  \item \textbf{Resumable Clean Patch Bank:} Encodes each clean page $I_{\text{clean}} \in \mathcal{D}_U$ (with periodic checkpoints) into L2-normalized low-precision patch matrices $\hat{\mathbf{t}} = \mathrm{L2Norm}(E_T(I_{\text{clean}}))$ ($\mathbb{R}^{N_t \times d}$), along with clean $\mathcal{D}_L$ pages and their top-$K$ mined Teacher hard negatives $\{\mathbf{t}_k^-\}_{k=1}^K$.
+  \item \textbf{Optional Confidence-Filtered Pseudo-Queries:} When testing pseudo-query supervision, a frozen VLM generates one synthetic query per clean document $I_{\text{clean}} \in \mathcal{D}_U$ and keeps only queries where $E_T$ ranks the source page first with a MaxSim margin $\ge \gamma$ over the runner-up. Pure visual consistency adaptation disables this branch ($\lambda_2 = 0$).
+  \item \textbf{Unpadded Query Anchor Cache:} Extracts frozen Teacher token embeddings $E_T(q) \in \mathbb{R}^{L_q \times d}$ for every supervised (and optional pseudo) query, removing padding tokens via attention masks so token lengths align with single-query Student passes during Stage~B.
+\end{enumerate}
+
+\subsection{Bidirectional Patch-MaxSim Consistency}
+\label{sec:patch_cons}
+
+Rotation, perspective skew, and downsampling shift spatial patch indices between a degraded view $I_{\text{view}}$ and its clean reference $I_{\text{clean}}$, making rigid index-aligned feature matching unreliable.
+Given L2-normalized Student patch vectors $\hat{\mathbf{s}} \in \mathbb{R}^{N_s \times d}$ from $E_S(I_{\text{view}})$ and cached clean Teacher patch vectors $\hat{\mathbf{t}} \in \mathbb{R}^{N_t \times d}$ from $E_T(I_{\text{clean}})$, AnchorPatch enforces shift- and permutation-tolerant alignment through Bidirectional Patch-MaxSim Consistency:
+\begin{equation}
+\mathcal{L}_{\text{cons}}(I_{\text{view}}, I_{\text{clean}})
+= 1 - \frac{1}{2}\!\left(
+  \frac{1}{N_s}\sum_{i=1}^{N_s} \max_{j} (\hat{\mathbf{s}}_i^\top \hat{\mathbf{t}}_j)
+  + \frac{1}{N_t}\sum_{j=1}^{N_t} \max_{i} (\hat{\mathbf{t}}_j^\top \hat{\mathbf{s}}_i)
+\right).
+\label{eq:lcons}
+\end{equation}
+The forward term pulls every degraded Student patch toward its closest clean Teacher patch, while the reverse term prevents representation collapse by requiring every clean Teacher patch to remain recoverable from the degraded view.
+
+\subsection{Query Subspace Anchoring and Joint Optimization Objective}
+\label{sec:query_anchor}
+
+For each labeled pair $(q, I^+) \in \mathcal{D}_L$ with sampled view $I^+_{\text{view}}$ (and any filtered pseudo-pair), let $s^+ = \mathrm{MaxSim}(E_S(q), E_S(I^+_{\text{view}}))$ and $s_k^- = \mathrm{MaxSim}(E_S(q), \mathbf{t}_k^-)$ across the $K$ cached Teacher hard negatives.
+AnchorPatch optimizes length-normalized MaxSim InfoNCE with temperature $\tau$:
+\begin{equation}
+\mathcal{L}_{\text{NCE}}(q, I^+)
+= -\log \frac{\exp(s^+ / \tau)}
+{\exp(s^+ / \tau) + \sum_{k=1}^{K}\exp(s_k^- / \tau)}.
+\label{eq:infonce}
+\end{equation}
+
+Because the negative bank $\{\mathbf{t}_k^-\}_{k=1}^K$ stays fixed in the Teacher subspace while $E_S(q)$ and $E_S(I^+_{\text{view}})$ receive gradient updates, minimizing Eq.~\eqref{eq:infonce} alone can cause \emph{orthogonal query subspace drift}: Student query vectors rotate away from the Teacher subspace to trivially lower $s_k^-$ against cached negatives, harming generalization to unseen queries and pages.
+To preserve query geometry without keeping a live Teacher in VRAM, AnchorPatch aligns each Student query token vector to its cached unpadded Teacher vector:
+\begin{equation}
+\mathcal{L}_{q\text{-cons}}(q)
+= 1 - \frac{1}{L_q}\sum_{m=1}^{L_q} \widehat{E_S(q)}_m^\top \widehat{E_T(q)}_m,
+\label{eq:lqcons}
+\end{equation}
+falling back to bidirectional MaxSim when token counts differ.
+The overall objective combines supervised retrieval loss, unlabeled patch consistency, optional pseudo-query loss, and query anchoring:
+\begin{equation}
+\mathcal{L}_{\text{total}}
+= \big(\mathcal{L}_{\text{sup}} + \lambda_q \mathcal{L}_{q\text{-cons}}\big)
++ \lambda_1 \mathcal{L}_{\text{cons}}
++ \lambda_2 \big(\mathcal{L}_{\text{pseudo}} + \lambda_q \mathcal{L}_{q\text{-cons}}\big),
+\label{eq:total_loss}
+\end{equation}
+with loss weights $(\lambda_1, \lambda_q, \lambda_2)$.
+Algorithm~\ref{alg:anchorpatch} outlines the full two-stage procedure, including gradient accumulation over $G$ micro-steps, fixed supervised exposure $R_{\text{dev}}$ per epoch to prevent small-Dev overfitting when $|\mathcal{D}_U| \gg |\mathcal{D}_L|$, and resumable checkpointing.
+
+\begin{algorithm}[t]
+\caption{AnchorPatch: Two-Stage Low-Memory Semi-Supervised QLoRA Adaptation}
+\label{alg:anchorpatch}
+\footnotesize
+\begin{algorithmic}[1]
+\Require Frozen Teacher $E_T$, labeled set $\mathcal{D}_L$, unlabeled pool $\mathcal{D}_U$, dHash threshold $\delta$, view distribution $\mathbf{p}_v$, hyperparameters $(K, \tau, \lambda_1, \lambda_q, \lambda_2, \eta, G, R_{\text{dev}}, E)$.
+\Ensure Adapted quantized QLoRA Student weights $E_S$.
+\State \textbf{// Stage A: Offline Anti-Leakage Teacher Caching (No Backprop)}
+\State Screen $\mathcal{D}_U$ against evaluation IDs and multi-band dHash ($\mathrm{Hamming} \le \delta$).
+\ForAll{$I_{\text{clean}} \in \mathcal{D}_U$}
+  \State Cache low-precision patch matrix $\hat{\mathbf{t}} \leftarrow \mathrm{L2Norm}(E_T(I_{\text{clean}}))$ on disk.
+\EndFor
+\State Encode $\mathcal{D}_L$ clean pages, mine top-$K$ hard negatives $\{\mathbf{t}_k^-\}_{k=1}^K$, and cache unpadded query anchors $E_T(q)$; release Teacher GPU memory.
+\State \textbf{// Stage B: Online Quantized QLoRA Student Training}
+\State Initialize $E_S$ from the base quantized retriever with LoRA adapters unfrozen and gradient checkpointing enabled.
+\State Build balanced schedule $\mathcal{S} \leftarrow (R_{\text{dev}} \times \mathcal{D}_L) \cup \mathcal{D}_U$.
+\For{epoch $e = 1$ to $E$}
+  \State Shuffle $\mathcal{S}$ deterministically with seed $(s, e)$.
+  \For{$t = 1$ to $|\mathcal{S}|$}
+    \If{$\mathcal{S}_t = (q, I^+) \in \mathcal{D}_L$}
+      \State Sample view $I^+_{\text{view}}$; compute $\mathcal{L}_t \leftarrow \mathcal{L}_{\text{NCE}}(q, I^+_{\text{view}}) + \lambda_q \mathcal{L}_{q\text{-cons}}(q)$ via Eqs.~\eqref{eq:infonce}--\eqref{eq:lqcons}.
+    \Else
+      \State Sample $\ell \sim \mathbf{p}_v$; synthesize $I_{\text{view}} \leftarrow \mathcal{T}_\ell(I_{\text{clean}})$ on the fly in RAM.
+      \State Compute $\mathcal{L}_t \leftarrow \lambda_1 \mathcal{L}_{\text{cons}}(I_{\text{view}}, I_{\text{clean}})$ against cached $\hat{\mathbf{t}}$ via Eq.~\eqref{eq:lcons} (plus optional $\lambda_2$ pseudo-query loss).
+    \EndIf
+    \State Backpropagate $\mathcal{L}_t / G$; every $G$ micro-steps clip gradient norm and update via quantized AdamW with cosine LR $\eta$.
+  \EndFor
+  \State Log validation retrieval and query-subspace cosine diagnostics on $\mathcal{D}_L$; save checkpoint.
+\EndFor
+\State \Return Adapted LoRA checkpoint $E_S$.
+\end{algorithmic}
+\end{algorithm}

@@ -1,0 +1,11 @@
+\begin{abstract}
+The rapid adoption of retrieval-augmented generation over document images has increased the demand for accurate page retrieval from photographed scans.
+As documents are captured outside controlled conditions, pages appear under varied degradations; in particular, downsampling, blur, perspective skew, uneven shadows, and JPEG compression obscure compact Vietnamese vowel modifiers and tone diacritics.
+While OCR-first and dual-branch fusion pipelines perform well on clean scans, they remain limited under capture noise: removing document diacritics drops dense BGE-M3 NDCG@5 by 36.12 percentage points, and VLM-OCR fusion slows indexing to 5.95\,s/image on an 8\,GB GPU.
+Conversely, zero-shot OCR-free ColQwen2.5 still loses accuracy under severe blur, while unanchored QLoRA training against offline frozen Teacher negatives causes query embeddings to drift out of the Teacher subspace.
+To address these issues, we propose \textbf{AnchorPatch}, a query-anchored semi-supervised 4-bit QLoRA framework that caches frozen Teacher patches offline and combines Bidirectional Patch-MaxSim Consistency with a token-aligned Query Subspace Anchor over 3,750 unlabeled Vietnamese documents (3.74\,GB peak VRAM).
+Evaluated end-to-end under a single unified 8\,GB RTX~4060 environment across three seeds on 315 Vietnamese and 105 English test queries, AnchorPatch attains 83.81\% Clean, 83.01\% Mild, and 79.55\% Severe Vietnamese NDCG@5 ($+7.98$ to $+9.44$\,pp over zero-shot ColQwen2.5, $p \le 0.001$; $+4.85$\,pp Severe over 2-epoch supervised QLoRA at the same learning rate), 47.45\% Clean QA ANLS (82.22\% Severe Top-3 Hit Rate), and 0.57\,s/image OCR-free indexing (10.4$\times$ faster than fusion).
+These results show that query-anchored visual adaptation adds value not only in degraded Vietnamese retrieval accuracy, but also in single-stage indexing efficiency on consumer 8\,GB GPUs.
+
+\keywords{Visual Document Retrieval \and Semi-Supervised QLoRA \and Vietnamese Diacritics \and Capture Degradation \and Late Interaction \and Subspace Anchoring.}
+\end{abstract}

@@ -1,0 +1,30 @@
+% ============================================================================
+\section{Introduction}
+\label{sec:intro}
+
+The growing use of retrieval-augmented generation (RAG) over photographed book covers, storefront signs, and dense infographics has increased the need for reliable page retrieval under real-world capture conditions~\cite{lewis2020rag}.
+In practice, handheld images frequently suffer from low resolution, motion blur, perspective skew, uneven shadows, and aggressive JPEG compression.
+Current multimodal document retrieval systems follow two main approaches.
+OCR-first pipelines transcribe page images with conventional recognizers such as PaddleOCR~\cite{du2020ppocr} or Docling~\cite{livathinos2024docling}, or vision-language models (VLMs) such as Qwen2.5-VL~\cite{bai2025qwen25vl}, and index the extracted text with lexical BM25~\cite{robertson2009bm25} or dense multilingual encoders such as BGE-M3~\cite{chen2024bgem3}.
+OCR-free visual retrievers such as ColPali and ColQwen2.5~\cite{faysse2025colpali} skip text extraction entirely, encoding page images directly into patch-level embeddings scored via ColBERT MaxSim late interaction~\cite{khattab2020colbert}.
+
+For Vietnamese document collections, both approaches face clear limitations under capture degradation.
+First, Vietnamese orthography relies on stacked vowel modifiers and five tone diacritics: words such as \vi{ma}, \vi{má}, \vi{mà}, \vi{mả}, \vi{mã}, and \vi{mạ} share the same base Latin letters while carrying distinct meanings.
+When mobile captures are downsampled and blurred, these small diacritic marks degrade earlier than base characters.
+OCR models then omit or misread tone marks, causing text retrievers to miss relevant pages and passing noisy transcripts to answer generators.
+Second, while score-level fusion of VLM-OCR and ColQwen2.5 (F-Z) improves retrieval over each single branch, running both models during indexing raises latency to 5.95\,s/image on an 8\,GB GPU and still struggles on cluttered scene-text pages where OCR fails.
+
+Adapting a single OCR-free multi-vector encoder via semi-supervised learning on consumer hardware (8\,GB VRAM) is a practical alternative because large unlabeled Vietnamese document collections are publicly available without query-page labels.
+However, an 8\,GB GPU cannot hold both a live Teacher encoder and a trainable Student ColQwen2.5 model during backpropagation.
+When frozen Teacher patches and hard negatives are cached offline and a quantized Student is fine-tuned with contrastive InfoNCE loss alone, a clear failure mode appears at aggressive learning rates: Student Vietnamese query vectors rotate away from the frozen Teacher subspace, causing severe retrieval collapse while leaving unadapted English queries nearly unchanged.
+
+To address these issues, we propose \textbf{AnchorPatch} (Fig.~\ref{fig:overview}), a two-stage semi-supervised QLoRA framework tailored for consumer GPUs.
+In Stage~A, AnchorPatch screens unlabeled pages against evaluation sets via perceptual hashing and caches frozen Teacher clean patch representations, mined hard negatives, and unpadded query anchors offline before releasing Teacher memory.
+In Stage~B, degraded views are synthesized dynamically in RAM, and quantized Student adapters are trained with Bidirectional Patch-MaxSim Consistency ($\mathcal{L}_{\text{cons}}$) alongside a token-aligned Query Subspace Anchor ($\mathcal{L}_{q\text{-cons}}$) that keeps query representations aligned with the Teacher subspace.
+
+This paper makes three main contributions:
+\begin{enumerate}
+  \item \textbf{Query-Anchored Semi-Supervised Adaptation (\textsc{AnchorPatch}):} We identify orthogonal query subspace drift when adapting quantized late-interaction retrievers against offline Teacher negatives, and address it with a two-stage framework combining offline Teacher caching, dynamic in-RAM view synthesis, Bidirectional Patch-MaxSim Consistency, and a token-aligned Query Subspace Anchor.
+  \item \textbf{Balanced In-Domain Scaling and Convergence Protocol:} We analyze why mixed-domain natural scenes and supervised oversampling degrade large-scale unlabeled adaptation, and formulate a stratified in-domain schedule with fixed supervised exposure, unified learning-rate ablations, and multi-epoch convergence verification that transfers cleanly without cross-lingual forgetting.
+  \item \textbf{Unified-Environment Diacritic and End-to-End QA Attribution:} We separate Vietnamese diacritic loss from physical capture degradation in OCR-first retrieval and evaluate all baselines, adapted retrievers, and end-to-end visual question answering on one shared GPU environment, showing how closing the severe-noise retrieval gap shifts the remaining limit to the unadapted reader.
+\end{enumerate}

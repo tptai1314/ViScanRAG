@@ -1,0 +1,143 @@
+% ============================================================================
+\section{Experimental Results and Analysis}
+\label{sec:results}
+
+\subsection{Diacritic Fragility and OCR Error Attribution}
+\label{sec:diacritic_diag}
+
+Table~\ref{tab:diacritics_qa} (Panel A) and Fig.~\ref{fig:diacritic} separate diacritic loss from physical capture noise under the unified 8\,GB setup.
+Stripping diacritics solely from Clean P2b transcripts while keeping queries accented lowers BGE-M3 NDCG@5 by \textbf{36.12\,pp} (72.42\% to 36.30\%; R@1 63.17\% to 28.89\%) and BM25 by \textbf{37.21\,pp} (68.09\% to 30.88\%).
+For dense BGE-M3 retrieval, losing document diacritics produces \textbf{4.0$\times$} more degradation than Severe capture noise (8.97\,pp), whereas English controls remain unchanged (81.54\% on P1 and 67.96\% on P2b).
+Across all Vietnamese pages, P2b holds Severe DER 3.5$\times$ lower (5.42\%) than P1 (18.92\% over 791 pages), while narrow gaps between CER and diacritic-free CER (1.57--1.95\,pp) show that heavy blur causes widespread word omissions in addition to tone errors.
+On Clean transcripts, dense BGE-M3 beats lexical BM25 on both P1 (43.91\% vs.\ 42.01\%) and P2b (72.42\% vs.\ 68.09\%), while BM25 degrades slightly less on noisy Severe P1 text (37.31\% vs.\ 32.51\%).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig2_diacritic_and_error_diagnosis.pdf}
+\caption{%
+  (a) Effect of document-side diacritic removal versus Severe capture noise across dense and lexical retrievers (VI Test $n=315$).
+  (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR transcripts.}
+\label{fig:diacritic}
+\end{figure}
+
+\input{tables/tab_diacritics_qa.tex}
+
+\subsection{Unified Retrieval Comparison and Accuracy-Speed Trade-off}
+\label{sec:main_comp}
+
+Table~\ref{tab:main_benchmark} and Fig.~\ref{fig:main_pareto} compare AnchorPatch with all OCR-first, zero-shot visual, and hybrid fusion baselines on held-out Vietnamese Test ($n=315$), all measured on the same 8\,GB RTX~4060 GPU.
+Among off-the-shelf systems, zero-shot ColQwen2.5 (P3: 75.82\% Clean, 78.35\% Mild, 70.11\% Severe NDCG@5) outperforms PaddleOCR across every tier ($+31.91$ to $+37.60$\,pp, $p=0.0002$) and surpasses same-backbone P2b on Mild ($+10.39$\,pp, $p=0.0002$) and Severe pages ($+6.67$\,pp, $p=0.0070$).
+Among training-free hybrids, F-Z achieves the strongest baseline scores (79.28\% Clean, 79.55\% Mild, 74.40\% Severe, $+4.29$\,pp Severe over P3, $p=0.0002$).
+Conversely, RRF-Fixed yields no significant gain over P3 ($p \ge 0.1078$), and RRF-Adaptive falls behind F-MM on Mild ($-2.67$\,pp, $p=0.0020$) and Severe ($-4.55$\,pp, $p=0.0002$) because textured backgrounds raise Laplacian variance scores even when OCR fails.
+
+At the unified learning rate $\eta = 1.5\times 10^{-5}$, 2-epoch Dev-only QLoRA (\texttt{sup\_only}) raises Vietnamese NDCG@5 to 81.22\% Clean, 80.78\% Mild, and 74.70\% Severe ($p \le 0.0404$; reaching 82.40\%, 79.85\%, and 76.47\% at its 5-epoch best Dev checkpoint).
+Adding 1,000 unlabeled documents with Bidirectional Patch-MaxSim Consistency raises 2-epoch scores to 82.31\% Clean, 81.90\% Mild, and 77.76\% Severe ($+3.06$\,pp Severe over 2-epoch \texttt{sup\_only}, $p=0.0194$).
+Scaling to 3,750 stratified in-domain documents with fixed $R_{\text{dev}}=2$ passes (\textbf{AnchorPatch} $u=3.75\text{k}$, averaged over seeds $\{42, 102, 202\}$) attains the best performance across all three noise tiers: \textbf{83.81\% $\pm$ 0.65\%} on Clean (\texttt{R@1} $77.46\pm 1.46\%$, $+7.98$\,pp over P3, $p=0.0002$), \textbf{83.01\% $\pm$ 0.61\%} on Mild (\texttt{R@1} $77.36\pm 0.66\%$, $+4.66$\,pp over P3, $p=0.0010$), and \textbf{79.55\% $\pm$ 0.46\%} on Severe (\texttt{R@1} $74.08\pm 0.18\%$, $+9.44$\,pp over P3, $p=0.0002$).
+Against supervised QLoRA at the same learning rate, 3-seed AnchorPatch maintains statistically significant gains over both 2-epoch \texttt{sup\_only} ($+2.59$\,pp Clean $p=0.0496$; $+4.85$\,pp Severe $p=0.0004$) and 5-epoch converged \texttt{sup\_only} ($+3.16$\,pp Mild $p=0.0100$; $+3.08$\,pp Severe $p=0.0050$), narrowing the Clean-to-Severe drop from $-5.71$\,pp (P3) and $-6.52$\,pp (2-ep \texttt{sup\_only}) to $-4.26$\,pp.
+On the Severe accuracy-latency curve (Fig.~\ref{fig:main_pareto}b), single-stage AnchorPatch outperforms two-stage F-Z across every noise tier ($+4.52$\,pp Clean $p=0.0008$; $+3.46$\,pp Mild $p=0.0064$; $+5.15$\,pp Severe $p=0.0006$) while indexing \textbf{10.4$\times$ faster} without OCR (0.57 vs.\ 5.95\,s/image on the same 8\,GB GPU).
+
+\input{tables/tab_main_benchmark.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig3_main_comparison_and_pareto.pdf}
+\caption{%
+  (a) Unified 8\,GB RTX~4060 Vietnamese Test NDCG@5 ($n=315$) across noise tiers (error bars denote 3-seed std for AnchorPatch $u=3.75\text{k}$).
+  (b) Severe accuracy versus full-corpus Severe indexing latency on the same 8\,GB GPU: AnchorPatch beats two-stage F-Z in both accuracy ($+5.15$\,pp) and speed (0.57 vs.\ 5.95\,s/image, 10.4$\times$ faster).}
+\label{fig:main_pareto}
+\end{figure}
+
+\subsection{2$\times$2 LR $\times$ Anchor Analysis, Unified-LR Ablations, and 5-Epoch Convergence}
+\label{sec:ablation}
+
+Table~\ref{tab:ablation_scaling}, Fig.~\ref{fig:drift_scaling}, and Fig.~\ref{fig:convergence} examine the $2\times 2$ interaction between learning rate and query anchoring, unified-LR loss components, 5-epoch convergence behavior, and unlabeled scaling up to 5,000 images.
+
+\paragraph{2$\times$2 Learning-Rate $\times$ Query-Anchor Interaction.}
+Testing all four combinations of $\eta \in \{10^{-4}, 1.5\times 10^{-5}\}$ and $\lambda_q \in \{0, 1\}$ under identical 2-epoch cosine schedules ($|D_U|=1{,}000$) isolates learning-rate sensitivity from subspace drift.
+At $\eta=10^{-4}$ without anchoring ($\lambda_q=0$), Student queries rotate away from the Teacher subspace (cosine similarity to Teacher queries $q_{\cos}=0.352$, pairwise query cosine $0.94$--$0.97$), reducing Vietnamese Severe NDCG@5 to \textbf{6.93\%} while leaving English Severe retrieval high (90.41\%).
+Adding $\mathcal{L}_{q\text{-cons}}$ ($\lambda_q=1$) at the same $\eta=10^{-4}$ maintains $q_{\cos}=0.793$ ($q_{\text{pair}}=0.753$) and prevents retrieval collapse, raising Severe NDCG@5 by \textbf{$+62.80$\,pp} to 69.73\% (Clean 74.51\%, EN 94.97\%/92.10\%), although $\eta=10^{-4}$ still overshoots optimal visual adaptation compared with $\eta=1.5\times 10^{-5}$.
+At the conservative rate $\eta=1.5\times 10^{-5}$, 2-epoch unanchored training avoids sudden collapse (79.64\% Severe), but still exhibits steady query drift ($q_{\cos}$ drops from $1.000 \to 0.850 \to 0.805$, a $-0.195$ shift from Teacher).
+Enabling $\mathcal{L}_{q\text{-cons}}$ keeps $q_{\cos}$ closely aligned at \textbf{0.886} ($+0.081$ closer to the pretrained Teacher) and combines cleanly with 3.75$\times$ unlabeled scaling to achieve the strongest Clean and Mild accuracy with low multi-seed variance.
+
+\paragraph{Unified-LR Loss Ablation ($\eta = 1.5\times 10^{-5}$).}
+Holding $\eta = 1.5\times 10^{-5}$ and $\lambda_q = 1.0$ constant across all loss variants at $|D_U|=1{,}000$ shows that pure patch consistency (\texttt{cons\_only}: 82.31\% Clean, 81.90\% Mild, 77.76\% Severe) beats both \texttt{sup\_only} (74.70\% Severe, $+3.06$\,pp, $p=0.0194$) and \texttt{pseudo\_only} (80.66\% / 80.66\% / 74.19\%, EN Severe dipping to 90.68\%).
+Combining VLM pseudo-queries with patch consistency (\texttt{full}) drops retrieval to 71.89\% Clean and 64.51\% Severe ($-13.25$\,pp below \texttt{cons\_only}, $p=0.0002$) because noisy synthetic text-to-image gradients interfere with patch alignment (increasing mean $\mathcal{L}_{\text{cons}}$ from 0.174 to 0.185).
+
+\paragraph{5-Epoch Convergence and Small-Dev Overfitting Verification.}
+To check convergence beyond 2 epochs, Fig.~\ref{fig:convergence} tracks per-step loss and epoch-by-epoch Dev Severe NDCG@5 across 5 full epochs ($\eta=1.5\times 10^{-5}$) for \texttt{sup\_only} ($u=0$, 84 optimizer steps) and \texttt{cons\_only} ($u=1{,}000$, 709 steps).
+Training loss levels off smoothly by Epochs 4--5 (\texttt{sup\_only}: $1.756 \to 0.293$; \texttt{cons\_only}: $0.320 \to 0.186$), and Dev Severe NDCG@5 peaks at Epoch~4 before flattening at Epoch~5 for both runs (\texttt{sup\_only}: $67.59\% \to 77.62\% \to 77.21\%$; \texttt{cons\_only}: $67.59\% \to 83.88\% \to 85.56\% \to 85.11\%$, with $q_{\cos}$ stabilizing at 0.840--0.842).
+Held-out Test checkpoints clarify why extended epochs hurt semi-supervised generalization: whereas \texttt{sup\_only} gains $+1.77$\,pp Severe from Epoch~2 (74.70\%) to Epoch~4 (76.47\%, still $-3.08$\,pp below AnchorPatch), \texttt{cons\_only} ($u=1\text{k}$) drops \textbf{$-2.84$\,pp} on held-out Severe Test between Epoch~2 (75.89\%) and its Epoch~4 Dev peak (73.05\%, and $-4.71$\,pp below the 2-epoch cosine run at 77.76\%) as repeating the 135-query Dev set four times overfits Dev pairs.
+These traces verify both optimization convergence and the benefit of capping supervised exposure at $R_{\text{dev}}=2$ passes.
+
+\paragraph{Scaling Diagnostics from 0 to 5,000 Images and Multi-Seed Variance.}
+Scaling \texttt{cons\_only} up to 5,000 unlabeled images highlights two practical design requirements (Table~\ref{tab:ablation_scaling}, bottom panels; Fig.~\ref{fig:drift_scaling}b).
+First, in the earlier $\eta=2\times 10^{-5}$ diagnostic with a fixed supervised floor ($r=0.25$ over 2 epochs) and natural-scene OpenViVQA images, accuracy falls as $|D_U|$ grows: $u=500$ (no Dev repetition) reaches 81.05\% Clean and 75.91\% Severe, while repeating the 135 Dev pairs $3.7\times$ ($u=1{,}000$), $9.3\times$ ($u=2{,}500$), and $18.5\times$ ($u=5{,}000$) alongside natural scenes drops retrieval to 76.15\% Clean, 74.59\% Mild ($-3.76$\,pp below zero-shot P3), and 71.40\% Severe ($p=0.4773$).
+Second, removing both confounders (excluding OpenViVQA, interleaving all 3,750 text-rich documents evenly, and fixing $R_{\text{dev}}=2$ passes in 1 epoch at unified $\eta=1.5\times 10^{-5}$) restores steady scaling across $u \in \{0, 500, 1000, 3750\}$: Severe VI NDCG@5 rises from 74.70\% to 75.91\%, 77.76\%, and \textbf{79.55\%$\pm$0.46\%}, while Clean increases from 81.22\% to 81.05\%, 82.31\%, and \textbf{83.81\%$\pm$0.65\%}.
+Across seeds $\{42, 102, 202\}$, all runs remain tightly grouped (Clean: 83.09\%, 83.98\%, 84.35\%; Mild: 82.71\%, 83.71\%, 82.60\%; Severe: 80.07\%, 79.22\%, 79.36\%), confirming low experimental variance ($\text{std} \le 0.65$\,pp).
+
+\input{tables/tab_ablation_scaling.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig4_drift_ablation_scaling.pdf}
+\caption{%
+  (a) Controlled $2\times 2$ LR $\times$ Anchor ablation ($+62.8$\,pp collapse rescue at $\eta=10^{-4}$) and unified-LR ($\eta=1.5\times 10^{-5}$) loss comparison on Severe VI Test NDCG@5.
+  (b) Unlabeled scaling regimes from 0 to 5,000 documents: balanced in-domain visual consistency scales steadily to 79.55\%$\pm$0.46\% Severe, whereas mixed-domain Dev oversampling ($r=0.25$ + OpenViVQA) degrades retrieval.}
+\label{fig:drift_scaling}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig5_convergence_5epoch.pdf}
+\caption{%
+  Five-epoch convergence verification at unified $\eta=1.5\times 10^{-5}$.
+  (a) Smoothed per-step training loss reaches a flat plateau by Epochs 4--5 for both \texttt{sup\_only} (84 steps) and \texttt{cons\_only} ($u=1\text{k}$, 709 steps).
+  (b) Dev Severe NDCG@5 peaks at Epoch~4 before plateauing at Epoch~5, whereas \texttt{cons\_only} held-out Test drops $-2.84$\,pp from Epoch~2 to Epoch~4, confirming the need to cap Dev exposure at $R_{\text{dev}}=2$.}
+\label{fig:convergence}
+\end{figure}
+
+\subsection{Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}
+\label{sec:domains_qual}
+
+Table~\ref{tab:domain_crosslingual} and Fig.~\ref{fig:domain_en} break down retrieval across individual domains ($n=105$ per dataset) on the unified 8\,GB GPU.
+Severe capture noise hurts OCR pipelines most on street scene text (ViTextVQA: P1 falls to 8.51\%, P2b drops 16.47\,pp to 44.03\%).
+Averaged over three seeds, AnchorPatch ($u=3.75\text{k}$) yields its largest Severe gain on ViTextVQA, rising from 58.75\% (zero-shot P3) and 60.83\% (2-ep \texttt{sup\_only}) to \textbf{70.92\%$\pm$0.23\%} ($+12.17$\,pp over P3; $+8.47$\,pp over F-Z at 62.45\%).
+It also lifts Clean and Severe ViOCRVQA to \textbf{97.27\%} and \textbf{90.76\%} ($+12.14$\,pp Severe over P3), raises Severe ViInfographicVQA to \textbf{76.98\%$\pm$0.60\%} (matching its Clean score of 76.88\%, $+0.13\%$ relative change), and improves unmodified Orig.\ VI ($n=210$) to \textbf{77.07\%} Clean and \textbf{73.94\%} Severe ($+8.08$\,pp Severe over P3).
+
+On domain-matched infographics (Fig.~\ref{fig:domain_en}b), zero-shot Vietnamese lags behind English (77.02\% vs.\ 93.85\% Clean P3) despite fewer distractors (42 vs.\ 150).
+After adapting on 3,750 Vietnamese documents, AnchorPatch causes no cross-lingual forgetting and slightly improves English InfoVQA-EN across all three seeds (93.85\% to \textbf{95.04\%$\pm$0.07\%} Clean, 92.79\% to 92.68\%$\pm$0.03\% Mild, 91.89\% to \textbf{92.16\%$\pm$0.31\%} Severe).
+Figure~\ref{fig:qualitative} shows Severe OCR diacritic failure (\texttt{vitextvqa\_021}, P1 $\text{DER}=1.00$) alongside two Severe scene-text queries (\texttt{vitextvqa\_111}, \texttt{vitextvqa\_092}) ranked outside Top-20 by zero-shot P3 yet recovered at Rank~1 across every AnchorPatch seed (18 to 20 Severe queries per seed move from outside Top-5 to Rank~1).
+
+\input{tables/tab_domain_crosslingual.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig5_domain_and_crosslingual.pdf}
+\caption{%
+  (a) Unified 8\,GB per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$; error bars denote 3-seed std for AnchorPatch $u=3.75\text{k}$).
+  (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN).}
+\label{fig:domain_en}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{figures/fig6_qualitative_diagnosis.pdf}
+\caption{%
+  Severe ViTextVQA qualitative cases.
+  (a) Neon glare and $0.40\times$ blur push PaddleOCR to $\text{DER}=1.00$ (\texttt{vitextvqa\_021}).
+  (b--c) Severe scene-text queries (\texttt{vitextvqa\_111}, \texttt{vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet consistently recovered at Rank~1 across all three AnchorPatch seeds.}
+\label{fig:qualitative}
+\end{figure}
+
+\subsection{End-to-End QA Transfer and the Retriever-Generator Bottleneck}
+\label{sec:qa_results}
+
+Table~\ref{tab:diacritics_qa} (Panel B) relates retrieval accuracy to downstream Qwen2.5-VL-3B ANLS ($\tau=0.5$), with every pipeline evaluated on the same 8\,GB RTX~4060 GPU.
+Among off-the-shelf systems, F-Z leads (47.20\% Clean / 43.96\% Mild / 34.59\% Severe), followed by P3 (45.02\% / 43.62\% / 32.46\%) and well above OCR-first P2b (31.61\% to 23.09\%) and P1 (18.77\% to 12.25\%).
+Replacing Severe OCR text with raw Severe page images raises ANLS by \textbf{$+5.60$\,pp} for P1 (12.25\% to 17.85\%, 100/315 hits) and \textbf{$+5.18$\,pp} for P2b (23.09\% to 28.27\%, 205/315 hits), isolating a 5.2--5.6\,pp loss driven directly by corrupted OCR tokens fed to the generator.
+
+Evaluating adapted retrievers end-to-end with the same frozen 4-bit Qwen2.5-VL-3B reader reveals a clear retriever-generator gap.
+On Clean pages, lifting Top-3 Hit Rate from 79.05\% (zero-shot P3) to 84.44\% (best \texttt{sup\_only}) and \textbf{86.35\%} (AnchorPatch $u=3.75\text{k}$, seed~42; 28 rescued vs.\ 5 lost) raises Clean ANLS to \textbf{47.45\%} ($+2.43$\,pp over P3 at 45.02\%, $p=0.0806$; $+0.25$\,pp over two-stage F-Z at 47.20\%, with best \texttt{sup\_only} reaching 47.92\%).
+Under Severe noise, even though AnchorPatch lifts Top-3 Hit Rate by \textbf{$+8.25$\,pp} over zero-shot P3 (73.97\% to \textbf{82.22\%}, rescuing 29 gold pages while losing 3, and beating F-Z's 77.14\% by $+5.08$\,pp), Severe ANLS levels off near 32\% across all single-stage visual retrievers (32.46\% P3, 32.07\% best \texttt{sup\_only}, 31.97\% AnchorPatch, $p=0.7131$).
+Conditional accuracy on rescued pages explains this ceiling: on the 29 heavily blurred pages newly rescued by AnchorPatch, the frozen 3B reader scores only 18.58\% ANLS (compared with 40.55\% on newly rescued Clean pages and 40.36\% on shared Severe hits).
+AnchorPatch therefore resolves the retrieval limit under Severe noise, shifting the remaining bottleneck to the unadapted reader's perception of blurred text.

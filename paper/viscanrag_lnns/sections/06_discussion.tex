@@ -1,0 +1,25 @@
+% ============================================================================
+\section{Discussion, Practical Guidelines, and Threats to Validity}
+\label{sec:discussion}
+
+\subsection{Practical Guidelines for Deploying Vietnamese Visual RAG on Consumer GPUs}
+Our experiments yield four practical guidelines for deploying visual document RAG within an 8\,GB GPU budget:
+\begin{enumerate}
+  \item \textbf{Replace Dual-Branch Fusion with Single-Stage Visual Adaptation:} When indexing latency and system complexity matter, adapting a single 4-bit ColQwen2.5 encoder with AnchorPatch beats two-stage VLM-OCR + ColQwen2.5 fusion across every noise level ($+3.46$ to $+5.15$\,pp, $p \le 0.0064$) while cutting Severe indexing time by 10.4$\times$ (0.57 vs.\ 5.95\,s/image) and removing OCR maintenance.
+  \item \textbf{Anchor Queries Whenever Negatives Are Cached Offline:} Low-VRAM late-interaction pipelines that cache frozen Teacher negatives offline should include token-aligned query anchoring ($\mathcal{L}_{q\text{-cons}}$); our $2\times 2$ analysis shows it prevents severe $+62.80$\,pp collapse at $\eta=10^{-4}$ and reduces query drift ($q_{\cos}=0.886$ vs.\ $0.805$) at $\eta=1.5\times 10^{-5}$.
+  \item \textbf{Curate In-Domain Text-Rich Pools and Cap Supervised Passes:} Including out-of-domain natural-scene images (OpenViVQA) or repeating small Dev sets past two passes hurts held-out retrieval (confirmed in both 5-epoch runs and $r=0.25$ oversampling). Interleaving text-rich document corpora with fixed $R_{\text{dev}}=2$ passes supports steady scaling to thousands of unlabeled pages in about one hour per seed.
+  \item \textbf{Pair Adapted Retrievers with Degradation-Robust Readers for Severe QA:} Because frozen 3B VLM readers plateau near 32\% Severe ANLS even when Top-3 retrieval exceeds 82\%, systems handling heavily blurred documents should pair AnchorPatch with lightweight image restoration or reader fine-tuning on degraded pages.
+\end{enumerate}
+
+\subsection{Threats to Validity and Limitations}
+\paragraph{Internal Validity.}
+Evaluation degradation masks used one deterministic seed (42), while multi-seed replication ($\{42, 102, 202\}$) focused on the primary 3,750-document AnchorPatch configuration (intermediate ablations, 5-epoch convergence traces, and QA used seed~42).
+All reported baselines, ablations, convergence runs, and end-to-end QA evaluations executed on the same single 8\,GB RTX~4060 GPU under one software stack, removing cross-hardware discrepancy.
+
+\paragraph{External Validity.}
+Held-out evaluation sets remain moderate in size (315 Vietnamese Test queries across 192--300 pages per dataset), and real smartphone receipts (MC-OCR 2021~\cite{vu2021mcocr}) could not be tested because the official archive was unavailable.
+Public VQA splits may also overlap with modern VLM pre-training, though our disjoint anti-leakage training pools and Severe degradation comparisons measure adaptation gains directly against zero-shot P3.
+
+\paragraph{Construct Validity.}
+We retained the natural 192-versus-300 infographic distractor asymmetry between ViInfographicVQA and ViDoRe InfoVQA-EN as distributed, and reported two-sided paired bootstrap $p$-values over 5,000 resamples across pairwise retrieval and QA comparisons.
+Scaling beyond 10,000 in-domain documents with periodic teacher refresh and joint reader adaptation remains open for future work.
