@@ -15,7 +15,6 @@
 \@writefile{toc}{\contentsline {author}{ Pham Kha Vy\,\orcidlinkX  {}{0009-0008-1958-3070}{} \and Tran Tai\,\orcidlinkX  {}{0009-0001-2606-0218}{} \and Cao Hong Nga\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0343-6523}{} \and Jia-Ching Wang\textsuperscript  {(*)}\,\orcidlinkX  {}{0000-0003-0024-6732}{} }{1}{chapter.1}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
 \newlabel{sec:intro}{{1}{1}{Introduction}{section.1}{}}
-\citation{nguyen2023openvivqa}
 \citation{du2020ppocr}
 \citation{livathinos2024docling}
 \citation{zhang2025ohrbench}
@@ -33,11 +32,6 @@
 \citation{doan2024vintern}
 \citation{mathew2021docvqa,biten2019stvqa}
 \citation{faysse2025colpali,mathew2022infographicvqa}
-\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Positioning of \textbf  {AnchorPatch} relative to representative visual document retrieval, OCR-RAG diagnostics, and Vietnamese multimodal benchmarks.}}{3}{table.1}\protected@file@percent }
-\newlabel{tab:related_work}{{1}{3}{Positioning of \textbf {AnchorPatch} relative to representative visual document retrieval, OCR-RAG diagnostics, and Vietnamese multimodal benchmarks}{table.1}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{3}{section.2}\protected@file@percent }
-\newlabel{sec:related}{{2}{3}{Related Work}{section.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Vietnamese Visual Document Benchmarks}{3}{subsection.2.1}\protected@file@percent }
 \citation{du2020ppocr}
 \citation{livathinos2024docling}
 \citation{robertson2009bm25}
@@ -49,107 +43,118 @@
 \citation{mace2025vidorev2}
 \citation{faysse2025colpali,dettmers2023qlora}
 \citation{bai2025qwen25vl}
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Positioning of \textbf  {AnchorPatch} relative to representative visual document retrieval, OCR-RAG diagnostics, and Vietnamese multimodal benchmarks.}}{3}{table.1}\protected@file@percent }
+\newlabel{tab:related_work}{{1}{3}{Positioning of \textbf {AnchorPatch} relative to representative visual document retrieval, OCR-RAG diagnostics, and Vietnamese multimodal benchmarks}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {2}Related Work}{3}{section.2}\protected@file@percent }
+\newlabel{sec:related}{{2}{3}{Related Work}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Vietnamese Visual Document Benchmarks}{3}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}OCR Cascading Failures vs.\ OCR-Free Late Interaction}{3}{subsection.2.2}\protected@file@percent }
 \citation{cormack2009rrf}
 \citation{fox1994combsum,montague2001normalization}
 \citation{pechpacheco2000diatom}
 \citation{hu2022lora}
 \citation{dettmers2023qlora}
 \citation{tarvainen2017mean}
-\citation{nguyen2023openvivqa}
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}OCR Cascading Failures vs.\ OCR-Free Late Interaction}{4}{subsection.2.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Rank/Score Fusion and Low-Memory Semi-Supervised Adaptation}{4}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}Score Fusion and Low-Memory Semi-Supervised Adaptation}{4}{subsection.2.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {section}{\numberline {3}Methodology: The AnchorPatch Framework}{4}{section.3}\protected@file@percent }
 \newlabel{sec:method}{{3}{4}{Methodology: The AnchorPatch Framework}{section.3}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces End-to-end \textbf  {AnchorPatch} architecture (peak 3,742.2\,MB VRAM on an 8\,GB GPU). \textbf  {(1)} Anti-leakage 5-band dHash filtering assembles 3,750 stratified Vietnamese documents ($\mathcal  {D}_U$) and 135 Dev pairs ($\mathcal  {D}_L$), scheduled with fixed Dev exposure ($R_{\text  {dev}}{=}2$) and dynamic RAM view synthesis ($[0.2, 0.4, 0.4]$). \textbf  {(2)} Stage A caches frozen 4-bit Teacher clean patches ($E_T$), 16 mined hard negatives, and unpadded query anchors ($E_T(q)$) offline before freeing GPU memory; Stage B adapts 4-bit QLoRA Student weights (2.86\% trainable) via Bidirectional Patch-MaxSim Consistency ($\mathcal  {L}_{\text  {cons}}$), supervised InfoNCE ($\mathcal  {L}_{\text  {sup}}$), and the Query Subspace Anchor ($\mathcal  {L}_{q\text  {-cons}}$). \textbf  {(3)} At test time, the adapted single-stage OCR-free retriever feeds top-3 page images directly to a local 4-bit Qwen2.5-VL-3B QA reader.}}{5}{figure.1}\protected@file@percent }
-\newlabel{fig:overview}{{1}{5}{End-to-end \textbf {AnchorPatch} architecture (peak 3,742.2\,MB VRAM on an 8\,GB GPU). \textbf {(1)} Anti-leakage 5-band dHash filtering assembles 3,750 stratified Vietnamese documents ($\mathcal {D}_U$) and 135 Dev pairs ($\mathcal {D}_L$), scheduled with fixed Dev exposure ($R_{\text {dev}}{=}2$) and dynamic RAM view synthesis ($[0.2, 0.4, 0.4]$). \textbf {(2)} Stage A caches frozen 4-bit Teacher clean patches ($E_T$), 16 mined hard negatives, and unpadded query anchors ($E_T(q)$) offline before freeing GPU memory; Stage B adapts 4-bit QLoRA Student weights (2.86\% trainable) via Bidirectional Patch-MaxSim Consistency ($\mathcal {L}_{\text {cons}}$), supervised InfoNCE ($\mathcal {L}_{\text {sup}}$), and the Query Subspace Anchor ($\mathcal {L}_{q\text {-cons}}$). \textbf {(3)} At test time, the adapted single-stage OCR-free retriever feeds top-3 page images directly to a local 4-bit Qwen2.5-VL-3B QA reader}{figure.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Anti-Leakage Unlabeled Pools and Offline Teacher Bank}{5}{subsection.3.1}\protected@file@percent }
-\newlabel{sec:pool_cache}{{3.1}{5}{Anti-Leakage Unlabeled Pools and Offline Teacher Bank}{subsection.3.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Bidirectional Patch-MaxSim Consistency}{6}{subsection.3.2}\protected@file@percent }
-\newlabel{sec:patch_cons}{{3.2}{6}{Bidirectional Patch-MaxSim Consistency}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Architecture Overview}{4}{subsection.3.1}\protected@file@percent }
+\newlabel{sec:arch_overview}{{3.1}{4}{Architecture Overview}{subsection.3.1}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces General architecture of the \textbf  {AnchorPatch} framework. \textbf  {(1)} Anti-leakage perceptual dHash filtering ($\mathrm  {Ham} > \delta $) builds a balanced schedule $\mathcal  {S}$ over unlabeled documents $\mathcal  {D}_U$ and labeled pairs $\mathcal  {D}_L$, feeding on-the-fly degraded views $I_{\text  {view}} \sim \mathcal  {T}_\ell (I_{\text  {clean}})$. \textbf  {(2)} Stage~A caches frozen Teacher clean patches $\hat  {\mathbf  {t}}$, $K$ hard negatives $\{\mathbf  {t}_k^-\}$, and unpadded query anchors $E_T(q)$ offline; Stage~B trains quantized QLoRA Student adapters $E_S$ via Bidirectional Patch-MaxSim Consistency ($\mathcal  {L}_{\text  {cons}}$), supervised InfoNCE ($\mathcal  {L}_{\text  {sup}}$), and the Query Subspace Anchor ($\mathcal  {L}_{q\text  {-cons}}$). \textbf  {(3)} At inference, the adapted retriever ranks pages directly via $\mathrm  {MaxSim}$ without OCR and passes top-$k$ page images to a VLM QA reader.}}{5}{figure.1}\protected@file@percent }
+\newlabel{fig:overview}{{1}{5}{General architecture of the \textbf {AnchorPatch} framework. \textbf {(1)} Anti-leakage perceptual dHash filtering ($\mathrm {Ham} > \delta $) builds a balanced schedule $\mathcal {S}$ over unlabeled documents $\mathcal {D}_U$ and labeled pairs $\mathcal {D}_L$, feeding on-the-fly degraded views $I_{\text {view}} \sim \mathcal {T}_\ell (I_{\text {clean}})$. \textbf {(2)} Stage~A caches frozen Teacher clean patches $\hat {\mathbf {t}}$, $K$ hard negatives $\{\mathbf {t}_k^-\}$, and unpadded query anchors $E_T(q)$ offline; Stage~B trains quantized QLoRA Student adapters $E_S$ via Bidirectional Patch-MaxSim Consistency ($\mathcal {L}_{\text {cons}}$), supervised InfoNCE ($\mathcal {L}_{\text {sup}}$), and the Query Subspace Anchor ($\mathcal {L}_{q\text {-cons}}$). \textbf {(3)} At inference, the adapted retriever ranks pages directly via $\mathrm {MaxSim}$ without OCR and passes top-$k$ page images to a VLM QA reader}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Anti-Leakage Pool Construction and Offline Teacher Bank}{5}{subsection.3.2}\protected@file@percent }
+\newlabel{sec:pool_cache}{{3.2}{5}{Anti-Leakage Pool Construction and Offline Teacher Bank}{subsection.3.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Bidirectional Patch-MaxSim Consistency}{6}{subsection.3.3}\protected@file@percent }
+\newlabel{sec:patch_cons}{{3.3}{6}{Bidirectional Patch-MaxSim Consistency}{subsection.3.3}{}}
 \newlabel{eq:lcons}{{1}{6}{Bidirectional Patch-MaxSim Consistency}{equation.1}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{6}{subsection.3.3}\protected@file@percent }
-\newlabel{sec:query_anchor}{{3.3}{6}{Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{subsection.3.3}{}}
-\newlabel{eq:infonce}{{2}{6}{Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{equation.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Query Subspace Anchoring and Joint Optimization Objective}{6}{subsection.3.4}\protected@file@percent }
+\newlabel{sec:query_anchor}{{3.4}{6}{Query Subspace Anchoring and Joint Optimization Objective}{subsection.3.4}{}}
+\newlabel{eq:infonce}{{2}{6}{Query Subspace Anchoring and Joint Optimization Objective}{equation.2}{}}
 \citation{vu2021mcocr}
-\newlabel{eq:lqcons}{{3}{7}{Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{equation.3}{}}
-\newlabel{eq:total_loss}{{4}{7}{Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{equation.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Memory, Storage, and Optimization Schedule Analysis}{7}{subsection.3.4}\protected@file@percent }
-\newlabel{sec:complexity}{{3.4}{7}{Memory, Storage, and Optimization Schedule Analysis}{subsection.3.4}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {4}Experimental Protocol and Baselines}{7}{section.4}\protected@file@percent }
-\newlabel{sec:eval_suite}{{4}{7}{Experimental Protocol and Baselines}{section.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Multi-Domain Benchmark and Synthetic Capture Degradation}{7}{subsection.4.1}\protected@file@percent }
-\newlabel{sec:corpus}{{4.1}{7}{Multi-Domain Benchmark and Synthetic Capture Degradation}{subsection.4.1}{}}
 \citation{pham2025viocrvqa}
 \citation{vandinh2026viinfographicvqa}
 \citation{nguyen2025vitextvqa}
 \citation{nguyen2023openvivqa}
 \citation{faysse2025colpali,mathew2022infographicvqa}
-\@writefile{loa}{\contentsline {algorithm}{\numberline {1}{\ignorespaces AnchorPatch: Two-Stage 8\,GB Semi-Supervised QLoRA Adaptation}}{8}{algorithm.1}\protected@file@percent }
-\newlabel{alg:anchorpatch}{{1}{8}{Query Subspace Drift, Token-Aligned Anchoring, and Balanced Schedule}{algorithm.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Evaluation benchmark and disjoint unlabeled pools built from five peer-reviewed VQA datasets. Evaluation pools hold one gold page per query under strict within-dataset retrieval (seed~42). Unlabeled training pools exclude matching evaluation IDs and perceptual dHash near-duplicates. $^{\dagger }$Title-grounded de-contextualization. $^{\star }$Natural-scene control used solely in the 5,000-image mixed-domain diagnostic.}}{7}{table.2}\protected@file@percent }
+\newlabel{tab:corpora}{{2}{7}{Evaluation benchmark and disjoint unlabeled pools built from five peer-reviewed VQA datasets. Evaluation pools hold one gold page per query under strict within-dataset retrieval (seed~42). Unlabeled training pools exclude matching evaluation IDs and perceptual dHash near-duplicates. $^{\dagger }$Title-grounded de-contextualization. $^{\star }$Natural-scene control used solely in the 5,000-image mixed-domain diagnostic}{table.2}{}}
+\newlabel{eq:lqcons}{{3}{7}{Query Subspace Anchoring and Joint Optimization Objective}{equation.3}{}}
+\newlabel{eq:total_loss}{{4}{7}{Query Subspace Anchoring and Joint Optimization Objective}{equation.4}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {4}Experimental Protocol, Implementation Details, and Baselines}{7}{section.4}\protected@file@percent }
+\newlabel{sec:eval_suite}{{4}{7}{Experimental Protocol, Implementation Details, and Baselines}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}Multi-Domain Benchmark and Synthetic Capture Degradation}{7}{subsection.4.1}\protected@file@percent }
+\newlabel{sec:corpus}{{4.1}{7}{Multi-Domain Benchmark and Synthetic Capture Degradation}{subsection.4.1}{}}
+\@writefile{loa}{\contentsline {algorithm}{\numberline {1}{\ignorespaces AnchorPatch: Two-Stage Low-Memory Semi-Supervised QLoRA Adaptation}}{8}{algorithm.1}\protected@file@percent }
+\newlabel{alg:anchorpatch}{{1}{8}{Query Subspace Anchoring and Joint Optimization Objective}{algorithm.1}{}}
+\citation{nguyen2023openvivqa}
 \citation{chen2024bgem3}
 \citation{du2020ppocr}
-\citation{livathinos2024docling}
 \citation{bai2025qwen25vl}
 \citation{robertson2009bm25}
 \citation{faysse2025colpali,dettmers2023qlora}
 \citation{cormack2009rrf}
 \citation{fox1994combsum,montague2001normalization}
 \citation{pechpacheco2000diatom}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Implementation Details and Hyperparameter Settings}{9}{subsection.4.2}\protected@file@percent }
+\newlabel{sec:impl_details}{{4.2}{9}{Implementation Details and Hyperparameter Settings}{subsection.4.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.3}Baselines, Statistical Testing, and Unified Hardware Environment}{9}{subsection.4.3}\protected@file@percent }
+\newlabel{sec:baselines}{{4.3}{9}{Baselines, Statistical Testing, and Unified Hardware Environment}{subsection.4.3}{}}
+\newlabel{eq:fusion}{{5}{9}{Baselines, Statistical Testing, and Unified Hardware Environment}{equation.5}{}}
 \citation{efron1993bootstrap}
 \citation{holm1979simple}
-\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Evaluation benchmark and disjoint unlabeled pools built from five peer-reviewed VQA datasets. Evaluation pools hold one gold page per query under strict within-dataset retrieval (seed~42). Unlabeled training pools exclude matching evaluation IDs and perceptual dHash near-duplicates. $^{\dagger }$Title-grounded de-contextualization. $^{\star }$Natural-scene control used solely in the 5,000-image mixed-domain diagnostic.}}{9}{table.2}\protected@file@percent }
-\newlabel{tab:corpora}{{2}{9}{Evaluation benchmark and disjoint unlabeled pools built from five peer-reviewed VQA datasets. Evaluation pools hold one gold page per query under strict within-dataset retrieval (seed~42). Unlabeled training pools exclude matching evaluation IDs and perceptual dHash near-duplicates. $^{\dagger }$Title-grounded de-contextualization. $^{\star }$Natural-scene control used solely in the 5,000-image mixed-domain diagnostic}{table.2}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}Baselines, Statistical Testing, and Hardware Verification}{9}{subsection.4.2}\protected@file@percent }
-\newlabel{sec:baselines}{{4.2}{9}{Baselines, Statistical Testing, and Hardware Verification}{subsection.4.2}{}}
-\newlabel{eq:fusion}{{5}{9}{Baselines, Statistical Testing, and Hardware Verification}{equation.5}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces (a) Effect of document-side diacritic removal versus Severe capture noise across dense and lexical retrievers (VI Test $n=315$). (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR transcripts.}}{10}{figure.2}\protected@file@percent }
-\newlabel{fig:diacritic}{{2}{10}{(a) Effect of document-side diacritic removal versus Severe capture noise across dense and lexical retrievers (VI Test $n=315$). (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR transcripts}{figure.2}{}}
 \@writefile{toc}{\contentsline {section}{\numberline {5}Experimental Results and Analysis}{10}{section.5}\protected@file@percent }
 \newlabel{sec:results}{{5}{10}{Experimental Results and Analysis}{section.5}{}}
 \@writefile{toc}{\contentsline {subsection}{\numberline {5.1}Diacritic Fragility and OCR Error Attribution}{10}{subsection.5.1}\protected@file@percent }
 \newlabel{sec:diacritic_diag}{{5.1}{10}{Diacritic Fragility and OCR Error Attribution}{subsection.5.1}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Vietnamese diacritic diagnostics and end-to-end QA error attribution. \textbf  {Panel A}: Document-side diacritic removal on Clean OCR text (\texttt  {NoDiac.}, queries stay accented, NDCG@5 \%) and Severe DER relative to Clean OCR ($n=791$ for P1, $792$ for P2a/P2b). \textbf  {Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau =0.5$, 4-bit Qwen2.5-VL-3B generator), Severe Top-3 Hit Rate, and latency. $^{\dagger }$12\,GB RTX~5070~Ti off-the-shelf QA; $^{\ddagger }$unified 8\,GB RTX~4060 QA (AnchorPatch $u{=}3.75\text  {k}$, seed~42).}}{11}{table.3}\protected@file@percent }
-\newlabel{tab:diacritics_qa}{{3}{11}{Vietnamese diacritic diagnostics and end-to-end QA error attribution. \textbf {Panel A}: Document-side diacritic removal on Clean OCR text (\texttt {NoDiac.}, queries stay accented, NDCG@5 \%) and Severe DER relative to Clean OCR ($n=791$ for P1, $792$ for P2a/P2b). \textbf {Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau =0.5$, 4-bit Qwen2.5-VL-3B generator), Severe Top-3 Hit Rate, and latency. $^{\dagger }$12\,GB RTX~5070~Ti off-the-shelf QA; $^{\ddagger }$unified 8\,GB RTX~4060 QA (AnchorPatch $u{=}3.75\text {k}$, seed~42)}{table.3}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Unified Retrieval Comparison and Accuracy-Speed Pareto Frontier}{11}{subsection.5.2}\protected@file@percent }
-\newlabel{sec:main_comp}{{5.2}{11}{Unified Retrieval Comparison and Accuracy-Speed Pareto Frontier}{subsection.5.2}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Main held-out Vietnamese Test retrieval (\texttt  {R@1}, \texttt  {NDCG@5}, \%, $n=315$) and indexing throughput across OCR-first, training-free fusion, and QLoRA-adapted visual retrievers. $^{\dagger }$Evaluated on 12\,GB RTX~5070~Ti (F-Z/RRF costs sum P2b+P3). $^{\ddagger }$Evaluated under the unified 8\,GB RTX~4060 environment. The final row reports mean$\pm $std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf  {bold}.}}{12}{table.4}\protected@file@percent }
-\newlabel{tab:main_benchmark}{{4}{12}{Main held-out Vietnamese Test retrieval (\texttt {R@1}, \texttt {NDCG@5}, \%, $n=315$) and indexing throughput across OCR-first, training-free fusion, and QLoRA-adapted visual retrievers. $^{\dagger }$Evaluated on 12\,GB RTX~5070~Ti (F-Z/RRF costs sum P2b+P3). $^{\ddagger }$Evaluated under the unified 8\,GB RTX~4060 environment. The final row reports mean$\pm $std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf {bold}}{table.4}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}Subspace Drift Recovery, Loss Ablation, and Unlabeled Scaling Regimes}{12}{subsection.5.3}\protected@file@percent }
-\newlabel{sec:ablation}{{5.3}{12}{Subspace Drift Recovery, Loss Ablation, and Unlabeled Scaling Regimes}{subsection.5.3}{}}
-\@writefile{toc}{\contentsline {paragraph}{Orthogonal Query Subspace Drift.}{12}{section*.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Visual Consistency vs.\ Synthetic Pseudo-Queries.}{12}{section*.3}\protected@file@percent }
-\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces (a) Held-out Vietnamese Test NDCG@5 ($n=315$) across noise tiers comparing OCR, hybrid fusion, and QLoRA adaptation (error bars indicate 3-seed std for AnchorPatch $u=3.75\text  {k}$). (b) Severe accuracy versus indexing latency frontier: AnchorPatch dominates two-stage F-Z in both accuracy ($+5.45$\,pp) and speed (0.57 vs.\ 3.00\,s/image).}}{13}{figure.3}\protected@file@percent }
-\newlabel{fig:main_pareto}{{3}{13}{(a) Held-out Vietnamese Test NDCG@5 ($n=315$) across noise tiers comparing OCR, hybrid fusion, and QLoRA adaptation (error bars indicate 3-seed std for AnchorPatch $u=3.75\text {k}$). (b) Severe accuracy versus indexing latency frontier: AnchorPatch dominates two-stage F-Z in both accuracy ($+5.45$\,pp) and speed (0.57 vs.\ 3.00\,s/image)}{figure.3}{}}
-\@writefile{toc}{\contentsline {paragraph}{Scaling Diagnostics from 0 to 5,000 Images and Multi-Seed Variance.}{13}{section*.4}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}{13}{subsection.5.4}\protected@file@percent }
-\newlabel{sec:domains_qual}{{5.4}{13}{Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}{subsection.5.4}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Ablation of AnchorPatch loss components, query subspace anchoring, and large-scale unlabeled regimes on the unified 8\,GB RTX~4060 setup ($n=315$ VI, $n=105$ EN control). $p_{\text  {P3}}$ denotes two-sided paired bootstrap $p$ vs.\ zero-shot P3 on Severe VI NDCG@5. $^{\star }$Mixed-domain runs include natural-scene OpenViVQA images with Dev oversampling ratio $r=0.25$ over 2 epochs. Bottom rows list individual seeds $\{42,102,202\}$ and mean$\pm $std for stratified in-domain scaling (1 epoch, $2\times $ Dev passes, $\text  {lr}=1.5\times 10^{-5}$).}}{14}{table.5}\protected@file@percent }
-\newlabel{tab:ablation_scaling}{{5}{14}{Ablation of AnchorPatch loss components, query subspace anchoring, and large-scale unlabeled regimes on the unified 8\,GB RTX~4060 setup ($n=315$ VI, $n=105$ EN control). $p_{\text {P3}}$ denotes two-sided paired bootstrap $p$ vs.\ zero-shot P3 on Severe VI NDCG@5. $^{\star }$Mixed-domain runs include natural-scene OpenViVQA images with Dev oversampling ratio $r=0.25$ over 2 epochs. Bottom rows list individual seeds $\{42,102,202\}$ and mean$\pm $std for stratified in-domain scaling (1 epoch, $2\times $ Dev passes, $\text {lr}=1.5\times 10^{-5}$)}{table.5}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}End-to-End QA Transfer and the Retriever-Generator Bottleneck}{14}{subsection.5.5}\protected@file@percent }
-\newlabel{sec:qa_results}{{5.5}{14}{End-to-End QA Transfer and the Retriever-Generator Bottleneck}{subsection.5.5}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces (a) Query drift collapse (unanchored, $\cos =0.35$) versus anchor recovery and 3-seed scaling ($u=3.75\text  {k}$). (b) Unlabeled scaling regimes from 0 to 5,000 images: balanced in-domain visual consistency scales monotonically to 79.55\%$\pm $0.46\% Severe (EN control 92.16\%), whereas pseudo-query dilution ($>250$) and mixed-domain Dev oversampling ($r=0.25$ + OpenViVQA) degrade retrieval.}}{15}{figure.4}\protected@file@percent }
-\newlabel{fig:drift_scaling}{{4}{15}{(a) Query drift collapse (unanchored, $\cos =0.35$) versus anchor recovery and 3-seed scaling ($u=3.75\text {k}$). (b) Unlabeled scaling regimes from 0 to 5,000 images: balanced in-domain visual consistency scales monotonically to 79.55\%$\pm $0.46\% Severe (EN control 92.16\%), whereas pseudo-query dilution ($>250$) and mixed-domain Dev oversampling ($r=0.25$ + OpenViVQA) degrade retrieval}{figure.4}{}}
-\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Per-domain held-out Test \texttt  {NDCG@5} (\%) at Clean vs.\ Severe noise ($n=105$ per dataset; Orig.\ VI = ViInfographicVQA + ViTextVQA, $n=210$). $^{\dagger }$12\,GB RTX~5070~Ti baselines; $^{\ddagger }$8\,GB RTX~4060 zero-shot and QLoRA runs. The final two rows report 3-seed mean and standard deviation ($\{42,102,202\}$).}}{15}{table.6}\protected@file@percent }
-\newlabel{tab:domain_crosslingual}{{6}{15}{Per-domain held-out Test \texttt {NDCG@5} (\%) at Clean vs.\ Severe noise ($n=105$ per dataset; Orig.\ VI = ViInfographicVQA + ViTextVQA, $n=210$). $^{\dagger }$12\,GB RTX~5070~Ti baselines; $^{\ddagger }$8\,GB RTX~4060 zero-shot and QLoRA runs. The final two rows report 3-seed mean and standard deviation ($\{42,102,202\}$)}{table.6}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces (a) Per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$; error bars denote 3-seed std for AnchorPatch $u=3.75\text  {k}$). (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN).}}{16}{figure.5}\protected@file@percent }
-\newlabel{fig:domain_en}{{5}{16}{(a) Per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$; error bars denote 3-seed std for AnchorPatch $u=3.75\text {k}$). (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN)}{figure.5}{}}
-\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Severe ViTextVQA qualitative cases. (a) Neon glare and $0.40\times $ blur push PaddleOCR to $\text  {DER}=1.00$ (\texttt  {vitextvqa\_021}). (b--c) Severe scene-text queries (\texttt  {vitextvqa\_111}, \texttt  {vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet consistently recovered at Rank 1 across all three AnchorPatch seeds.}}{16}{figure.6}\protected@file@percent }
-\newlabel{fig:qualitative}{{6}{16}{Severe ViTextVQA qualitative cases. (a) Neon glare and $0.40\times $ blur push PaddleOCR to $\text {DER}=1.00$ (\texttt {vitextvqa\_021}). (b--c) Severe scene-text queries (\texttt {vitextvqa\_111}, \texttt {vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet consistently recovered at Rank 1 across all three AnchorPatch seeds}{figure.6}{}}
-\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion, Practical Guidelines, and Threats to Validity}{16}{section.6}\protected@file@percent }
-\newlabel{sec:discussion}{{6}{16}{Discussion, Practical Guidelines, and Threats to Validity}{section.6}{}}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Practical Guidelines for Deploying Vietnamese Visual RAG on Consumer GPUs}{16}{subsection.6.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}Unified Retrieval Comparison and Accuracy-Speed Trade-off}{10}{subsection.5.2}\protected@file@percent }
+\newlabel{sec:main_comp}{{5.2}{10}{Unified Retrieval Comparison and Accuracy-Speed Trade-off}{subsection.5.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces (a) Effect of document-side diacritic removal versus Severe capture noise across dense and lexical retrievers (VI Test $n=315$). (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR transcripts.}}{11}{figure.2}\protected@file@percent }
+\newlabel{fig:diacritic}{{2}{11}{(a) Effect of document-side diacritic removal versus Severe capture noise across dense and lexical retrievers (VI Test $n=315$). (b) Word-level Severe Diacritic Error Rate (DER, \%) across domains relative to Clean OCR transcripts}{figure.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Vietnamese diacritic diagnostics and end-to-end QA error attribution under the unified 8\,GB RTX~4060 environment. \textbf  {Panel A}: Document-side diacritic removal on Clean OCR text (\texttt  {NoDiac.}, queries stay accented, NDCG@5 \%) and Severe OCR CER/DER relative to Clean OCR ($n=791$ for P1, $792$ for P2b). \textbf  {Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau =0.5$, 4-bit Qwen2.5-VL-3B generator), Severe Top-3 Hit Rate, and Severe retrieval/generation latency (ms/query; AnchorPatch $u{=}3.75\text  {k}$, seed~42).}}{12}{table.3}\protected@file@percent }
+\newlabel{tab:diacritics_qa}{{3}{12}{Vietnamese diacritic diagnostics and end-to-end QA error attribution under the unified 8\,GB RTX~4060 environment. \textbf {Panel A}: Document-side diacritic removal on Clean OCR text (\texttt {NoDiac.}, queries stay accented, NDCG@5 \%) and Severe OCR CER/DER relative to Clean OCR ($n=791$ for P1, $792$ for P2b). \textbf {Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau =0.5$, 4-bit Qwen2.5-VL-3B generator), Severe Top-3 Hit Rate, and Severe retrieval/generation latency (ms/query; AnchorPatch $u{=}3.75\text {k}$, seed~42)}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.3}2$\times $2 LR $\times $ Anchor Analysis, Unified-LR Ablations, and 5-Epoch Convergence}{12}{subsection.5.3}\protected@file@percent }
+\newlabel{sec:ablation}{{5.3}{12}{2$\times $2 LR $\times $ Anchor Analysis, Unified-LR Ablations, and 5-Epoch Convergence}{subsection.5.3}{}}
+\@writefile{toc}{\contentsline {paragraph}{2$\times $2 Learning-Rate $\times $ Query-Anchor Interaction.}{12}{section*.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Unified-LR Loss Ablation ($\eta = 1.5\times 10^{-5}$).}{12}{section*.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Main held-out Vietnamese Test retrieval (\texttt  {R@1}, \texttt  {NDCG@5}, \%, $n=315$) and full-corpus Severe indexing throughput (s/image) evaluated entirely under the single unified 8\,GB RTX~4060 environment. Fusion latencies sum both branches (P2b+P3). All QLoRA variants share the identical learning rate ($\eta = 1.5\times 10^{-5}$). The final row reports mean$\pm $std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf  {bold}.}}{13}{table.4}\protected@file@percent }
+\newlabel{tab:main_benchmark}{{4}{13}{Main held-out Vietnamese Test retrieval (\texttt {R@1}, \texttt {NDCG@5}, \%, $n=315$) and full-corpus Severe indexing throughput (s/image) evaluated entirely under the single unified 8\,GB RTX~4060 environment. Fusion latencies sum both branches (P2b+P3). All QLoRA variants share the identical learning rate ($\eta = 1.5\times 10^{-5}$). The final row reports mean$\pm $std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf {bold}}{table.4}{}}
+\@writefile{toc}{\contentsline {paragraph}{5-Epoch Convergence and Small-Dev Overfitting Verification.}{13}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Scaling Diagnostics from 0 to 5,000 Images and Multi-Seed Variance.}{13}{section*.5}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces (a) Unified 8\,GB RTX~4060 Vietnamese Test NDCG@5 ($n=315$) across noise tiers (error bars denote 3-seed std for AnchorPatch $u=3.75\text  {k}$). (b) Severe accuracy versus full-corpus Severe indexing latency on the same 8\,GB GPU: AnchorPatch beats two-stage F-Z in both accuracy ($+5.15$\,pp) and speed (0.57 vs.\ 5.95\,s/image, 10.4$\times $ faster).}}{14}{figure.3}\protected@file@percent }
+\newlabel{fig:main_pareto}{{3}{14}{(a) Unified 8\,GB RTX~4060 Vietnamese Test NDCG@5 ($n=315$) across noise tiers (error bars denote 3-seed std for AnchorPatch $u=3.75\text {k}$). (b) Severe accuracy versus full-corpus Severe indexing latency on the same 8\,GB GPU: AnchorPatch beats two-stage F-Z in both accuracy ($+5.15$\,pp) and speed (0.57 vs.\ 5.95\,s/image, 10.4$\times $ faster)}{figure.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.4}Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}{14}{subsection.5.4}\protected@file@percent }
+\newlabel{sec:domains_qual}{{5.4}{14}{Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}{subsection.5.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Controlled ablation of the $2\times 2$ learning-rate $\times $ query-anchor matrix, unified-LR ($\eta =1.5\times 10^{-5}$) loss and 5-epoch convergence variants, and large-scale unlabeled regimes on the unified 8\,GB RTX~4060 GPU ($n=315$ VI, $n=105$ EN control). $p_{\text  {P3}}$ is two-sided paired bootstrap $p$ vs.\ zero-shot P3 on Severe VI NDCG@5. $^{\star }$Diagnostic scaling runs using the earlier $\eta =2\times 10^{-5}$ schedule, natural-scene OpenViVQA, and Dev oversampling ratio $r=0.25$ over 2 epochs. Bottom rows report individual seeds $\{42,102,202\}$ and mean$\pm $std for balanced in-domain scaling (1 epoch, $R_{\text  {dev}}=2$, unified $\eta =1.5\times 10^{-5}$).}}{15}{table.5}\protected@file@percent }
+\newlabel{tab:ablation_scaling}{{5}{15}{Controlled ablation of the $2\times 2$ learning-rate $\times $ query-anchor matrix, unified-LR ($\eta =1.5\times 10^{-5}$) loss and 5-epoch convergence variants, and large-scale unlabeled regimes on the unified 8\,GB RTX~4060 GPU ($n=315$ VI, $n=105$ EN control). $p_{\text {P3}}$ is two-sided paired bootstrap $p$ vs.\ zero-shot P3 on Severe VI NDCG@5. $^{\star }$Diagnostic scaling runs using the earlier $\eta =2\times 10^{-5}$ schedule, natural-scene OpenViVQA, and Dev oversampling ratio $r=0.25$ over 2 epochs. Bottom rows report individual seeds $\{42,102,202\}$ and mean$\pm $std for balanced in-domain scaling (1 epoch, $R_{\text {dev}}=2$, unified $\eta =1.5\times 10^{-5}$)}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.5}End-to-End QA Transfer and the Retriever-Generator Bottleneck}{15}{subsection.5.5}\protected@file@percent }
+\newlabel{sec:qa_results}{{5.5}{15}{End-to-End QA Transfer and the Retriever-Generator Bottleneck}{subsection.5.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces (a) Controlled $2\times 2$ LR $\times $ Anchor ablation ($+62.8$\,pp collapse rescue at $\eta =10^{-4}$) and unified-LR ($\eta =1.5\times 10^{-5}$) loss comparison on Severe VI Test NDCG@5. (b) Unlabeled scaling regimes from 0 to 5,000 documents: balanced in-domain visual consistency scales steadily to 79.55\%$\pm $0.46\% Severe, whereas mixed-domain Dev oversampling ($r=0.25$ + OpenViVQA) degrades retrieval.}}{16}{figure.4}\protected@file@percent }
+\newlabel{fig:drift_scaling}{{4}{16}{(a) Controlled $2\times 2$ LR $\times $ Anchor ablation ($+62.8$\,pp collapse rescue at $\eta =10^{-4}$) and unified-LR ($\eta =1.5\times 10^{-5}$) loss comparison on Severe VI Test NDCG@5. (b) Unlabeled scaling regimes from 0 to 5,000 documents: balanced in-domain visual consistency scales steadily to 79.55\%$\pm $0.46\% Severe, whereas mixed-domain Dev oversampling ($r=0.25$ + OpenViVQA) degrades retrieval}{figure.4}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {6}{\ignorespaces Per-domain held-out Test \texttt  {NDCG@5} (\%) at Clean vs.\ Severe noise under the unified 8\,GB RTX~4060 environment ($n=105$ per dataset; Orig.\ VI = ViInfographicVQA + ViTextVQA, $n=210$). All QLoRA runs share $\eta =1.5\times 10^{-5}$. The final two rows report 3-seed mean and standard deviation ($\{42,102,202\}$).}}{16}{table.6}\protected@file@percent }
+\newlabel{tab:domain_crosslingual}{{6}{16}{Per-domain held-out Test \texttt {NDCG@5} (\%) at Clean vs.\ Severe noise under the unified 8\,GB RTX~4060 environment ($n=105$ per dataset; Orig.\ VI = ViInfographicVQA + ViTextVQA, $n=210$). All QLoRA runs share $\eta =1.5\times 10^{-5}$. The final two rows report 3-seed mean and standard deviation ($\{42,102,202\}$)}{table.6}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Five-epoch convergence verification at unified $\eta =1.5\times 10^{-5}$. (a) Smoothed per-step training loss reaches a flat plateau by Epochs 4--5 for both \texttt  {sup\_only} (84 steps) and \texttt  {cons\_only} ($u=1\text  {k}$, 709 steps). (b) Dev Severe NDCG@5 peaks at Epoch~4 before plateauing at Epoch~5, whereas \texttt  {cons\_only} held-out Test drops $-2.84$\,pp from Epoch~2 to Epoch~4, confirming the need to cap Dev exposure at $R_{\text  {dev}}=2$.}}{17}{figure.5}\protected@file@percent }
+\newlabel{fig:convergence}{{5}{17}{Five-epoch convergence verification at unified $\eta =1.5\times 10^{-5}$. (a) Smoothed per-step training loss reaches a flat plateau by Epochs 4--5 for both \texttt {sup\_only} (84 steps) and \texttt {cons\_only} ($u=1\text {k}$, 709 steps). (b) Dev Severe NDCG@5 peaks at Epoch~4 before plateauing at Epoch~5, whereas \texttt {cons\_only} held-out Test drops $-2.84$\,pp from Epoch~2 to Epoch~4, confirming the need to cap Dev exposure at $R_{\text {dev}}=2$}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces (a) Unified 8\,GB per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$; error bars denote 3-seed std for AnchorPatch $u=3.75\text  {k}$). (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN).}}{17}{figure.6}\protected@file@percent }
+\newlabel{fig:domain_en}{{6}{17}{(a) Unified 8\,GB per-domain Severe Test NDCG@5 ($n=105$ per dataset; Orig.\ VI $n=210$; error bars denote 3-seed std for AnchorPatch $u=3.75\text {k}$). (b) Clean-to-Severe relative change (\%) on domain-matched infographics (ViInfographicVQA vs.\ ViDoRe InfoVQA-EN)}{figure.6}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Discussion, Practical Guidelines, and Threats to Validity}{17}{section.6}\protected@file@percent }
+\newlabel{sec:discussion}{{6}{17}{Discussion, Practical Guidelines, and Threats to Validity}{section.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}Practical Guidelines for Deploying Vietnamese Visual RAG on Consumer GPUs}{17}{subsection.6.1}\protected@file@percent }
 \citation{vu2021mcocr}
-\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Threats to Validity and Limitations}{17}{subsection.6.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Internal Validity.}{17}{section*.5}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{External Validity.}{17}{section*.6}\protected@file@percent }
-\@writefile{toc}{\contentsline {paragraph}{Construct Validity.}{17}{section*.7}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusion}{17}{section.7}\protected@file@percent }
-\newlabel{sec:conclusion}{{7}{17}{Conclusion}{section.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Severe ViTextVQA qualitative cases. (a) Neon glare and $0.40\times $ blur push PaddleOCR to $\text  {DER}=1.00$ (\texttt  {vitextvqa\_021}). (b--c) Severe scene-text queries (\texttt  {vitextvqa\_111}, \texttt  {vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet consistently recovered at Rank~1 across all three AnchorPatch seeds.}}{18}{figure.7}\protected@file@percent }
+\newlabel{fig:qualitative}{{7}{18}{Severe ViTextVQA qualitative cases. (a) Neon glare and $0.40\times $ blur push PaddleOCR to $\text {DER}=1.00$ (\texttt {vitextvqa\_021}). (b--c) Severe scene-text queries (\texttt {vitextvqa\_111}, \texttt {vitextvqa\_092}) missed outside Top-20 by zero-shot P3 yet consistently recovered at Rank~1 across all three AnchorPatch seeds}{figure.7}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.2}Threats to Validity and Limitations}{18}{subsection.6.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Internal Validity.}{18}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{External Validity.}{18}{section*.7}\protected@file@percent }
 \bibstyle{splncs04}
 \bibdata{references}
 \bibcite{bai2025qwen25vl}{1}
 \bibcite{biten2019stvqa}{2}
 \bibcite{chen2024bgem3}{3}
+\@writefile{toc}{\contentsline {paragraph}{Construct Validity.}{19}{section*.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Conclusion}{19}{section.7}\protected@file@percent }
+\newlabel{sec:conclusion}{{7}{19}{Conclusion}{section.7}{}}
+\@writefile{toc}{\contentsline {subsubsection}{Acknowledgments.}{19}{section*.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{Disclosure of Interests.}{19}{section*.10}\protected@file@percent }
 \bibcite{cormack2009rrf}{4}
 \bibcite{dettmers2023qlora}{5}
 \bibcite{doan2024vintern}{6}
@@ -157,8 +162,6 @@
 \bibcite{efron1993bootstrap}{8}
 \bibcite{faysse2025colpali}{9}
 \bibcite{fox1994combsum}{10}
-\@writefile{toc}{\contentsline {subsubsection}{Acknowledgments.}{18}{section*.8}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsubsection}{Disclosure of Interests.}{18}{section*.9}\protected@file@percent }
 \bibcite{holm1979simple}{11}
 \bibcite{hu2022lora}{12}
 \bibcite{khattab2020colbert}{13}
@@ -178,4 +181,4 @@
 \bibcite{vu2021mcocr}{27}
 \bibcite{yu2025visrag}{28}
 \bibcite{zhang2025ohrbench}{29}
-\gdef \@abspage@last{20}
+\gdef \@abspage@last{21}

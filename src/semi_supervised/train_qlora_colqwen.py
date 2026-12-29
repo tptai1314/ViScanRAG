@@ -43,6 +43,7 @@ import torch.nn.functional as F
 from tqdm import tqdm
 
 from src.data.degrade import degrade_mild, degrade_severe, deterministic_seed
+from src.eval.retrieval_metrics import ndcg_at_k, recall_at_k
 from src.pipelines.common import load_config, load_corpus, load_qa, resolve_image_path
 from src.semi_supervised.extract_teacher_and_pseudo import resize_pil_max_side
 
@@ -380,6 +381,167 @@ def _load_labeled_dev_items(
     return items, dev_bank, hard_negs
 
 
+def _evaluate_vi_dev_snapshot(
+    model: Any,
+    processor: Any,
+    cfg: dict[str, Any],
+    teacher_q_by_key: dict[str, torch.Tensor],
+    levels: list[str],
+    max_side: int = 768,
+) -> dict[str, float]:
+    """Compute held-out VI Dev retrieval metrics (zero Test leakage) and query-subspace cosine diagnostics."""
+    was_training = model.training
+    model.eval()
+    pages_dir = Path(cfg["paths"]["pages_dir"])
+    corpus_rows = load_corpus(Path(cfg["paths"]["corpus_file"]))
+    qa_rows = load_qa(Path(cfg["paths"]["qa_file"]))
+
+    vi_dev_qa = [
+        q for q in qa_rows
+        if q.get("split") == "dev" and str(q.get("language", "")).lower() == "vi"
+    ]
+    vi_datasets = sorted({str(q["source_dataset"]) for q in vi_dev_qa})
+    vi_corpus = [r for r in corpus_rows if str(r["source_dataset"]) in vi_datasets]
+
+    # Encode all VI Dev queries once and measure query subspace drift vs frozen Teacher
+    q_embs_by_qid: dict[str, torch.Tensor] = {}
+    q_mean_vecs: list[torch.Tensor] = []
+    q_cos_vals: list[float] = []
+    with torch.no_grad():
+        for start in range(0, len(vi_dev_qa), 8):
+            batch = vi_dev_qa[start : start + 8]
+            q_in = processor.process_queries([q["question"] for q in batch]).to(model.device)
+            q_out = model(**q_in)
+            attn_mask = q_in.get("attention_mask")
+            for j, (q, vec) in enumerate(zip(batch, q_out)):
+                if attn_mask is not None:
+                    vec = vec[attn_mask[j].bool()]
+                v = F.normalize(vec.float(), p=2, dim=-1).to(dtype=torch.float16, device="cpu")
+                q_embs_by_qid[q["qid"]] = v
+                q_mean_vecs.append(F.normalize(v.float().mean(dim=0), p=2, dim=-1))
+                tk = f"dev:{q['qid']}"
+                if tk in teacher_q_by_key:
+                    tv = teacher_q_by_key[tk].float()
+                    if tv.shape[0] == v.shape[0]:
+                        q_cos_vals.append(float(F.cosine_similarity(v.float(), tv, dim=-1).mean().item()))
+            del q_in, q_out
+
+    q_mat = torch.stack(q_mean_vecs, dim=0) if q_mean_vecs else None
+    pairwise_cos = 0.0
+    if q_mat is not None and q_mat.shape[0] > 1:
+        sim_qq = torch.matmul(q_mat, q_mat.T)
+        n_q = sim_qq.shape[0]
+        pairwise_cos = float((sim_qq.sum() - sim_qq.diag().sum()).item() / (n_q * (n_q - 1)))
+
+    metrics: dict[str, float] = {
+        "q_cos_to_teacher": round(sum(q_cos_vals) / max(1, len(q_cos_vals)), 5) if q_cos_vals else 0.0,
+        "q_pairwise_cos": round(pairwise_cos, 5),
+    }
+
+    for level in levels:
+        doc_embs: dict[str, torch.Tensor] = {}
+        sorted_corpus = sorted(
+            vi_corpus,
+            key=lambda r: int(r.get("width") or 0) * int(r.get("height") or 0),
+        )
+
+        def _enc_one_dev(row: dict[str, Any]) -> torch.Tensor:
+            img_path = resolve_image_path(row, pages_dir, level)
+            with Image.open(img_path) as im:
+                pil_im = im.convert("RGB")
+            d_in = processor.process_images([pil_im]).to(model.device)
+            with torch.inference_mode():
+                d_out = model(**d_in)[0]
+            attn = d_in.get("attention_mask")
+            if attn is not None:
+                d_out = d_out[attn[0].bool()]
+            res = F.normalize(d_out.float(), p=2, dim=-1).to(dtype=torch.float16, device="cpu")
+            del d_in, d_out
+            return res
+
+        dev_batches: list[list[dict[str, Any]]] = []
+        cur_dev: list[dict[str, Any]] = []
+        for row in sorted_corpus:
+            area = int(row.get("width") or 0) * int(row.get("height") or 0)
+            if area > 900_000:
+                if cur_dev:
+                    dev_batches.append(cur_dev)
+                    cur_dev = []
+                dev_batches.append([row])
+            else:
+                cur_dev.append(row)
+                if len(cur_dev) >= 2:
+                    dev_batches.append(cur_dev)
+                    cur_dev = []
+        if cur_dev:
+            dev_batches.append(cur_dev)
+
+        for b_idx, batch_rows in enumerate(tqdm(dev_batches, desc=f"Dev eval [{level}]", leave=False)):
+            if len(batch_rows) == 1:
+                doc_embs[batch_rows[0]["image_id"]] = _enc_one_dev(batch_rows[0])
+            else:
+                pils = []
+                for row in batch_rows:
+                    img_path = resolve_image_path(row, pages_dir, level)
+                    with Image.open(img_path) as im:
+                        pils.append(im.convert("RGB"))
+                try:
+                    d_in = processor.process_images(pils).to(model.device)
+                    with torch.inference_mode():
+                        d_out = model(**d_in)
+                    attn_mask = d_in.get("attention_mask")
+                    for j, (row, vec) in enumerate(zip(batch_rows, d_out)):
+                        if attn_mask is not None:
+                            vec = vec[attn_mask[j].bool()]
+                        doc_embs[row["image_id"]] = F.normalize(vec.float(), p=2, dim=-1).to(dtype=torch.float16, device="cpu")
+                    del d_in, d_out
+                except RuntimeError as exc:
+                    if "out of memory" in str(exc).lower() and torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                        for row in batch_rows:
+                            doc_embs[row["image_id"]] = _enc_one_dev(row)
+                    else:
+                        raise
+            if torch.cuda.is_available() and ((b_idx + 1) % 24 == 0):
+                torch.cuda.empty_cache()
+
+        # Within-dataset scoring on GPU/CPU
+        by_ds_ids: dict[str, list[str]] = {}
+        for row in vi_corpus:
+            by_ds_ids.setdefault(str(row["source_dataset"]), []).append(row["image_id"])
+
+        r1_list: list[float] = []
+        n5_list: list[float] = []
+        dev_device = model.device
+        with torch.no_grad():
+            for ds_name in vi_datasets:
+                cand_ids = by_ds_ids.get(ds_name, [])
+                cand_tensors = [doc_embs[iid].to(dev_device, dtype=torch.float16) for iid in cand_ids]
+                ds_qs = [q for q in vi_dev_qa if str(q["source_dataset"]) == ds_name]
+                for q in ds_qs:
+                    qv = q_embs_by_qid[q["qid"]].to(dev_device, dtype=torch.float16)
+                    scores = []
+                    for iid, dv in zip(cand_ids, cand_tensors):
+                        sc = float(torch.matmul(qv, dv.T).max(dim=1).values.sum().item())
+                        scores.append((sc, iid))
+                    scores.sort(key=lambda x: x[0], reverse=True)
+                    ranked = [iid for _, iid in scores[:20]]
+                    gold = set(q["evidence_images"])
+                    r1_list.append(recall_at_k(ranked, gold, 1))
+                    n5_list.append(ndcg_at_k(ranked, gold, 5))
+                del cand_tensors
+
+        metrics[f"dev_{level}_r1"] = round(sum(r1_list) / max(1, len(r1_list)), 5)
+        metrics[f"dev_{level}_ndcg5"] = round(sum(n5_list) / max(1, len(n5_list)), 5)
+        del doc_embs
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    if was_training:
+        model.train()
+    return metrics
+
+
 def _build_or_load_teacher_query_cache(
     model: Any,
     processor: Any,
@@ -540,13 +702,44 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
             rng.setstate(rstate["rng_state"])
 
     save_every = int(getattr(args, "save_every_steps", 0))
+    step_log_path = out_dir / "step_losses.jsonl"
+    if not getattr(args, "resume", False) and step_log_path.exists():
+        step_log_path.unlink()
+    best_dev_ndcg5 = -1.0
+    best_dev_epoch = 0
+    for h in history:
+        for lv in getattr(args, "eval_dev_levels", ["severe"]):
+            val = h.get(f"dev_{lv}_ndcg5")
+            if lv == "severe" and val is not None and float(val) > best_dev_ndcg5:
+                best_dev_ndcg5 = float(val)
+                best_dev_epoch = int(h.get("epoch", 0))
+
     t0 = time.perf_counter()
+
+    # Optional Epoch 0 baseline Dev probe (cached once across all runs!)
+    if getattr(args, "eval_dev_every_epoch", False) and start_epoch == 1 and start_idx == 0 and not any(h.get("epoch") == 0 for h in history):
+        eval_lvls = list(getattr(args, "eval_dev_levels", ["severe"]))
+        ep0_cache_file = semi_cache_dir / f"dev_epoch0_{'_'.join(eval_lvls)}.json"
+        if ep0_cache_file.exists():
+            dev_m0 = json.loads(ep0_cache_file.read_text(encoding="utf-8"))
+            print(f"[EPOCH 0] Loaded cached zero-shot Dev snapshot from {ep0_cache_file}")
+        else:
+            dev_m0 = _evaluate_vi_dev_snapshot(
+                model, processor, cfg, teacher_q_by_key,
+                levels=eval_lvls,
+                max_side=768,
+            )
+            ep0_cache_file.write_text(json.dumps(dev_m0, indent=2), encoding="utf-8")
+        ep0_summary = {"epoch": 0, "opt_step": 0, "elapsed_min": round((time.perf_counter() - t0) / 60.0, 2), **dev_m0}
+        history.append(ep0_summary)
+        print(f"[EPOCH 0] {json.dumps(ep0_summary)}")
 
     for epoch in range(start_epoch, args.epochs + 1):
         ep_rng = random.Random(args.seed + epoch * 10007)
         ep_schedule = list(schedule)
         ep_rng.shuffle(ep_schedule)
         ep_losses: dict[str, list[float]] = {"total": [], "sup": [], "cons": [], "pseudo": []}
+        win_losses: dict[str, list[float]] = {"total": [], "sup": [], "cons": [], "pseudo": []}
 
         cur_start = start_idx if epoch == start_epoch else 0
         last_saved_idx = cur_start
@@ -623,12 +816,16 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
             if loss_val is not None and loss_val.requires_grad:
                 (loss_val / float(args.grad_accum)).backward()
                 ep_losses["total"].append(float(loss_val.item()))
+                win_losses["total"].append(float(loss_val.item()))
                 if log_sup is not None:
                     ep_losses["sup"].append(log_sup)
+                    win_losses["sup"].append(log_sup)
                 if log_cons is not None:
                     ep_losses["cons"].append(log_cons)
+                    win_losses["cons"].append(log_cons)
                 if log_pseudo is not None:
                     ep_losses["pseudo"].append(log_pseudo)
+                    win_losses["pseudo"].append(log_pseudo)
 
             micro_step += 1
             if micro_step % args.grad_accum == 0:
@@ -639,6 +836,21 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
                 scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
                 opt_step += 1
+                if torch.cuda.is_available() and (opt_step % 16 == 0):
+                    torch.cuda.empty_cache()
+                step_rec = {
+                    "epoch": epoch,
+                    "opt_step": opt_step,
+                    "lr": round(float(scheduler.get_last_lr()[0]), 8),
+                    "loss_total": round(sum(win_losses["total"]) / max(1, len(win_losses["total"])), 5) if win_losses["total"] else None,
+                    "loss_sup": round(sum(win_losses["sup"]) / max(1, len(win_losses["sup"])), 5) if win_losses["sup"] else None,
+                    "loss_cons": round(sum(win_losses["cons"]) / max(1, len(win_losses["cons"])), 5) if win_losses["cons"] else None,
+                    "loss_pseudo": round(sum(win_losses["pseudo"]) / max(1, len(win_losses["pseudo"])), 5) if win_losses["pseudo"] else None,
+                }
+                with step_log_path.open("a", encoding="utf-8") as sf:
+                    sf.write(json.dumps(step_rec) + "\n")
+                for k_w in win_losses:
+                    win_losses[k_w].clear()
                 pbar.set_postfix(
                     step=opt_step,
                     loss=f"{ep_losses['total'][-1]:.4f}" if ep_losses["total"] else "0",
@@ -676,6 +888,26 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
             "peak_vram_mb": peak_vram_mb,
             "elapsed_min": round((elapsed_offset_sec + (time.perf_counter() - t0)) / 60.0, 2),
         }
+        if getattr(args, "eval_dev_every_epoch", False):
+            dev_m = _evaluate_vi_dev_snapshot(
+                model, processor, cfg, teacher_q_by_key,
+                levels=list(getattr(args, "eval_dev_levels", ["severe"])),
+                max_side=768,
+            )
+            ep_summary.update(dev_m)
+            ep_summary["elapsed_min"] = round((elapsed_offset_sec + (time.perf_counter() - t0)) / 60.0, 2)
+            primary_dev = dev_m.get("dev_severe_ndcg5", dev_m.get("dev_clean_ndcg5", -1.0))
+            if getattr(args, "save_best_dev", False) and primary_dev > best_dev_ndcg5:
+                best_dev_ndcg5 = primary_dev
+                best_dev_epoch = epoch
+                best_dir = out_dir / "best_dev"
+                best_dir.mkdir(parents=True, exist_ok=True)
+                model.save_pretrained(str(best_dir))
+                print(f"[BEST-DEV] Updated best_dev adapter at epoch {epoch} (dev_ndcg5={best_dev_ndcg5:.5f}) -> {best_dir}")
+        if getattr(args, "save_epoch_ckpts", False):
+            ep_dir = out_dir / f"epoch_{epoch}"
+            ep_dir.mkdir(parents=True, exist_ok=True)
+            model.save_pretrained(str(ep_dir))
         history.append(ep_summary)
         print(f"[EPOCH {epoch}] {json.dumps(ep_summary)}")
 
@@ -730,6 +962,8 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         "lr": args.lr,
         "grad_accum": args.grad_accum,
         "seed": args.seed,
+        "best_dev_epoch": best_dev_epoch,
+        "best_dev_ndcg5": round(best_dev_ndcg5, 5) if best_dev_ndcg5 >= 0 else None,
         "history": history,
     }
     (out_dir / "train_summary.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
@@ -801,6 +1035,27 @@ def main() -> None:
         "--resume",
         action="store_true",
         help="Resume mid-run from out_dir/resume_ckpt.pt if present.",
+    )
+    parser.add_argument(
+        "--eval-dev-every-epoch",
+        action="store_true",
+        help="Evaluate held-out VI Dev NDCG@5 and query cosine drift at Epoch 0 and after every epoch.",
+    )
+    parser.add_argument(
+        "--eval-dev-levels",
+        nargs="+",
+        default=["severe"],
+        help="Degradation levels to evaluate during per-epoch Dev convergence checks (default: severe).",
+    )
+    parser.add_argument(
+        "--save-epoch-ckpts",
+        action="store_true",
+        help="Save LoRA adapter snapshot after every epoch under out_dir/epoch_<E>.",
+    )
+    parser.add_argument(
+        "--save-best-dev",
+        action="store_true",
+        help="Maintain best-Dev LoRA adapter snapshot under out_dir/best_dev.",
     )
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()

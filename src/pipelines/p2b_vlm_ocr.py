@@ -165,18 +165,23 @@ def transcribe_images_batch(
             model.device
         )
         in_len = inputs["input_ids"].shape[1]
-        with torch.no_grad():
+        with torch.inference_mode():
             gen_ids = model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False)
         trimmed = gen_ids[:, in_len:]
         outs = [t.strip() for t in processor.batch_decode(trimmed, skip_special_tokens=True)]
         del inputs, gen_ids
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
         return outs
     except RuntimeError as exc:
         if "out of memory" in str(exc).lower() and torch.cuda.is_available():
-            print(f"[WARN] OOM on batch of {len(img_paths)}; falling back to batch_size=1.")
             torch.cuda.empty_cache()
+            if len(img_paths) > 2:
+                mid = len(img_paths) // 2
+                print(f"[WARN] OOM on batch of {len(img_paths)}; splitting into {mid}+{len(img_paths)-mid}.")
+                return (
+                    transcribe_images_batch(model, processor, img_paths[:mid], max_new_tokens=max_new_tokens, max_side=max_side)
+                    + transcribe_images_batch(model, processor, img_paths[mid:], max_new_tokens=max_new_tokens, max_side=max_side)
+                )
+            print(f"[WARN] OOM on batch of {len(img_paths)}; falling back to batch_size=1.")
             return [
                 transcribe_image(model, processor, p, max_new_tokens=max_new_tokens, max_side=max_side)
                 for p in img_paths
@@ -221,8 +226,21 @@ def run_vlm_ocr_for_level(
         model, processor = state["model"], state["processor"]
 
         bs = max(1, int(ocr_batch_size))
-        for start in tqdm(range(0, len(pending_rows), bs), desc=f"P2b VLM-OCR [{level}]"):
-            batch_rows = pending_rows[start : start + bs]
+        pending_rows.sort(key=lambda r: int(r.get("width") or 0) * int(r.get("height") or 0))
+        # Adaptive batching: full bs (e.g. 8) for <=900k-pixel pages; cap at 4 for giant tall infographics
+        row_batches: list[list[dict[str, Any]]] = []
+        cur_b: list[dict[str, Any]] = []
+        for r in pending_rows:
+            area = int(r.get("width") or 0) * int(r.get("height") or 0)
+            lim = min(bs, 4) if area > 900_000 else bs
+            cur_b.append(r)
+            if len(cur_b) >= lim:
+                row_batches.append(cur_b)
+                cur_b = []
+        if cur_b:
+            row_batches.append(cur_b)
+
+        for b_num, batch_rows in enumerate(tqdm(row_batches, desc=f"P2b VLM-OCR [{level}]")):
             img_paths = [resolve_image_path(r, pages_dir, level) for r in batch_rows]
             t0 = time.perf_counter()
             try:

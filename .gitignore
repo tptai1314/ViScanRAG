@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv_paddle/
 venv/
 .ipynb_checkpoints/
 

@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{Main held-out Vietnamese Test retrieval (\texttt{R@1}, \texttt{NDCG@5}, \%, $n=315$) and indexing throughput across OCR-first, training-free fusion, and QLoRA-adapted visual retrievers. $^{\dagger}$Evaluated on 12\,GB RTX~5070~Ti (F-Z/RRF costs sum P2b+P3). $^{\ddagger}$Evaluated under the unified 8\,GB RTX~4060 environment. The final row reports mean$\pm$std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf{bold}.}
+\caption{Main held-out Vietnamese Test retrieval (\texttt{R@1}, \texttt{NDCG@5}, \%, $n=315$) and full-corpus Severe indexing throughput (s/image) evaluated entirely under the single unified 8\,GB RTX~4060 environment. Fusion latencies sum both branches (P2b+P3). All QLoRA variants share the identical learning rate ($\eta = 1.5\times 10^{-5}$). The final row reports mean$\pm$std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf{bold}.}
 \label{tab:main_benchmark}
 \scriptsize
 \setlength{\tabcolsep}{1.9pt}
@@ -8,22 +8,22 @@
 \toprule
 & \multicolumn{2}{c}{\textbf{Clean (1.00$\times$)}} & \multicolumn{2}{c}{\textbf{Mild (0.675$\times$)}} & \multicolumn{2}{c}{\textbf{Severe (0.40$\times$)}} & \textbf{Index} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
-System / Pipeline & R@1 & NDCG@5 & R@1 & NDCG@5 & R@1 & NDCG@5 & (s/img) \\
+System / Pipeline (Unified 8\,GB GPU) & R@1 & NDCG@5 & R@1 & NDCG@5 & R@1 & NDCG@5 & (s/img) \\
 \midrule
-P1: PaddleOCR + BGE-M3$^{\dagger}$ & 31.43 & 43.91 & 27.94 & 40.57 & 26.67 & 33.13 & 4.24 \\
-P2a: Docling/RapidOCR + BGE-M3$^{\dagger}$ & 23.81 & 31.70 & 21.90 & 27.00 & 22.22 & 26.90 & 1.75 \\
-P2b: Qwen2.5-VL OCR + BGE-M3$^{\dagger}$ & 63.49 & 71.70 & 60.00 & 68.52 & 54.92 & 63.49 & 2.62 \\
+P1: PaddleOCR v3 (GPU) + BGE-M3 & 31.43 & 43.91 & 28.57 & 40.76 & 26.98 & 32.51 & 0.64 \\
+P2b: Qwen2.5-VL OCR + BGE-M3 & 63.17 & 72.42 & 59.68 & 67.96 & 55.56 & 63.45 & 5.38 \\
 \midrule
-P3: ColQwen2.5 Zero-Shot$^{\dagger}$ & 68.57 & 76.34 & 69.21 & 77.54 & 61.59 & 70.15 & \textbf{0.38} \\
-F-MM: CombSUM Min-Max (P2b+P3)$^{\dagger}$ & 70.79 & 78.87 & 70.79 & 78.79 & 66.03 & 73.99 & 3.00 \\
-F-Z: CombSUM Z-Score (P2b+P3)$^{\dagger}$ & 71.11 & 78.91 & 72.06 & 79.15 & 66.35 & 74.10 & 3.00 \\
-RRF-Fixed / RRF-Oracle (P2b+P3)$^{\dagger}$ & 69.84 & 77.58 & 67.62 & 77.26 & 61.90 & 71.68 & 3.00 \\
-RRF-Adaptive (P2b+P3)$^{\dagger}$ & 67.62 & 76.31 & 66.67 & 75.71 & 60.95 & 70.05 & 3.00 \\
+P3: ColQwen2.5 Zero-Shot & 68.25 & 75.82 & 70.16 & 78.35 & 62.54 & 70.11 & \textbf{0.57} \\
+F-MM: CombSUM Min-Max (P2b+P3) & 69.84 & 78.23 & 70.16 & 78.85 & 64.44 & 73.46 & 5.95 \\
+F-Z: CombSUM Z-Score (P2b+P3) & 71.75 & 79.28 & 71.75 & 79.55 & 66.03 & 74.40 & 5.95 \\
+RRF-Fixed (P2b+P3) & 68.89 & 77.27 & 69.21 & 77.76 & 60.63 & 70.45 & 5.95 \\
+RRF-Oracle (P2b+P3) & 68.89 & 77.27 & 69.21 & 77.76 & 57.78 & 68.82 & 5.95 \\
+RRF-Adaptive (P2b+P3) & 68.89 & 77.11 & 67.62 & 76.19 & 58.10 & 68.91 & 5.95 \\
 \midrule
-P3: ColQwen2.5 Zero-Shot$^{\ddagger}$ & 68.25 & 75.82 & 70.16 & 78.35 & 62.54 & 70.11 & 0.57 \\
-\texttt{sup\_only} (QLoRA Dev-Only)$^{\ddagger}$ & 74.29 & 80.57 & 73.33 & 81.10 & 67.30 & 75.05 & 0.57 \\
-AnchorPatch (\texttt{cons\_only}, $u{=}1\text{k}$)$^{\ddagger}$ & 74.92 & 81.49 & 74.60 & 80.94 & 71.43 & 77.85 & 0.57 \\
-\textbf{AnchorPatch} ($u{=}3.75\text{k}$, 3 seeds)$^{\ddagger}$ & \textbf{77.46}{\tiny$\pm$1.46} & \textbf{83.81}{\tiny$\pm$0.65} & \textbf{77.36}{\tiny$\pm$0.66} & \textbf{83.01}{\tiny$\pm$0.61} & \textbf{74.08}{\tiny$\pm$0.18} & \textbf{79.55}{\tiny$\pm$0.46} & 0.57 \\
+\texttt{sup\_only} (QLoRA Dev-Only, 2 ep) & 75.87 & 81.22 & 73.65 & 80.78 & 66.03 & 74.70 & \textbf{0.57} \\
+\texttt{sup\_only} (5-ep Best Dev @ ep4) & 75.87 & 82.40 & 72.70 & 79.85 & 68.57 & 76.47 & \textbf{0.57} \\
+AnchorPatch (\texttt{cons\_only}, $u{=}1\text{k}$, 2 ep) & 75.24 & 82.31 & 75.87 & 81.90 & 71.43 & 77.76 & \textbf{0.57} \\
+\textbf{AnchorPatch} ($u{=}3.75\text{k}$, 3 seeds) & \textbf{77.46}{\tiny$\pm$1.46} & \textbf{83.81}{\tiny$\pm$0.65} & \textbf{77.36}{\tiny$\pm$0.66} & \textbf{83.01}{\tiny$\pm$0.61} & \textbf{74.08}{\tiny$\pm$0.18} & \textbf{79.55}{\tiny$\pm$0.46} & \textbf{0.57} \\
 \bottomrule
 \end{tabular}
 \end{table}

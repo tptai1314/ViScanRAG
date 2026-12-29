@@ -24,9 +24,10 @@
 \definecolor{textMain}{HTML}{16202C}
 \definecolor{textSub}{HTML}{334155}
 
-% Larger, high-legibility print typography (designed at ~14 cm -> 0.87x in LNNS)
-\newcommand{\boxtitle}[1]{\textbf{\fontsize{10.4}{11.4}\selectfont #1}}
-\newcommand{\boxsub}[1]{{\fontsize{8.8}{9.8}\selectfont\color{textSub} #1}}
+% Crisp, large print typography (~15.5 cm natural width -> ~0.79x in LNNS)
+\newcommand{\boxtitle}[1]{\textbf{\fontsize{10.2}{11.2}\selectfont #1}}
+\newcommand{\boxsub}[1]{{\fontsize{8.6}{9.6}\selectfont\color{textSub} #1}}
+\newcommand{\boxeq}[1]{{\fontsize{8.3}{9.5}\selectfont\color{textMain} #1}}
 
 \newsavebox{\iconDoc}
 \newsavebox{\iconImg}
@@ -96,87 +97,89 @@
   dataarrow/.style={->, draw=steelEdge, line width=1.15pt},
   degarrow/.style={->, draw=peachEdge, line width=1.15pt, dashed, dash pattern=on 3.8pt off 2.3pt},
   consarrow/.style={->, draw=sageEdge, line width=0.9pt, double=white, double distance=1.45pt},
-  arrlbl/.style={font=\fontsize{8.6}{9.6}\selectfont\rmfamily, text=textSub, fill=white, inner sep=1.8pt},
-  zonetitle/.style={fill=white, inner xsep=4.5pt, inner ysep=1.5pt, font=\fontsize{9.4}{10.4}\selectfont\rmfamily\bfseries, text=textSub},
+  arrlbl/.style={font=\fontsize{8.5}{9.5}\selectfont\rmfamily, text=textSub, fill=white, inner sep=1.8pt},
+  zonetitle/.style={fill=white, inner xsep=4.5pt, inner ysep=1.5pt, font=\fontsize{9.3}{10.3}\selectfont\rmfamily\bfseries, text=textSub},
 ]
 
 % ============================================================================
-% ZONE 1 (LEFT COLUMN, x = 0.0, width = 3.90 cm -> x in [-1.95, 1.95])
+% ZONE 1 (LEFT COLUMN, x = 0.0, width = 3.95 cm): Data & View Pipeline
 % ============================================================================
-\node[bluebox, minimum width=3.90cm, minimum height=1.40cm] (pool) at (0.0, 4.55) {%
-  \usebox{\iconDoc}\hspace{3pt}\boxtitle{Clean Corpus}\\[2.5pt]
-  \boxsub{3,750 VI $\mathcal{D}_U$ + 135 Dev}
+\node[bluebox, minimum width=3.95cm, minimum height=1.45cm] (pool) at (0.0, 4.75) {%
+  \usebox{\iconDoc}\hspace{3pt}\boxtitle{Clean Document Pool}\\[2.5pt]
+  \boxsub{Unlabeled $\mathcal{D}_U$ \& Labeled $\mathcal{D}_L$}
 };
 
-\node[graybox, minimum width=3.90cm, minimum height=1.34cm] (sched) at (0.0, 2.08) {%
-  \boxtitle{Balanced Sampler}\\[2.5pt]
-  \boxsub{dHash filter $\cdot$ $R_{\text{dev}}{=}2$}
+\node[graybox, minimum width=3.95cm, minimum height=1.56cm] (sched) at (0.0, 2.15) {%
+  \boxtitle{Anti-Leakage \& Scheduler}\\[2.5pt]
+  \boxsub{Perceptual dHash ($\mathrm{Ham} > \delta$)}\\[1pt]
+  \boxeq{$\mathcal{S} = (R_{\text{dev}}{\times}\mathcal{D}_L) \cup \mathcal{D}_U$}
 };
 
-\node[hatchbox, minimum width=3.90cm, minimum height=1.40cm] (views) at (0.0, -0.42) {%
-  \usebox{\iconImg}\hspace{3pt}\boxtitle{RAM View Synth.}\\[2.5pt]
-  \boxsub{Clean $\cdot$ Mild $\cdot$ Severe}
+\node[hatchbox, minimum width=3.95cm, minimum height=1.45cm] (views) at (0.0, -0.45) {%
+  \usebox{\iconImg}\hspace{3pt}\boxtitle{On-the-Fly View Synth.}\\[2.5pt]
+  \boxeq{$I_{\text{view}} \sim \mathcal{T}_{\ell}(I_{\text{clean}}),\ \ell \sim \mathbf{p}_v$}
 };
 
 % ============================================================================
-% ZONE 2 (RIGHT MAIN, x in [3.75, 12.15], center = 7.95 -> 1.80 cm gutter!)
+% ZONE 2 (RIGHT MAIN, x in [3.85, 13.75], center = 8.80): AnchorPatch Training
 % ============================================================================
-\node[bluebox, minimum width=8.40cm, minimum height=1.40cm] (teacher) at (7.95, 4.55) {%
-  \usebox{\iconDb}\hspace{4pt}\boxtitle{Stage A: Offline Teacher Cache ($E_T$)}\\[2.5pt]
-  \boxsub{Frozen 4-bit ColQwen2.5 $\cdot$ FP16 patches, 16 negs \& $E_T(q)$}
+\node[bluebox, minimum width=9.90cm, minimum height=1.45cm] (teacher) at (8.80, 4.75) {%
+  \usebox{\iconDb}\hspace{4pt}\boxtitle{Stage A: Offline Frozen Teacher Cache ($E_T$)}\\[2.5pt]
+  \boxeq{Clean patches $\hat{\mathbf{t}}{=}E_T(I_{\text{clean}})$, $K$ hard negs $\{\mathbf{t}_k^-\}_{k=1}^K$, query anchors $E_T(q)$}
 };
 
-\node[greenbox, minimum width=3.68cm, minimum height=1.34cm] (lcons) at (5.59, 2.08) {%
+\node[greenbox, minimum width=4.45cm, minimum height=1.56cm] (lcons) at (6.075, 2.15) {%
   \boxtitle{Patch-MaxSim ($\mathcal{L}_{\text{cons}}$)}\\[2.5pt]
-  \boxsub{Shift-tolerant alignment}
+  \boxeq{$1{-}\tfrac{1}{2}\big(\overline{\max}_j\,\hat{\mathbf{s}}_i^\top\hat{\mathbf{t}}_j {+} \overline{\max}_i\,\hat{\mathbf{t}}_j^\top\hat{\mathbf{s}}_i\big)$}
 };
 
-\node[greenbox, minimum width=3.68cm, minimum height=1.34cm] (lanchor) at (10.31, 2.08) {%
-  \usebox{\iconGraph}\hspace{3pt}\boxtitle{Query Anchor}\\[2.5pt]
-  \boxsub{$\mathcal{L}_{\text{sup}} + \lambda_q\mathcal{L}_{q\text{-cons}}$ (no drift)}
+\node[greenbox, minimum width=4.45cm, minimum height=1.56cm] (lanchor) at (11.525, 2.15) {%
+  \usebox{\iconGraph}\hspace{3pt}\boxtitle{InfoNCE \& Query Anchor}\\[2.5pt]
+  \boxeq{$\mathcal{L}_{\text{NCE}}(s^+,\{s_k^-\};\tau) + \lambda_q\mathcal{L}_{q\text{-cons}}$}\\[1pt]
+  \boxeq{$\mathcal{L}_{q\text{-cons}} = 1 - \overline{\cos}\big(E_S(q),\,E_T(q)\big)$}
 };
 
-\node[graybox, minimum width=8.40cm, minimum height=1.40cm] (student) at (7.95, -0.42) {%
-  \boxtitle{Stage B: 4-bit QLoRA Student ($E_S$)}\\[2.5pt]
-  \boxsub{2.86\% LoRA (59.9M) $\cdot$ 3.74\,GB peak VRAM}
+\node[graybox, minimum width=9.90cm, minimum height=1.45cm] (student) at (8.80, -0.45) {%
+  \boxtitle{Stage B: Quantized QLoRA Student Trainer ($E_S$)}\\[2.5pt]
+  \boxeq{$\mathcal{L}_{\text{total}} = (\mathcal{L}_{\text{sup}}{+}\lambda_q\mathcal{L}_{q\text{-cons}}) + \lambda_1\mathcal{L}_{\text{cons}} + \lambda_2(\mathcal{L}_{\text{ps}}{+}\lambda_q\mathcal{L}_{q\text{-cons}})$}
 };
 
 % ============================================================================
-% ZONE 3 (BOTTOM RIGHT, y = -3.22, aligned flush with lcons & lanchor)
+% ZONE 3 (BOTTOM RIGHT, y = -3.28, aligned flush with Zone 2)
 % ============================================================================
-\node[tealbox, minimum width=3.68cm, minimum height=1.36cm] (deploy) at (5.59, -3.22) {%
-  \boxtitle{Adapted ColQwen2.5}\\[2.5pt]
-  \boxsub{0.57\,s/img $\cdot$ \textbf{79.55\%} Sev.}
+\node[tealbox, minimum width=4.45cm, minimum height=1.40cm] (deploy) at (6.075, -3.28) {%
+  \boxtitle{Adapted Visual Retriever}\\[2.5pt]
+  \boxeq{$\mathrm{MaxSim}\big(E_S(q),\, E_S(I)\big)$ (no OCR)}
 };
 
-\node[tealbox, minimum width=3.68cm, minimum height=1.36cm] (qa) at (10.31, -3.22) {%
-  \boxtitle{Top-3 VLM Reader}\\[2.5pt]
-  \boxsub{Qwen-3B $\cdot$ \textbf{47.45\%} ANLS}
+\node[tealbox, minimum width=4.45cm, minimum height=1.40cm] (qa) at (11.525, -3.28) {%
+  \boxtitle{Top-$k$ VLM QA Reader}\\[2.5pt]
+  \boxeq{$\hat{a} = \mathrm{VLM}\big(q,\; \{I_{(1)},\dots,I_{(k)}\}\big)$}
 };
 
 % ============================================================================
 % LEGEND CARD (BOTTOM LEFT, aligned flush with Zone 1)
 % ============================================================================
 \node[rectangle, rounded corners=4.5pt, draw=boundEdge, line width=0.8pt, fill=legendBg,
-      minimum width=3.90cm, minimum height=1.36cm, inner sep=4pt] (legend) at (0.0, -3.22) {};
+      minimum width=3.95cm, minimum height=1.40cm, inner sep=4pt] (legend) at (0.0, -3.28) {};
 
-\draw[dataarrow] (-1.66, -2.80) -- (-0.96, -2.80)
-  node[right=4pt, font=\fontsize{8.5}{9.5}\selectfont\color{textMain}] {Features / data};
-\draw[degarrow] (-1.66, -3.22) -- (-0.96, -3.22)
+\draw[dataarrow] (-1.68, -2.85) -- (-0.98, -2.85)
+  node[right=4pt, font=\fontsize{8.5}{9.5}\selectfont\color{textMain}] {Data / features};
+\draw[degarrow] (-1.68, -3.28) -- (-0.98, -3.28)
   node[right=4pt, font=\fontsize{8.5}{9.5}\selectfont\color{textMain}] {Degraded views};
-\draw[consarrow] (-1.66, -3.64) -- (-0.96, -3.64)
-  node[right=4pt, font=\fontsize{8.5}{9.5}\selectfont\color{textMain}] {Grad / promote};
+\draw[consarrow] (-1.68, -3.71) -- (-0.98, -3.71)
+  node[right=4pt, font=\fontsize{8.5}{9.5}\selectfont\color{textMain}] {Grad / LoRA export};
 
 % ============================================================================
-% OUTER DASHED BOUNDARY FRAMES (strictly disjoint, wide gutters)
+% OUTER DASHED BOUNDARY FRAMES (disjoint, generous gutters)
 % ============================================================================
 \node[draw=boundEdge, dashed, line width=0.85pt, rounded corners=5pt,
       inner xsep=9pt, inner ysep=11pt, fit=(pool)(sched)(views)] (f_left) {};
-\node[zonetitle] at (f_left.north) {1. Data \& Views};
+\node[zonetitle] at (f_left.north) {1. Corpus \& View Pipeline};
 
 \node[draw=boundEdge, dashed, line width=0.85pt, rounded corners=5pt,
       inner xsep=10pt, inner ysep=11pt, fit=(teacher)(lcons)(lanchor)(student)] (f_mid) {};
-\node[zonetitle] at (f_mid.north) {2. AnchorPatch Training (8\,GB GPU)};
+\node[zonetitle] at (f_mid.north) {2. AnchorPatch Two-Stage Adaptation};
 
 \node[draw=boundEdge, dashed, line width=0.85pt, rounded corners=5pt,
       inner xsep=10pt, inner ysep=10pt, fit=(deploy)(qa)] (f_bot) {};
@@ -191,7 +194,7 @@
 \draw[dataarrow] (sched.south) -- (views.north)
   node[midway, right=3pt, arrlbl] {sample};
 
-% Zone 1 -> Zone 2 horizontal (1.80 cm clean corridor)
+% Zone 1 -> Zone 2 horizontal
 \draw[dataarrow] (pool.east) -- (teacher.west)
   node[midway, above=3pt, arrlbl] {$I_{\text{clean}}, q$};
 \draw[degarrow] (views.east) -- (student.west)
@@ -199,27 +202,27 @@
 
 % Stage A -> Loss Modules
 \draw[dataarrow] (lcons.north |- teacher.south) -- (lcons.north)
-  node[midway, right=3pt, arrlbl] {$E_T(I_{\text{clean}})$};
+  node[midway, right=3pt, arrlbl] {$\hat{\mathbf{t}} = E_T(I_{\text{clean}})$};
 \draw[dataarrow] (lanchor.north |- teacher.south) -- (lanchor.north)
-  node[midway, right=3pt, arrlbl] {negs, $E_T(q)$};
+  node[midway, right=3pt, arrlbl] {$\{\mathbf{t}_k^-\},\, E_T(q)$};
 
 % Stage B <-> Patch-MaxSim
-\draw[dataarrow] ($(lcons.south |- student.north)+(-0.68,0)$) -- ($(lcons.south)+(-0.68,0)$)
+\draw[dataarrow] ($(lcons.south |- student.north)+(-0.75,0)$) -- ($(lcons.south)+(-0.75,0)$)
   node[midway, left=3pt, arrlbl] {$E_S(I_{\text{view}})$};
-\draw[consarrow] ($(lcons.south)+(0.68,0)$) -- ($(lcons.south |- student.north)+(0.68,0)$)
-  node[midway, right=3pt, arrlbl] {grad};
+\draw[consarrow] ($(lcons.south)+(0.75,0)$) -- ($(lcons.south |- student.north)+(0.75,0)$)
+  node[midway, right=3pt, arrlbl] {$\nabla\mathcal{L}_{\text{cons}}$};
 
-% Stage B <-> Query Anchor
-\draw[dataarrow] ($(lanchor.south |- student.north)+(-0.68,0)$) -- ($(lanchor.south)+(-0.68,0)$)
-  node[midway, left=3pt, arrlbl] {$E_S(q), I^+$};
-\draw[consarrow] ($(lanchor.south)+(0.68,0)$) -- ($(lanchor.south |- student.north)+(0.68,0)$)
-  node[midway, right=3pt, arrlbl] {grad};
+% Stage B <-> Query Anchor & InfoNCE
+\draw[dataarrow] ($(lanchor.south |- student.north)+(-0.75,0)$) -- ($(lanchor.south)+(-0.75,0)$)
+  node[midway, left=3pt, arrlbl] {$E_S(q),\, E_S(I^+)$};
+\draw[consarrow] ($(lanchor.south)+(0.75,0)$) -- ($(lanchor.south |- student.north)+(0.75,0)$)
+  node[midway, right=3pt, arrlbl] {$\nabla\mathcal{L}_{\text{sup}+q}$};
 
 % Stage B -> Zone 3 Test-Time Inference
 \draw[consarrow] (deploy.north |- student.south) -- (deploy.north)
-  node[pos=0.50, right=4pt, arrlbl] {promote};
+  node[pos=0.50, right=4pt, arrlbl] {export LoRA};
 \draw[dataarrow] (deploy.east) -- (qa.west)
-  node[midway, above=3pt, arrlbl] {top-3};
+  node[midway, above=3pt, arrlbl] {top-$k$};
 
 \end{tikzpicture}
 \end{document}

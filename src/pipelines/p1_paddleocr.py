@@ -185,7 +185,10 @@ def run_ocr_for_level(
                     pass
 
         if ok:
-            cache_file.write_text(
+            import os
+
+            tmp_file = level_cache / f"{iid}.json.tmp.{os.getpid()}"
+            tmp_file.write_text(
                 json.dumps(
                     {
                         "image_id": iid,
@@ -199,6 +202,7 @@ def run_ocr_for_level(
                 ),
                 encoding="utf-8",
             )
+            os.replace(tmp_file, cache_file)
         texts[iid] = text
         ocr_times.append(elapsed)
 

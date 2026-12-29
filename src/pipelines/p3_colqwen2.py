@@ -109,30 +109,84 @@ def encode_documents(
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
 
-    image_ids: list[str] = []
-    doc_embs: list[Any] = []
+    image_ids: list[str] = [row["image_id"] for row in corpus_rows]
+    embs_by_id: dict[str, Any] = {}
+
+    # Sort by pixel area so batched images have nearly identical patch counts (minimal padding, faster & safer on 8 GB VRAM)
+    indexed_rows = sorted(
+        corpus_rows,
+        key=lambda r: int(r.get("width") or 0) * int(r.get("height") or 0),
+    )
+
+    def _encode_one(row: dict[str, Any]) -> Any:
+        img_path = resolve_image_path(row, pages_dir, level)
+        with Image.open(img_path) as im:
+            pil = im.convert("RGB")
+        inp = processor.process_images([pil]).to(model.device)
+        with torch.inference_mode():
+            out = model(**inp)[0]
+        attn = inp.get("attention_mask")
+        if attn is not None:
+            out = out[attn[0].bool()]
+        res = out.to(dtype=torch.float16, device="cpu")
+        del inp, out
+        return res
+
     t0 = time.perf_counter()
+    bs = max(1, int(batch_size))
+    # Build safe adaptive batches: batch_size=2 only for <=900k-pixel pages; giant tall infographics always run bs=1 to prevent CUDA OOM
+    batches: list[list[dict[str, Any]]] = []
+    cur: list[dict[str, Any]] = []
+    for row in indexed_rows:
+        area = int(row.get("width") or 0) * int(row.get("height") or 0)
+        if bs <= 1 or area > 900_000:
+            if cur:
+                batches.append(cur)
+                cur = []
+            batches.append([row])
+        else:
+            cur.append(row)
+            if len(cur) >= bs:
+                batches.append(cur)
+                cur = []
+    if cur:
+        batches.append(cur)
 
-    for start in tqdm(
-        range(0, len(corpus_rows), batch_size), desc=f"P3 ColQwen encode [{level}]"
-    ):
-        batch_rows = corpus_rows[start : start + batch_size]
-        pil_imgs = []
-        for row in batch_rows:
-            img_path = resolve_image_path(row, pages_dir, level)
-            with Image.open(img_path) as im:
-                pil_imgs.append(im.convert("RGB"))
-            image_ids.append(row["image_id"])
+    step_num = 0
+    for batch_rows in tqdm(batches, desc=f"P3 ColQwen encode [{level}]"):
+        if len(batch_rows) == 1:
+            embs_by_id[batch_rows[0]["image_id"]] = _encode_one(batch_rows[0])
+        else:
+            pil_imgs = []
+            for row in batch_rows:
+                img_path = resolve_image_path(row, pages_dir, level)
+                with Image.open(img_path) as im:
+                    pil_imgs.append(im.convert("RGB"))
+            try:
+                inputs = processor.process_images(pil_imgs).to(model.device)
+                with torch.inference_mode():
+                    out = model(**inputs)
+                attn_mask = inputs.get("attention_mask")
+                for j, (row, vec) in enumerate(zip(batch_rows, out)):
+                    if attn_mask is not None:
+                        vec = vec[attn_mask[j].bool()]
+                    embs_by_id[row["image_id"]] = vec.to(dtype=torch.float16, device="cpu")
+                del inputs, out
+            except RuntimeError as exc:
+                if "out of memory" in str(exc).lower() and torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+                    for row in batch_rows:
+                        embs_by_id[row["image_id"]] = _encode_one(row)
+                else:
+                    raise
 
-        inputs = processor.process_images(pil_imgs).to(model.device)
-        with torch.no_grad():
-            out = model(**inputs)
-        for vec in out:
-            doc_embs.append(vec.to(dtype=torch.float16, device="cpu"))
-
-        del inputs, out
-        if torch.cuda.is_available():
+        step_num += 1
+        if torch.cuda.is_available() and (step_num % 24 == 0):
             torch.cuda.empty_cache()
+
+    doc_embs: list[Any] = [embs_by_id[iid] for iid in image_ids]
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
 
     elapsed = time.perf_counter() - t0
     peak_vram_mb = (
