@@ -53,25 +53,42 @@ function Run-Step {
 }
 
 Write-Log "========================================================================="
-Write-Log "Q1 COMPACT UPGRADE SUITE (8 GB RTX 4060 UNIFIED ENVIRONMENT)"
+Write-Log "Q1 COMPACT TURBO SUITE (ZERO GPU IDLE: PREFETCH || GPU CACHED-FIRST)"
 Write-Log "========================================================================="
 
-# 1. Single-Vector Visual Baseline (SigLIP-2 So400M Multilingual, ~5-10 min)
-Run-Step "Q1-1. Single-Vector Visual Baseline (SigLIP-2 So400M)" `
-    "results\q1_single_vector_siglip2.csv" `
-    @("-m", "src.pipelines.eval_single_vector_visual", "--config", "configs/experiment.yaml", "--batch-size", "8")
+# 0. Background network prefetch of lightweight SigLIP-2-base (~600MB) + ColSmol-500M (~1GB)
+#    while GPU IMMEDIATELY starts Q1-2 using already-cached Qwen2.5-VL-3B!
+Write-Log "SPAWN background HF prefetch (siglip2-base + colSmol-500M) while GPU runs Q1-2..."
+$prefetchProc = Start-Process -FilePath "python" `
+    -ArgumentList "-c", "from huggingface_hub import snapshot_download; [snapshot_download(m) for m in ['google/siglip2-base-patch16-384', 'vidore/colSmol-500M']]; print('PREFETCH_DONE')" `
+    -WorkingDirectory $Root `
+    -NoNewWindow `
+    -PassThru `
+    -RedirectStandardOutput "$LogDir\q1_prefetch_stdout.log" `
+    -RedirectStandardError "$LogDir\q1_prefetch_stderr.log"
 
-# 2. Degradation-Adapted QLoRA Reader (Qwen2.5-VL-3B) -> Severe End-to-End QA ANLS (~35 min)
-Run-Step "Q1-2. Degradation-Adapted QLoRA Reader (Severe QA ANLS)" `
+# 1. IMMEDIATELY ENGAGE GPU: Degradation-Adapted QLoRA Reader (Qwen2.5-VL-3B, cached! ~30-35 min)
+Run-Step "Q1-1. Degradation-Adapted QLoRA Reader (Severe QA ANLS)" `
     "results\q1_adapted_reader_severe_qa.csv" `
     @("-m", "src.generation.adapt_reader_severe_qa", "--config", "configs/experiment.yaml", "--epochs", "3", "--lr", "1e-4", "--batch-size", "2")
 
-# 3. Second Late-Interaction Backbone Generalization (ColSmol-500M, ~50-60 min)
+# Wait for lightweight prefetch if somehow still finishing
+if ($null -ne $prefetchProc -and -not $prefetchProc.HasExited) {
+    Write-Log "Waiting briefly for background prefetch to finish..."
+    $prefetchProc.WaitForExit()
+}
+
+# 2. Single-Vector Visual Baseline (SigLIP-2 Base 384, bs=32, ~2-3 min!)
+Run-Step "Q1-2. Single-Vector Visual Baseline (SigLIP-2 Base 384, bs=32)" `
+    "results\q1_single_vector_siglip2.csv" `
+    @("-m", "src.pipelines.eval_single_vector_visual", "--config", "configs/experiment.yaml", "--model", "google/siglip2-base-patch16-384", "--batch-size", "32")
+
+# 3. Second Late-Interaction Backbone Generalization (ColSmol-500M, batched bs=4, ~25-30 min!)
 Run-Step "Q1-3. Backbone #2 Generalization (ColSmol-500M ZS + sup_only + AnchorPatch)" `
     "results\q1_colsmol_anchorpatch_u1000.csv" `
     @("-m", "src.semi_supervised.run_colsmol_generalization", "--config", "configs/experiment.yaml", "--unlabeled-size", "1000")
 
-# 4. Large-Scale No-Anchor Control at u=3,750 (unified lr=1.5e-5, 1 ep, R_dev=2, s42, ~77 min)
+# 4. Large-Scale No-Anchor Control at u=3,750 (unified lr=1.5e-5, 1 ep, R_dev=2, s42, ~75 min)
 $D_NOANC = "artifacts_cache\semi_sup\checkpoints\colqwen25_cons_only_noanchor_doc3750_e1_s42"
 Run-Step "Q1-4a. Train No-Anchor u=3,750 (lr=1.5e-5, 1 ep, R_dev=2, s42)" "$D_NOANC\train_summary.json" `
     (@("-m","src.semi_supervised.train_qlora_colqwen","--config","configs/experiment.yaml",
@@ -84,8 +101,8 @@ Run-Step "Q1-4b. Eval No-Anchor u=3,750" "results\semi_supervised_eval_p3_cons_o
     @("-m","src.semi_supervised.eval_adapted_colqwen","--config","configs/experiment.yaml",
       "--adapter",$D_NOANC,"--tag","p3_cons_only_noanchor_doc3750_e1","--batch-size","2","--overwrite")
 
-# 5. Query Anchor Weight Sensitivity: lambda_q in {0.1, 0.5, 2.0} (0.0 & 1.0 already done! ~3h total)
-foreach ($lq in @("0.1", "0.5", "2.0")) {
+# 5. Clean 4-Point Query Anchor Sensitivity: lambda_q in {0.0, 0.25, 1.0, 2.0} (only 0.25 & 2.0 new -> ~2h!)
+foreach ($lq in @("0.25", "2.0")) {
     $lqTag = $lq -replace '\.', 'p'
     $D_LQ = "artifacts_cache\semi_sup\checkpoints\colqwen25_cons_only_lq${lqTag}_u1000_lr15_2ep_s42"
     Run-Step "Q1-5a. Train lambda_q=$lq (u=1000, lr=1.5e-5, 2 ep)" "$D_LQ\train_summary.json" `
@@ -100,4 +117,4 @@ foreach ($lq in @("0.1", "0.5", "2.0")) {
           "--adapter",$D_LQ,"--tag","p3_cons_only_lq${lqTag}_u1000_lr15_2ep","--batch-size","2","--overwrite")
 }
 
-Write-Log "ALL Q1 COMPACT UPGRADE EXPERIMENTS COMPLETED 100%!"
+Write-Log "ALL Q1 COMPACT TURBO UPGRADE EXPERIMENTS COMPLETED 100%!"

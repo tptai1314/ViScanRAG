@@ -1,0 +1,4 @@
+tag,level,vi_recall@1,vi_r1_ci95,vi_ndcg@5,vi_ndcg5_ci95,en_ndcg@5,delta_ndcg5_vs_p3,p_raw_vs_p3,index_sec_per_img,query_ms
+p3_cons_only_noanchor_doc3750_e1,clean,0.7778,"[0.7302, 0.8254]",0.8363,"[0.7992, 0.8721]",0.9534,0.0781,0.0002,0.5258,28.06
+p3_cons_only_noanchor_doc3750_e1,mild,0.7841,"[0.7397, 0.8286]",0.8376,"[0.8004, 0.8742]",0.9279,0.0542,0.0004,0.5233,25.55
+p3_cons_only_noanchor_doc3750_e1,severe,0.746,"[0.6952, 0.7937]",0.8025,"[0.7611, 0.8425]",0.9148,0.1014,0.0002,0.5233,27.06

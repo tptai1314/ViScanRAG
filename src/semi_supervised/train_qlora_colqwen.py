@@ -734,6 +734,8 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
         history.append(ep0_summary)
         print(f"[EPOCH 0] {json.dumps(ep0_summary)}")
 
+    from concurrent.futures import ThreadPoolExecutor
+
     for epoch in range(start_epoch, args.epochs + 1):
         ep_rng = random.Random(args.seed + epoch * 10007)
         ep_schedule = list(schedule)
@@ -743,135 +745,260 @@ def train_semi_supervised(args: argparse.Namespace) -> Path:
 
         cur_start = start_idx if epoch == start_epoch else 0
         last_saved_idx = cur_start
+        # Pre-draw deterministic view choices on main thread so async CPU OpenCV degradation keeps exact reproducibility
+        step_views: dict[int, str] = {}
+        for s_i in range(cur_start, len(ep_schedule)):
+            k_i, it_i = ep_schedule[s_i]
+            if k_i == "sup":
+                step_views[s_i] = rng.choice(list(it_i["paths"].keys()))
+            else:
+                step_views[s_i] = rng.choices(["clean_path", "mild_path", "severe_path"], weights=[0.2, 0.4, 0.4])[0]
+
+        def _prep_step_pil(s_i: int) -> Image.Image:
+            k_i, it_i = ep_schedule[s_i]
+            v_key = step_views[s_i]
+            if k_i == "sup":
+                return resize_pil_max_side(it_i["paths"][v_key], max_side=args.max_side)
+            return load_unlabeled_view_pil(it_i, v_key, cfg, epoch, args.seed, max_side=args.max_side)
+
         pbar = tqdm(
-            enumerate(ep_schedule[cur_start:], start=cur_start),
             total=len(ep_schedule),
             initial=cur_start,
             desc=f"Epoch {epoch}/{args.epochs} [{args.mode}]",
         )
-        for step_idx, (kind, item) in pbar:
-            if args.max_steps > 0 and opt_step >= args.max_steps:
-                break
+        prefetch_ahead = 8
+        with ThreadPoolExecutor(max_workers=2) as prep_pool:
+            prep_futs: dict[int, Any] = {}
+            for p_i in range(cur_start, min(len(ep_schedule), cur_start + prefetch_ahead)):
+                prep_futs[p_i] = prep_pool.submit(_prep_step_pil, p_i)
 
-            loss_val = None
-            log_sup = log_cons = log_pseudo = None
+            step_idx = cur_start
+            while step_idx < len(ep_schedule):
+                if args.max_steps > 0 and opt_step >= args.max_steps:
+                    break
 
-            if kind == "sup":
-                lvl = rng.choice(list(item["paths"].keys()))
-                pil_doc = resize_pil_max_side(item["paths"][lvl], max_side=args.max_side)
-                doc_in = processor.process_images([pil_doc]).to(model.device)
-                q_in = processor.process_queries([item["question"]]).to(model.device)
-                doc_out = model(**doc_in)[0]
-                q_out = model(**q_in)[0]
+                # Ensure lookahead buffer stays full so GPU never stalls on CPU OpenCV degradation
+                for p_i in range(step_idx + 1, min(len(ep_schedule), step_idx + prefetch_ahead + 1)):
+                    if p_i not in prep_futs:
+                        prep_futs[p_i] = prep_pool.submit(_prep_step_pil, p_i)
 
-                neg_ids = dev_hard_negs.get(item["qid"], [])[: args.num_negatives]
-                if not neg_ids and len(all_dev_ids) > 1:
-                    neg_ids = [x for x in rng.sample(all_dev_ids, min(args.num_negatives + 1, len(all_dev_ids))) if x != item["gold_id"]][: args.num_negatives]
-                neg_embs = [dev_bank[nid] for nid in neg_ids if nid in dev_bank]
-                if not neg_embs and len(all_unlab_ids) >= args.num_negatives:
-                    neg_embs = [teacher_by_id[nid] for nid in rng.sample(all_unlab_ids, args.num_negatives)]
+                kind, item = ep_schedule[step_idx]
+                steps_consumed = 1
 
-                if neg_embs:
-                    l_sup = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
-                    q_key = f"dev:{item['qid']}"
-                    if args.lambda_q_cons > 0 and q_key in teacher_q_by_key:
-                        l_sup = l_sup + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
-                    loss_val = l_sup
-                    log_sup = float(l_sup.item())
-                del doc_in, q_in, doc_out, q_out
+                # Fast-path micro-batch up to 4 consecutive unlab_cons steps (mathematically identical gradient within grad_accum window)
+                rem_in_accum = args.grad_accum - (micro_step % args.grad_accum)
+                rem_to_save = (save_every - (step_idx - last_saved_idx)) if save_every > 0 else 4
+                max_mb = min(4, rem_in_accum, max(1, rem_to_save), len(ep_schedule) - step_idx)
+                mb_len = 0
+                if kind == "unlab_cons" and max_mb >= 2:
+                    while mb_len < max_mb and ep_schedule[step_idx + mb_len][0] == "unlab_cons":
+                        mb_len += 1
 
-            else:
-                # Sample Clean (20%), Mild (40%), or Severe (40%) views of unlabeled image (supports on-the-fly RAM degradation)
-                lvl_key = rng.choices(["clean_path", "mild_path", "severe_path"], weights=[0.2, 0.4, 0.4])[0]
-                pil_view = load_unlabeled_view_pil(item, lvl_key, cfg, epoch, args.seed, max_side=args.max_side)
-                doc_in = processor.process_images([pil_view]).to(model.device)
-                doc_out = model(**doc_in)[0]
+                if mb_len >= 2:
+                    mb_items = [ep_schedule[step_idx + j][1] for j in range(mb_len)]
+                    mb_pils = [prep_futs.pop(step_idx + j).result() for j in range(mb_len)]
+                    try:
+                        doc_in = processor.process_images(mb_pils).to(model.device)
+                        doc_outs = model(**doc_in)
+                        attn = doc_in.get("attention_mask")
+                        losses_mb = []
+                        for j, it_j in enumerate(mb_items):
+                            ej = doc_outs[j][attn[j].bool()] if attn is not None else doc_outs[j]
+                            tj = teacher_by_id[it_j["image_id"]].to(ej.device)
+                            losses_mb.append(args.lambda_cons * bidirectional_patch_maxsim_loss(ej, tj))
+                        (sum(losses_mb) / float(args.grad_accum)).backward()
+                        for l_t in losses_mb:
+                            lv = float(l_t.item())
+                            ep_losses["total"].append(lv)
+                            win_losses["total"].append(lv)
+                            ep_losses["cons"].append(lv)
+                            win_losses["cons"].append(lv)
+                        del doc_in, doc_outs, losses_mb
+                    except RuntimeError as exc:
+                        if "out of memory" in str(exc).lower() and torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                            for s_it, s_pil in zip(mb_items, mb_pils):
+                                d_in = processor.process_images([s_pil]).to(model.device)
+                                d_out = model(**d_in)[0]
+                                tc = teacher_by_id[s_it["image_id"]].to(d_out.device)
+                                lc = args.lambda_cons * bidirectional_patch_maxsim_loss(d_out, tc)
+                                (lc / float(args.grad_accum)).backward()
+                                lv = float(lc.item())
+                                ep_losses["total"].append(lv)
+                                win_losses["total"].append(lv)
+                                ep_losses["cons"].append(lv)
+                                win_losses["cons"].append(lv)
+                                del d_in, d_out, lc
+                        else:
+                            raise
+                    micro_step += mb_len
+                    step_idx += mb_len
+                    pbar.update(mb_len)
+                    if micro_step % args.grad_accum == 0:
+                        torch.nn.utils.clip_grad_norm_(
+                            [p for p in model.parameters() if p.requires_grad], max_norm=1.0
+                        )
+                        optimizer.step()
+                        scheduler.step()
+                        optimizer.zero_grad(set_to_none=True)
+                        opt_step += 1
+                        if torch.cuda.is_available() and (opt_step % 64 == 0):
+                            torch.cuda.empty_cache()
+                        step_rec = {
+                            "epoch": epoch,
+                            "opt_step": opt_step,
+                            "lr": round(float(scheduler.get_last_lr()[0]), 8),
+                            "loss_total": round(sum(win_losses["total"]) / max(1, len(win_losses["total"])), 5) if win_losses["total"] else None,
+                            "loss_sup": round(sum(win_losses["sup"]) / max(1, len(win_losses["sup"])), 5) if win_losses["sup"] else None,
+                            "loss_cons": round(sum(win_losses["cons"]) / max(1, len(win_losses["cons"])), 5) if win_losses["cons"] else None,
+                            "loss_pseudo": round(sum(win_losses["pseudo"]) / max(1, len(win_losses["pseudo"])), 5) if win_losses["pseudo"] else None,
+                        }
+                        with step_log_path.open("a", encoding="utf-8") as sf:
+                            sf.write(json.dumps(step_rec) + "\n")
+                        for k_w in win_losses:
+                            win_losses[k_w].clear()
+                        pbar.set_postfix(
+                            step=opt_step,
+                            loss=f"{ep_losses['total'][-1]:.4f}" if ep_losses["total"] else "0",
+                            lr=f"{scheduler.get_last_lr()[0]:.1e}",
+                        )
+                        if save_every > 0 and (step_idx - last_saved_idx) >= save_every:
+                            _save_resume_checkpoint(
+                                resume_ckpt,
+                                model,
+                                optimizer,
+                                scheduler,
+                                epoch=epoch,
+                                next_idx=step_idx,
+                                opt_step=opt_step,
+                                micro_step=micro_step,
+                                history=history,
+                                elapsed_offset_sec=elapsed_offset_sec + (time.perf_counter() - t0),
+                                rng_state=rng.getstate(),
+                            )
+                            last_saved_idx = step_idx
+                            print(f"[CKPT] Saved mid-epoch resume checkpoint -> {resume_ckpt} (epoch={epoch}, step={step_idx}/{len(ep_schedule)})")
+                    continue
 
-                total_l = torch.tensor(0.0, device=doc_out.device, dtype=torch.float32)
+                loss_val = None
+                log_sup = log_cons = log_pseudo = None
 
-                if kind in ("unlab_cons", "unlab_both"):
-                    t_clean = teacher_by_id[item["image_id"]].to(doc_out.device)
-                    l_cons = bidirectional_patch_maxsim_loss(doc_out, t_clean)
-                    total_l = total_l + args.lambda_cons * l_cons
-                    log_cons = float(l_cons.item())
-
-                if kind in ("unlab_pseudo", "unlab_both") and item["image_id"] in pseudo_by_id:
-                    prec = pseudo_by_id[item["image_id"]]
-                    q_in = processor.process_queries([prec["pseudo_query"]]).to(model.device)
+                if kind == "sup":
+                    pil_doc = prep_futs.pop(step_idx).result()
+                    doc_in = processor.process_images([pil_doc]).to(model.device)
+                    q_in = processor.process_queries([item["question"]]).to(model.device)
+                    doc_out = model(**doc_in)[0]
                     q_out = model(**q_in)[0]
-                    neg_ids = prec.get("hard_negative_ids", [])[: args.num_negatives]
-                    neg_embs = [teacher_by_id[nid] for nid in neg_ids if nid in teacher_by_id]
+
+                    neg_ids = dev_hard_negs.get(item["qid"], [])[: args.num_negatives]
+                    if not neg_ids and len(all_dev_ids) > 1:
+                        neg_ids = [x for x in rng.sample(all_dev_ids, min(args.num_negatives + 1, len(all_dev_ids))) if x != item["gold_id"]][: args.num_negatives]
+                    neg_embs = [dev_bank[nid] for nid in neg_ids if nid in dev_bank]
+                    if not neg_embs and len(all_unlab_ids) >= args.num_negatives:
+                        neg_embs = [teacher_by_id[nid] for nid in rng.sample(all_unlab_ids, args.num_negatives)]
+
                     if neg_embs:
-                        l_pseudo = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
-                        q_key = f"pseudo:{item['image_id']}"
+                        l_sup = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
+                        q_key = f"dev:{item['qid']}"
                         if args.lambda_q_cons > 0 and q_key in teacher_q_by_key:
-                            l_pseudo = l_pseudo + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
-                        total_l = total_l + args.lambda_pseudo * l_pseudo
-                        log_pseudo = float(l_pseudo.item())
-                    del q_in, q_out
+                            l_sup = l_sup + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
+                        loss_val = l_sup
+                        log_sup = float(l_sup.item())
+                    del doc_in, q_in, doc_out, q_out
 
-                loss_val = total_l
-                del doc_in, doc_out
+                else:
+                    pil_view = prep_futs.pop(step_idx).result()
+                    doc_in = processor.process_images([pil_view]).to(model.device)
+                    doc_out = model(**doc_in)[0]
 
-            if loss_val is not None and loss_val.requires_grad:
-                (loss_val / float(args.grad_accum)).backward()
-                ep_losses["total"].append(float(loss_val.item()))
-                win_losses["total"].append(float(loss_val.item()))
-                if log_sup is not None:
-                    ep_losses["sup"].append(log_sup)
-                    win_losses["sup"].append(log_sup)
-                if log_cons is not None:
-                    ep_losses["cons"].append(log_cons)
-                    win_losses["cons"].append(log_cons)
-                if log_pseudo is not None:
-                    ep_losses["pseudo"].append(log_pseudo)
-                    win_losses["pseudo"].append(log_pseudo)
+                    total_l = torch.tensor(0.0, device=doc_out.device, dtype=torch.float32)
 
-            micro_step += 1
-            if micro_step % args.grad_accum == 0:
-                torch.nn.utils.clip_grad_norm_(
-                    [p for p in model.parameters() if p.requires_grad], max_norm=1.0
-                )
-                optimizer.step()
-                scheduler.step()
-                optimizer.zero_grad(set_to_none=True)
-                opt_step += 1
-                if torch.cuda.is_available() and (opt_step % 16 == 0):
-                    torch.cuda.empty_cache()
-                step_rec = {
-                    "epoch": epoch,
-                    "opt_step": opt_step,
-                    "lr": round(float(scheduler.get_last_lr()[0]), 8),
-                    "loss_total": round(sum(win_losses["total"]) / max(1, len(win_losses["total"])), 5) if win_losses["total"] else None,
-                    "loss_sup": round(sum(win_losses["sup"]) / max(1, len(win_losses["sup"])), 5) if win_losses["sup"] else None,
-                    "loss_cons": round(sum(win_losses["cons"]) / max(1, len(win_losses["cons"])), 5) if win_losses["cons"] else None,
-                    "loss_pseudo": round(sum(win_losses["pseudo"]) / max(1, len(win_losses["pseudo"])), 5) if win_losses["pseudo"] else None,
-                }
-                with step_log_path.open("a", encoding="utf-8") as sf:
-                    sf.write(json.dumps(step_rec) + "\n")
-                for k_w in win_losses:
-                    win_losses[k_w].clear()
-                pbar.set_postfix(
-                    step=opt_step,
-                    loss=f"{ep_losses['total'][-1]:.4f}" if ep_losses["total"] else "0",
-                    lr=f"{scheduler.get_last_lr()[0]:.1e}",
-                )
-                if save_every > 0 and (step_idx + 1 - last_saved_idx) >= save_every:
-                    _save_resume_checkpoint(
-                        resume_ckpt,
-                        model,
-                        optimizer,
-                        scheduler,
-                        epoch=epoch,
-                        next_idx=step_idx + 1,
-                        opt_step=opt_step,
-                        micro_step=micro_step,
-                        history=history,
-                        elapsed_offset_sec=elapsed_offset_sec + (time.perf_counter() - t0),
-                        rng_state=rng.getstate(),
+                    if kind in ("unlab_cons", "unlab_both"):
+                        t_clean = teacher_by_id[item["image_id"]].to(doc_out.device)
+                        l_cons = bidirectional_patch_maxsim_loss(doc_out, t_clean)
+                        total_l = total_l + args.lambda_cons * l_cons
+                        log_cons = float(l_cons.item())
+
+                    if kind in ("unlab_pseudo", "unlab_both") and item["image_id"] in pseudo_by_id:
+                        prec = pseudo_by_id[item["image_id"]]
+                        q_in = processor.process_queries([prec["pseudo_query"]]).to(model.device)
+                        q_out = model(**q_in)[0]
+                        neg_ids = prec.get("hard_negative_ids", [])[: args.num_negatives]
+                        neg_embs = [teacher_by_id[nid] for nid in neg_ids if nid in teacher_by_id]
+                        if neg_embs:
+                            l_pseudo = maxsim_infonce_loss(q_out, doc_out, neg_embs, temperature=args.temperature)
+                            q_key = f"pseudo:{item['image_id']}"
+                            if args.lambda_q_cons > 0 and q_key in teacher_q_by_key:
+                                l_pseudo = l_pseudo + args.lambda_q_cons * query_consistency_loss(q_out, teacher_q_by_key[q_key])
+                            total_l = total_l + args.lambda_pseudo * l_pseudo
+                            log_pseudo = float(l_pseudo.item())
+                        del q_in, q_out
+
+                    loss_val = total_l
+                    del doc_in, doc_out
+
+                if loss_val is not None and loss_val.requires_grad:
+                    (loss_val / float(args.grad_accum)).backward()
+                    ep_losses["total"].append(float(loss_val.item()))
+                    win_losses["total"].append(float(loss_val.item()))
+                    if log_sup is not None:
+                        ep_losses["sup"].append(log_sup)
+                        win_losses["sup"].append(log_sup)
+                    if log_cons is not None:
+                        ep_losses["cons"].append(log_cons)
+                        win_losses["cons"].append(log_cons)
+                    if log_pseudo is not None:
+                        ep_losses["pseudo"].append(log_pseudo)
+                        win_losses["pseudo"].append(log_pseudo)
+
+                micro_step += 1
+                step_idx += 1
+                pbar.update(1)
+                if micro_step % args.grad_accum == 0:
+                    torch.nn.utils.clip_grad_norm_(
+                        [p for p in model.parameters() if p.requires_grad], max_norm=1.0
                     )
-                    last_saved_idx = step_idx + 1
-                    print(f"[CKPT] Saved mid-epoch resume checkpoint -> {resume_ckpt} (epoch={epoch}, step={step_idx + 1}/{len(ep_schedule)})")
+                    optimizer.step()
+                    scheduler.step()
+                    optimizer.zero_grad(set_to_none=True)
+                    opt_step += 1
+                    if torch.cuda.is_available() and (opt_step % 64 == 0):
+                        torch.cuda.empty_cache()
+                    step_rec = {
+                        "epoch": epoch,
+                        "opt_step": opt_step,
+                        "lr": round(float(scheduler.get_last_lr()[0]), 8),
+                        "loss_total": round(sum(win_losses["total"]) / max(1, len(win_losses["total"])), 5) if win_losses["total"] else None,
+                        "loss_sup": round(sum(win_losses["sup"]) / max(1, len(win_losses["sup"])), 5) if win_losses["sup"] else None,
+                        "loss_cons": round(sum(win_losses["cons"]) / max(1, len(win_losses["cons"])), 5) if win_losses["cons"] else None,
+                        "loss_pseudo": round(sum(win_losses["pseudo"]) / max(1, len(win_losses["pseudo"])), 5) if win_losses["pseudo"] else None,
+                    }
+                    with step_log_path.open("a", encoding="utf-8") as sf:
+                        sf.write(json.dumps(step_rec) + "\n")
+                    for k_w in win_losses:
+                        win_losses[k_w].clear()
+                    pbar.set_postfix(
+                        step=opt_step,
+                        loss=f"{ep_losses['total'][-1]:.4f}" if ep_losses["total"] else "0",
+                        lr=f"{scheduler.get_last_lr()[0]:.1e}",
+                    )
+                    if save_every > 0 and (step_idx - last_saved_idx) >= save_every:
+                        _save_resume_checkpoint(
+                            resume_ckpt,
+                            model,
+                            optimizer,
+                            scheduler,
+                            epoch=epoch,
+                            next_idx=step_idx,
+                            opt_step=opt_step,
+                            micro_step=micro_step,
+                            history=history,
+                            elapsed_offset_sec=elapsed_offset_sec + (time.perf_counter() - t0),
+                            rng_state=rng.getstate(),
+                        )
+                        last_saved_idx = step_idx
+                        print(f"[CKPT] Saved mid-epoch resume checkpoint -> {resume_ckpt} (epoch={epoch}, step={step_idx}/{len(ep_schedule)})")
+        pbar.close()
 
         peak_vram_mb = (
             round(torch.cuda.max_memory_allocated() / (1024**2), 1)

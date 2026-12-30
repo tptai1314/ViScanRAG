@@ -1,0 +1,5 @@
+tag,level,n,hit3_pct,anls_pct,gen_ms,delta_vs_p3,p_vs_p3
+p3,severe,315,73.97,32.77,1496.0,0.0,
+combsum_zscore,severe,315,77.14,33.41,1478.8,0.64,0.63647
+p3_sup_only_u0_lr15_best,severe,315,80.0,33.12,1483.8,0.35,0.77784
+p3_cons_only_doc3750_e1,severe,315,82.22,34.12,1440.2,1.35,0.29774

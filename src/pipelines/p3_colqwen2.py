@@ -112,10 +112,21 @@ def encode_documents(
     image_ids: list[str] = [row["image_id"] for row in corpus_rows]
     embs_by_id: dict[str, Any] = {}
 
-    # Sort by pixel area so batched images have nearly identical patch counts (minimal padding, faster & safer on 8 GB VRAM)
+    # Sort by actual on-disk pixel area for this degradation level so batched images have nearly identical patch counts
+    # and never exceed 8 GB GDDR6 (prevents Windows WDDM shared-RAM paging on giant pages).
+    row_areas: dict[str, int] = {}
+    for r in corpus_rows:
+        p = resolve_image_path(r, pages_dir, level)
+        try:
+            with Image.open(p) as im:
+                w, h = im.size
+            row_areas[r["image_id"]] = int(w) * int(h)
+        except Exception:
+            row_areas[r["image_id"]] = int(r.get("width") or 0) * int(r.get("height") or 0)
+
     indexed_rows = sorted(
         corpus_rows,
-        key=lambda r: int(r.get("width") or 0) * int(r.get("height") or 0),
+        key=lambda r: row_areas.get(r["image_id"], 0),
     )
 
     def _encode_one(row: dict[str, Any]) -> Any:
@@ -134,55 +145,98 @@ def encode_documents(
 
     t0 = time.perf_counter()
     bs = max(1, int(batch_size))
-    # Build safe adaptive batches: batch_size=2 only for <=900k-pixel pages; giant tall infographics always run bs=1 to prevent CUDA OOM
+    # Adaptive batching calibrated strictly inside 8 GB GDDR6 (prevents Windows WDDM shared-RAM paging):
+    # ColQwen2.5 4-bit uses ~3.65 GB base; bs=3 for small <=250k px pages, bs=2 for <=850k px, bs=1 for larger pages.
+    from concurrent.futures import ThreadPoolExecutor
+
     batches: list[list[dict[str, Any]]] = []
     cur: list[dict[str, Any]] = []
+    cur_cap = 1
     for row in indexed_rows:
-        area = int(row.get("width") or 0) * int(row.get("height") or 0)
-        if bs <= 1 or area > 900_000:
+        area = row_areas.get(row["image_id"], 0)
+        if bs <= 1 or area <= 0 or area > 1_000_000:
+            cap = 1
+        elif area <= 200_000:
+            cap = max(bs, 5)
+        elif area <= 350_000:
+            cap = max(bs, 4)
+        elif area <= 600_000:
+            cap = max(bs, 3)
+        else:
+            cap = max(bs, 2)
+        if cap == 1:
             if cur:
                 batches.append(cur)
                 cur = []
             batches.append([row])
         else:
+            if cur and (len(cur) >= min(cur_cap, cap)):
+                batches.append(cur)
+                cur = []
+            if not cur:
+                cur_cap = cap
             cur.append(row)
-            if len(cur) >= bs:
+            if len(cur) >= cur_cap:
                 batches.append(cur)
                 cur = []
     if cur:
         batches.append(cur)
 
-    step_num = 0
-    for batch_rows in tqdm(batches, desc=f"P3 ColQwen encode [{level}]"):
-        if len(batch_rows) == 1:
-            embs_by_id[batch_rows[0]["image_id"]] = _encode_one(batch_rows[0])
-        else:
-            pil_imgs = []
-            for row in batch_rows:
-                img_path = resolve_image_path(row, pages_dir, level)
-                with Image.open(img_path) as im:
-                    pil_imgs.append(im.convert("RGB"))
-            try:
-                inputs = processor.process_images(pil_imgs).to(model.device)
-                with torch.inference_mode():
-                    out = model(**inputs)
-                attn_mask = inputs.get("attention_mask")
-                for j, (row, vec) in enumerate(zip(batch_rows, out)):
-                    if attn_mask is not None:
-                        vec = vec[attn_mask[j].bool()]
-                    embs_by_id[row["image_id"]] = vec.to(dtype=torch.float16, device="cpu")
-                del inputs, out
-            except RuntimeError as exc:
-                if "out of memory" in str(exc).lower() and torch.cuda.is_available():
-                    torch.cuda.empty_cache()
-                    for row in batch_rows:
-                        embs_by_id[row["image_id"]] = _encode_one(row)
-                else:
-                    raise
+    def _load_batch_pils(b_rows: list[dict[str, Any]]) -> list[Image.Image]:
+        imgs: list[Image.Image] = []
+        for row in b_rows:
+            img_path = resolve_image_path(row, pages_dir, level)
+            with Image.open(img_path) as im:
+                imgs.append(im.convert("RGB"))
+        return imgs
 
-        step_num += 1
-        if torch.cuda.is_available() and (step_num % 24 == 0):
-            torch.cuda.empty_cache()
+    def _encode_pils_recursive(b_rows: list[dict[str, Any]], b_pils: list[Image.Image]) -> None:
+        if len(b_rows) == 1:
+            inp = processor.process_images([b_pils[0]]).to(model.device)
+            with torch.inference_mode():
+                out = model(**inp)[0]
+            attn = inp.get("attention_mask")
+            if attn is not None:
+                out = out[attn[0].bool()]
+            embs_by_id[b_rows[0]["image_id"]] = out.to(dtype=torch.float16, device="cpu")
+            del inp, out
+            return
+        try:
+            inputs = processor.process_images(b_pils).to(model.device)
+            with torch.inference_mode():
+                out = model(**inputs)
+            attn_mask = inputs.get("attention_mask")
+            for j, (row, vec) in enumerate(zip(b_rows, out)):
+                if attn_mask is not None:
+                    vec = vec[attn_mask[j].bool()]
+                embs_by_id[row["image_id"]] = vec.to(dtype=torch.float16, device="cpu")
+            del inputs, out
+        except RuntimeError as exc:
+            if "out of memory" in str(exc).lower() and torch.cuda.is_available():
+                torch.cuda.empty_cache()
+                mid = len(b_rows) // 2
+                _encode_pils_recursive(b_rows[:mid], b_pils[:mid])
+                _encode_pils_recursive(b_rows[mid:], b_pils[mid:])
+            else:
+                raise
+
+    step_num = 0
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        prefetch_futs = {}
+        prefetch_ahead = 4
+        for idx_p in range(min(prefetch_ahead, len(batches))):
+            prefetch_futs[idx_p] = pool.submit(_load_batch_pils, batches[idx_p])
+
+        for b_idx, batch_rows in enumerate(tqdm(batches, desc=f"P3 ColQwen encode [{level}]")):
+            nxt = b_idx + prefetch_ahead
+            if nxt < len(batches):
+                prefetch_futs[nxt] = pool.submit(_load_batch_pils, batches[nxt])
+            pil_imgs = prefetch_futs.pop(b_idx).result()
+            _encode_pils_recursive(batch_rows, pil_imgs)
+
+            step_num += 1
+            if torch.cuda.is_available() and (step_num % 24 == 0):
+                torch.cuda.empty_cache()
 
     doc_embs: list[Any] = [embs_by_id[iid] for iid in image_ids]
     if torch.cuda.is_available():

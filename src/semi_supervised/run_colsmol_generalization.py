@@ -27,7 +27,6 @@ from tqdm import tqdm
 from colpali_engine.models import ColIdefics3, ColIdefics3Processor
 from peft import LoraConfig, PeftModel, get_peft_model
 
-from src.data.degrade_docs import degrade_image_pil
 from src.eval.retrieval_metrics import evaluate_rankings, paired_bootstrap_pvalue
 from src.pipelines.common import (
     load_config,
@@ -37,7 +36,8 @@ from src.pipelines.common import (
     resolve_image_path,
     save_rankings,
 )
-from src.semi_supervised.losses import (
+from src.semi_supervised.train_qlora_colqwen import (
+    load_unlabeled_view_pil,
     bidirectional_patch_maxsim_loss,
     maxsim_infonce_loss,
     query_consistency_loss,
@@ -58,8 +58,20 @@ def _maxsim_score(q_emb: torch.Tensor, d_emb: torch.Tensor) -> float:
     return float(sim.max(dim=-1).values.sum())
 
 
+def load_colsmol_processor(model_name: str) -> Any:
+    from huggingface_hub import snapshot_download
+
+    try:
+        return ColIdefics3Processor.from_pretrained(model_name)
+    except TypeError:
+        local_dir = snapshot_download(
+            model_name, ignore_patterns=["*.safetensors", "*.bin", "*.pt", "*.jinja"]
+        )
+        return ColIdefics3Processor.from_pretrained(local_dir)
+
+
 def load_colsmol(model_name: str, adapter_dir: Path | None = None, trainable: bool = False) -> tuple[Any, Any]:
-    proc = ColIdefics3Processor.from_pretrained(model_name)
+    proc = load_colsmol_processor(model_name)
     model = ColIdefics3.from_pretrained(model_name, torch_dtype=torch.bfloat16, device_map="cuda:0")
     if adapter_dir is not None and (adapter_dir / "adapter_config.json").exists():
         if hasattr(model, "peft_config"):
@@ -68,6 +80,8 @@ def load_colsmol(model_name: str, adapter_dir: Path | None = None, trainable: bo
         else:
             model = PeftModel.from_pretrained(model, str(adapter_dir))
     if trainable:
+        if hasattr(model, "config"):
+            model.config.use_cache = False
         if hasattr(model, "peft_config") or isinstance(model, PeftModel):
             for n, p in model.named_parameters():
                 p.requires_grad = ("lora_" in n)
@@ -77,8 +91,13 @@ def load_colsmol(model_name: str, adapter_dir: Path | None = None, trainable: bo
                 target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
             )
             model = get_peft_model(model, lcfg)
+        if hasattr(model, "enable_input_require_grads"):
+            model.enable_input_require_grads()
         if hasattr(model, "gradient_checkpointing_enable"):
-            model.gradient_checkpointing_enable()
+            try:
+                model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+            except TypeError:
+                model.gradient_checkpointing_enable()
         model.train()
     else:
         model.eval()
@@ -99,6 +118,13 @@ def encode_single_query(model: Any, proc: Any, text: str) -> torch.Tensor:
     return F.normalize(out[mask], dim=-1)
 
 
+def encode_images_batch(model: Any, proc: Any, imgs: list[Image.Image]) -> list[torch.Tensor]:
+    batch = proc.process_images(imgs).to(model.device)
+    outs = model(**batch)
+    masks = batch["attention_mask"].bool()
+    return [F.normalize(outs[i][masks[i]], dim=-1) for i in range(len(imgs))]
+
+
 def evaluate_colsmol(
     cfg: dict[str, Any],
     model_name: str,
@@ -106,6 +132,7 @@ def evaluate_colsmol(
     tag: str,
     levels: list[str] = ["clean", "mild", "severe"],
     max_side: int = 768,
+    batch_size: int = 2,
 ) -> list[dict[str, Any]]:
     cache_dir = Path(cfg["paths"]["cache_dir"])
     pages_dir = Path(cfg["paths"]["pages_dir"])
@@ -134,11 +161,43 @@ def evaluate_colsmol(
     for level in levels:
         t0 = time.perf_counter()
         img_embs: dict[str, torch.Tensor] = {}
+        # Group similar aspect ratios / resolutions to minimize Idefics3 tile-padding waste and prevent 8 GB WDDM paging
+        ordered_rows = []
+        for r in corpus_rows:
+            p = resolve_image_path(r, pages_dir, level)
+            with Image.open(p) as im:
+                w, h = im.size
+            ar = max(w, h) / max(1, min(w, h))
+            ordered_rows.append((ar, w * h, r))
+        ordered_rows.sort(key=lambda x: (round(x[0], 1), x[1]))
+        sorted_corpus = [x[2] for x in ordered_rows]
+
         with torch.inference_mode():
-            for r in tqdm(corpus_rows, desc=f"{tag} encode [{level}]"):
-                with Image.open(resolve_image_path(r, pages_dir, level)) as im:
-                    rgb = _cap_pil(im.convert("RGB"), max_side)
-                img_embs[r["image_id"]] = encode_single_image(model, proc, rgb).to(torch.float16).cpu()
+            for bi, i in enumerate(tqdm(range(0, len(sorted_corpus), batch_size), desc=f"{tag} encode [{level}|bs={batch_size}]")):
+                sub = sorted_corpus[i : i + batch_size]
+                rgbs = []
+                max_ar = 1.0
+                for r in sub:
+                    with Image.open(resolve_image_path(r, pages_dir, level)) as im:
+                        rgb = _cap_pil(im.convert("RGB"), max_side)
+                        w, h = rgb.size
+                        max_ar = max(max_ar, max(w, h) / max(1, min(w, h)))
+                        rgbs.append(rgb)
+                if max_ar >= 2.2 and len(rgbs) > 1:
+                    embs = [encode_single_image(model, proc, im) for im in rgbs]
+                else:
+                    try:
+                        embs = encode_images_batch(model, proc, rgbs)
+                    except RuntimeError as exc:
+                        if "out of memory" in str(exc).lower():
+                            torch.cuda.empty_cache()
+                            embs = [encode_single_image(model, proc, im) for im in rgbs]
+                        else:
+                            raise
+                for r, e in zip(sub, embs):
+                    img_embs[r["image_id"]] = e.to(torch.float16).cpu()
+                if bi % 16 == 15:
+                    torch.cuda.empty_cache()
         idx_sec = round((time.perf_counter() - t0) / max(1, len(corpus_rows)), 4)
 
         records: list[dict[str, Any]] = []
@@ -161,11 +220,16 @@ def evaluate_colsmol(
             })
         save_rankings(records, cache_dir / f"rankings_{tag}_{level}.jsonl")
 
+        def _eval_recs(recs: list[dict[str, Any]]) -> dict[str, float]:
+            preds = {r["qid"]: [x["image_id"] for x in r["results"]] for r in recs}
+            gts = {r["qid"]: r["evidence_images"] for r in recs}
+            return evaluate_rankings(preds, gts)
+
         test_recs = [r for r in records if r.get("split", "test") == "test"]
         vi_recs = [r for r in test_recs if r["language"] == "vi"]
         en_recs = [r for r in test_recs if r["language"] == "en"]
-        vi_m = evaluate_rankings(vi_recs)
-        en_m = evaluate_rankings(en_recs)
+        vi_m = _eval_recs(vi_recs)
+        en_m = _eval_recs(en_recs)
 
         p_vs_zs = ""
         zs_rank_path = cache_dir / f"rankings_colsmol_zs_{level}.jsonl"
@@ -212,8 +276,9 @@ def build_colsmol_teacher_cache(
     k_neg: int = 16,
 ) -> list[dict[str, Any]]:
     cache_subdir.mkdir(parents=True, exist_ok=True)
-    manifest_path = Path(cfg["paths"]["cache_dir"]) / "semi_sup" / "unlabeled_manifest.jsonl"
-    raw_u = [json.loads(l) for l in manifest_path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    manifest_path = Path("data/unlabeled_vi/unlabeled_manifest.csv")
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        raw_u = list(csv.DictReader(f))
     allowed = {"viinfographic_train", "viocrvqa_train", "vitextvqa_train"}
     by_src: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in raw_u:
@@ -246,21 +311,64 @@ def build_colsmol_teacher_cache(
 
     model, proc = load_colsmol(model_name, adapter_dir=None, trainable=False)
     with torch.inference_mode():
-        # 1. Unlabeled clean patch embeddings
+        # 1. Unlabeled clean patch embeddings (adaptive bs=2 to stay strictly inside 8 GB GDDR6)
         u_embs: dict[str, torch.Tensor] = {}
-        for r in tqdm(unlab_rows, desc="ColSmol Teacher [unlab]"):
-            with Image.open(r["clean_path"]) as im:
-                rgb = _cap_pil(im.convert("RGB"), max_side)
-            u_embs[r["doc_id"]] = encode_single_image(model, proc, rgb).to(torch.float16).cpu()
+        bs = 2
+        for bi, i in enumerate(tqdm(range(0, len(unlab_rows), bs), desc="ColSmol Teacher [unlab|bs=2]")):
+            sub = unlab_rows[i : i + bs]
+            rgbs = []
+            max_ar = 1.0
+            for r in sub:
+                with Image.open(r["clean_path"]) as im:
+                    rgb = _cap_pil(im.convert("RGB"), max_side)
+                    w, h = rgb.size
+                    max_ar = max(max_ar, max(w, h) / max(1, min(w, h)))
+                    rgbs.append(rgb)
+            if max_ar >= 2.2 and len(rgbs) > 1:
+                embs = [encode_single_image(model, proc, im) for im in rgbs]
+            else:
+                try:
+                    embs = encode_images_batch(model, proc, rgbs)
+                except RuntimeError as exc:
+                    if "out of memory" in str(exc).lower():
+                        torch.cuda.empty_cache()
+                        embs = [encode_single_image(model, proc, im) for im in rgbs]
+                    else:
+                        raise
+            for r, e in zip(sub, embs):
+                u_embs[r["image_id"]] = e.to(torch.float16).cpu()
+            if bi % 20 == 19:
+                torch.cuda.empty_cache()
         torch.save(u_embs, u_pt)
 
-        # 2. Dev clean corpus pages + query anchors + hard negatives
+        # 2. Dev clean corpus pages + query anchors + hard negatives (adaptive bs=2)
         vi_corpus = [r for r in corpus_rows if r["language"] == "vi"]
         dev_img_embs: dict[str, torch.Tensor] = {}
-        for r in tqdm(vi_corpus, desc="ColSmol Teacher [dev_pool]"):
-            with Image.open(resolve_image_path(r, pages_dir, "clean")) as im:
-                rgb = _cap_pil(im.convert("RGB"), max_side)
-            dev_img_embs[r["image_id"]] = encode_single_image(model, proc, rgb).to(torch.float16).cpu()
+        for bi, i in enumerate(tqdm(range(0, len(vi_corpus), bs), desc="ColSmol Teacher [dev_pool|bs=2]")):
+            sub = vi_corpus[i : i + bs]
+            rgbs = []
+            max_ar = 1.0
+            for r in sub:
+                with Image.open(resolve_image_path(r, pages_dir, "clean")) as im:
+                    rgb = _cap_pil(im.convert("RGB"), max_side)
+                    w, h = rgb.size
+                    max_ar = max(max_ar, max(w, h) / max(1, min(w, h)))
+                    rgbs.append(rgb)
+            if max_ar >= 2.2 and len(rgbs) > 1:
+                embs = [encode_single_image(model, proc, im) for im in rgbs]
+            else:
+                try:
+                    embs = encode_images_batch(model, proc, rgbs)
+                except RuntimeError as exc:
+                    if "out of memory" in str(exc).lower():
+                        torch.cuda.empty_cache()
+                        embs = [encode_single_image(model, proc, im) for im in rgbs]
+                    else:
+                        raise
+            for r, e in zip(sub, embs):
+                dev_img_embs[r["image_id"]] = e.to(torch.float16).cpu()
+            if bi % 20 == 19:
+                torch.cuda.empty_cache()
 
         q_anchors: dict[str, torch.Tensor] = {}
         hard_negs: dict[str, list[str]] = {}
@@ -361,14 +469,10 @@ def train_colsmol_anchorpatch(
                     l_q = query_consistency_loss(q_emb, t_q)
                     loss_val = l_sup + lambda_q * l_q
                 else:
-                    lvl = rng.choices(levels, weights=probs, k=1)[0]
-                    with Image.open(item["clean_path"]) as im:
-                        rgb = _cap_pil(im.convert("RGB"), max_side)
-                    if lvl != "clean":
-                        h = int(hashlib.sha256(f"{seed}:{ep}:{item['doc_id']}:{lvl}".encode()).hexdigest()[:8], 16)
-                        rgb = degrade_image_pil(rgb, level=lvl, seed=h)
+                    lvl_key = rng.choices(["clean_path", "mild_path", "severe_path"], weights=probs, k=1)[0]
+                    rgb = load_unlabeled_view_pil(item, lvl_key, cfg, epoch=ep, seed=seed, max_side=max_side)
                     s_emb = encode_single_image(model, proc, rgb)
-                    t_emb = u_embs[item["doc_id"]].to(model.device, dtype=torch.bfloat16)
+                    t_emb = u_embs[item["image_id"]].to(model.device, dtype=torch.bfloat16)
                     loss_val = bidirectional_patch_maxsim_loss(s_emb, t_emb)
 
             (loss_val / float(grad_accum)).backward()

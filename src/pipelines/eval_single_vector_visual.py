@@ -32,10 +32,10 @@ from src.pipelines.common import (
 
 def evaluate_siglip2(
     cfg: dict[str, Any],
-    model_name: str = "google/siglip2-so400m-patch14-384",
+    model_name: str = "google/siglip2-base-patch16-384",
     levels: list[str] = ["clean", "mild", "severe"],
-    batch_size: int = 8,
-    tag: str = "siglip2_so400m",
+    batch_size: int = 32,
+    tag: str = "siglip2_base384",
 ) -> None:
     cache_dir = Path(cfg["paths"]["cache_dir"])
     pages_dir = Path(cfg["paths"]["pages_dir"])
@@ -111,11 +111,16 @@ def evaluate_siglip2(
         rank_path = cache_dir / f"rankings_{tag}_{level}.jsonl"
         save_rankings(records, rank_path)
 
+        def _eval_recs(recs: list[dict[str, Any]]) -> dict[str, float]:
+            preds = {r["qid"]: [x["image_id"] for x in r["results"]] for r in recs}
+            gts = {r["qid"]: r["evidence_images"] for r in recs}
+            return evaluate_rankings(preds, gts)
+
         test_recs = [r for r in records if r.get("split", "test") == "test"]
         vi_recs = [r for r in test_recs if r["language"] == "vi"]
         en_recs = [r for r in test_recs if r["language"] == "en"]
-        vi_m = evaluate_rankings(vi_recs)
-        en_m = evaluate_rankings(en_recs)
+        vi_m = _eval_recs(vi_recs)
+        en_m = _eval_recs(en_recs)
 
         row = {
             "tag": tag,
@@ -128,7 +133,7 @@ def evaluate_siglip2(
             "query_ms": query_ms,
         }
         for ds in ("viocrvqa", "viinfographicvqa", "vitextvqa"):
-            sub_m = evaluate_rankings([r for r in vi_recs if r["source_dataset"] == ds])
+            sub_m = _eval_recs([r for r in vi_recs if r["source_dataset"] == ds])
             row[f"{ds}_ndcg5"] = round(sub_m["ndcg@5"] * 100.0, 2)
         summary_rows.append(row)
         print(f"[{tag} | {level}] VI R@1={row['vi_r1']:.2f}%, VI NDCG@5={row['vi_ndcg5']:.2f}%, EN={row['en_ndcg5']:.2f}%, idx={idx_sec_per_img:.3f}s/img")
@@ -144,8 +149,8 @@ def evaluate_siglip2(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/experiment.yaml")
-    parser.add_argument("--model", default="google/siglip2-so400m-patch14-384")
-    parser.add_argument("--batch-size", type=int, default=8)
+    parser.add_argument("--model", default="google/siglip2-base-patch16-384")
+    parser.add_argument("--batch-size", type=int, default=32)
     args = parser.parse_args()
     cfg = load_config(args.config)
     evaluate_siglip2(cfg, model_name=args.model, batch_size=args.batch_size)

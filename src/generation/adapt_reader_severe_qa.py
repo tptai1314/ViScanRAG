@@ -78,7 +78,14 @@ def train_reader_qlora(
 
     model_name = cfg["generation"].get("open_model", "Qwen/Qwen2.5-VL-3B-Instruct")
     model, processor = load_qwen25_vl(model_name, load_in_4bit=True)
-    model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    model.config.use_cache = False
+    model = prepare_model_for_kbit_training(
+        model,
+        use_gradient_checkpointing=True,
+        gradient_checkpointing_kwargs={"use_reentrant": False},
+    )
+    if hasattr(model, "enable_input_require_grads"):
+        model.enable_input_require_grads()
     lora_cfg = LoraConfig(
         r=8,
         lora_alpha=16,

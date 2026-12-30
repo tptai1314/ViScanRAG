@@ -1,0 +1,4 @@
+tag,model,level,vi_r1,vi_ndcg5,en_ndcg5,index_sec_per_img,query_ms,viocrvqa_ndcg5,viinfographicvqa_ndcg5,vitextvqa_ndcg5
+siglip2_base384,google/siglip2-base-patch16-384,clean,41.9,53.18,46.58,0.055,0.88,66.42,51.23,41.9
+siglip2_base384,google/siglip2-base-patch16-384,mild,42.86,54.65,47.04,0.0601,0.88,65.27,51.32,47.35
+siglip2_base384,google/siglip2-base-patch16-384,severe,43.17,52.5,40.95,0.0653,0.88,64.71,50.13,42.67

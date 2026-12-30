@@ -1,0 +1,4 @@
+tag,level,vi_r1,vi_ndcg5,en_ndcg5,p_vs_zs,index_sec_per_img,query_ms
+colsmol_sup_only,clean,15.56,23.88,84.14,0.4821,0.5608,59.91
+colsmol_sup_only,mild,16.19,23.08,81.97,0.0116,0.5513,59.91
+colsmol_sup_only,severe,10.16,16.81,73.93,0.0046,0.568,59.91

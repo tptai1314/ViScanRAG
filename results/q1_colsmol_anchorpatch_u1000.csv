@@ -1,0 +1,4 @@
+tag,level,vi_r1,vi_ndcg5,en_ndcg5,p_vs_zs,index_sec_per_img,query_ms
+colsmol_anchorpatch_u1000,clean,16.51,24.67,84.14,0.02779,0.5666,64.53
+colsmol_anchorpatch_u1000,mild,16.51,23.87,82.1,0.0004,0.6472,64.53
+colsmol_anchorpatch_u1000,severe,11.43,18.2,73.45,0.0002,0.5548,64.53
