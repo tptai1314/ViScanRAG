@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  30 DEC 2026 14:01
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.29)  30 DEC 2026 14:52
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -1251,7 +1251,7 @@ Overfull \hbox (3.06276pt too wide) in paragraph at lines 35--36
 \T1/cmtt/m/n/10 bfloat16\T1/ptm/m/n/10 (-20) ,
  []
 
-[9]
+
 Overfull \hbox (1.98474pt too wide) in paragraph at lines 41--47
 \T1/ptm/m/n/10 (-20) sim-i-lar-ity (top-20): \T1/ptm/b/n/10 (-20) P1 \T1/ptm/m/
 n/10 (-20) (Pad-dleOCR v3 GPU [[]], \T1/cmtt/m/n/10 PP-OCRv6_medium\T1/ptm/m/n/
@@ -1259,8 +1259,8 @@ n/10 (-20) (Pad-dleOCR v3 GPU [[]], \T1/cmtt/m/n/10 PP-OCRv6_medium\T1/ptm/m/n/
 T1/ptm/m/n/10 (-20) );
  []
 
-) (sections/05_results.tex [10]
-<figures/fig2_diacritic_and_error_diagnosis.pdf, id=356, 724.85208pt x 251.2823
+[9]) (sections/05_results.tex [10]
+<figures/fig2_diacritic_and_error_diagnosis.pdf, id=359, 724.85208pt x 251.2823
 6pt>
 File: figures/fig2_diacritic_and_error_diagnosis.pdf Graphic file (type pdf)
 <use figures/fig2_diacritic_and_error_diagnosis.pdf>
@@ -1268,11 +1268,8 @@ Package pdftex.def Info: figures/fig2_diacritic_and_error_diagnosis.pdf  used o
 n input line 16.
 (pdftex.def)             Requested size: 333.24092pt x 115.52226pt.
  (tables/tab_diacritics_qa.tex) [11 <./figures/fig2_diacritic_and_error_diagnos
-is.pdf>] (tables/tab_main_benchmark.tex
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [12])
-<figures/fig3_main_comparison_and_pareto.pdf, id=490, 746.53307pt x 269.36147pt
+is.pdf>] (tables/tab_main_benchmark.tex)
+<figures/fig3_main_comparison_and_pareto.pdf, id=485, 746.53307pt x 269.36147pt
 >
 File: figures/fig3_main_comparison_and_pareto.pdf Graphic file (type pdf)
 <use figures/fig3_main_comparison_and_pareto.pdf>
@@ -1280,17 +1277,19 @@ Package pdftex.def Info: figures/fig3_main_comparison_and_pareto.pdf  used on i
 nput line 45.
 (pdftex.def)             Requested size: 333.24092pt x 120.23743pt.
 
-[13]
+[12]
+Underfull \vbox (badness 2302) has occurred while \output is active []
+
+ [13]
 Overfull \hbox (3.93239pt too wide) in paragraph at lines 75--79
  []\T1/ptm/m/it/10 (-20) Scaling Di-ag-nos-tics from 0 to 5,000 Im-ages and Mul
 ti-Seed Vari-ance.[] \T1/ptm/m/n/10 (-20) Scal-ing \T1/cmtt/m/n/10 cons_only
  []
 
-[14 <./figures/fig3_main_comparison_and_pareto.pdf>]
 (tables/tab_ablation_scaling.tex
 LaTeX Font Info:    Font shape `T1/cmtt/bx/n' in size <7> not available
 (Font)              Font shape `T1/cmtt/m/n' tried instead on input line 38.
-)
+ [14 <./figures/fig3_main_comparison_and_pareto.pdf>])
 <figures/fig4_drift_ablation_scaling.pdf, id=647, 740.02412pt x 267.14915pt>
 File: figures/fig4_drift_ablation_scaling.pdf Graphic file (type pdf)
 <use figures/fig4_drift_ablation_scaling.pdf>
@@ -1303,45 +1302,42 @@ File: figures/fig5_convergence_5epoch.pdf Graphic file (type pdf)
 Package pdftex.def Info: figures/fig5_convergence_5epoch.pdf  used on input lin
 e 93.
 (pdftex.def)             Requested size: 333.24092pt x 118.2408pt.
- [15] [16 <./figures/fig4_drift_ablation_scaling.pdf>] (tables/tab_q1_generaliz
-ation.tex)
-<figures/fig7_q1_sensitivity_and_backbone.pdf, id=819, 746.53307pt x 259.18394p
+ [15] (tables/tab_q1_generalization.tex)
+<figures/fig7_q1_sensitivity_and_backbone.pdf, id=664, 746.53307pt x 259.18394p
 t>
 File: figures/fig7_q1_sensitivity_and_backbone.pdf Graphic file (type pdf)
 <use figures/fig7_q1_sensitivity_and_backbone.pdf>
 Package pdftex.def Info: figures/fig7_q1_sensitivity_and_backbone.pdf  used on 
-input line 123.
+input line 124.
 (pdftex.def)             Requested size: 333.24092pt x 115.69438pt.
- (tables/tab_domain_crosslingual.tex)
-<figures/fig5_domain_and_crosslingual.pdf, id=824, 739.23584pt x 258.61226pt>
+ [16 <./figures/fig4_drift_ablation_scaling.pdf>] (tables/tab_domain_crosslingu
+al.tex)
+<figures/fig5_domain_and_crosslingual.pdf, id=826, 739.23584pt x 258.61226pt>
 File: figures/fig5_domain_and_crosslingual.pdf Graphic file (type pdf)
 <use figures/fig5_domain_and_crosslingual.pdf>
 Package pdftex.def Info: figures/fig5_domain_and_crosslingual.pdf  used on inpu
-t line 146.
+t line 147.
 (pdftex.def)             Requested size: 333.24092pt x 116.57962pt.
-<figures/fig6_qualitative_diagnosis.pdf, id=825, 801.32976pt x 239.24886pt>
+<figures/fig6_qualitative_diagnosis.pdf, id=827, 801.32976pt x 239.24886pt>
 File: figures/fig6_qualitative_diagnosis.pdf Graphic file (type pdf)
 <use figures/fig6_qualitative_diagnosis.pdf>
 Package pdftex.def Info: figures/fig6_qualitative_diagnosis.pdf  used on input 
-line 155.
+line 156.
 (pdftex.def)             Requested size: 340.17958pt x 101.5644pt.
 
-Underfull \hbox (badness 1057) in paragraph at lines 159--159
+Underfull \hbox (badness 1057) in paragraph at lines 160--160
 []\T1/ptm/b/n/9 (+20) Fig.8. []\T1/ptm/m/n/9 (+20) Severe Vi-TextVQA qual-i-ta-
 tive cases. (a) Neon glare and $\OT1/ztmcm/m/n/9 0\OML/ztmcm/m/it/9 :\OT1/ztmcm
 /m/n/9 40\OMS/ztmcm/m/n/9 ^^B$ \T1/ptm/m/n/9 (+20) blur push Pad-
  []
 
+[17 <./figures/fig5_convergence_5epoch.pdf>]) (sections/06_discussion.tex
+[18] [19 <./figures/fig7_q1_sensitivity_and_backbone.pdf>]
+Underfull \vbox (badness 3271) has occurred while \output is active []
 
-Underfull \vbox (badness 3168) has occurred while \output is active []
-
- [17 <./figures/fig5_convergence_5epoch.pdf>]) (sections/06_discussion.tex [18]
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
- [19 <./figures/fig7_q1_sensitivity_and_backbone.pdf>] [20 <./figures/fig5_doma
-in_and_crosslingual.pdf> <./figures/fig6_qualitative_diagnosis.pdf>])
-(sections/07_conclusion.tex [21]) (main.bbl [22] [23]) [24] (main.aux)
+ [20 <./figures/fig5_domain_and_crosslingual.pdf> <./figures/fig6_qualitative_d
+iagnosis.pdf>]) (sections/07_conclusion.tex [21]) (main.bbl [22] [23]) [24] (ma
+in.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
@@ -1350,11 +1346,11 @@ Package rerunfilecheck Info: File `main.out' has not changed.
 (rerunfilecheck)             Checksum: 1E366A56BC7D9EEEF9B1F7713CFBD602;565.
  ) 
 Here is how much of TeX's memory you used:
- 25658 strings out of 467871
- 472576 string characters out of 5417891
- 901014 words of memory out of 5000000
+ 25667 strings out of 467871
+ 472660 string characters out of 5417891
+ 900367 words of memory out of 5000000
  53369 multiletter control sequences out of 15000+600000
- 741230 words of font info for 482 fonts, out of 8000000 for 9000
+ 741698 words of font info for 488 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  99i,13n,108p,1343b,735s stack positions out of 10000i,1000n,20000p,200000b,200000s
  <C:\Users\Lenovo\AppData\Local\MiKTeX\fonts/pk/ljfour/jknappen/ec/dpi600\eci
@@ -1376,7 +1372,7 @@ ymbol/usyr.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/t
 imes/utmb8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw/
 times/utmr8a.pfb><C:/Users/Lenovo/AppData/Local/Programs/MiKTeX/fonts/type1/urw
 /times/utmri8a.pfb>
-Output written on main.pdf (24 pages, 3648056 bytes).
+Output written on main.pdf (24 pages, 3647962 bytes).
 PDF statistics:
  1664 PDF objects out of 1728 (max. 8388607)
  129 named destinations out of 1000 (max. 500000)
