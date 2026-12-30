@@ -1,0 +1,30 @@
+\begin{table}[t]
+\centering
+\caption{Hyperparameter sensitivity, large-scale query anchoring, and second-backbone generalization on the unified 8\,GB RTX~4060 GPU ($\eta=1.5\times 10^{-5}$, seed~42). \textbf{Panel A}: Four-point $\lambda_q$ sweep at $|D_U|=1{,}000$ (2 epochs) and unanchored vs.\ anchored control at $|D_U|=3{,}750$ (1 epoch, $R_{\text{dev}}=2$), reporting query alignment $q_{\cos}$ to frozen Teacher queries. \textbf{Panel B}: Architecture-agnostic transfer on \texttt{ColSmol-500M} (\texttt{ColIdefics3}, bf16, 1.92\,GB peak VRAM, $p_{\text{ZS}}$ and $p_{\text{sup}}$ denote two-sided paired bootstrap $p$ on Severe VI NDCG@5).}
+\label{tab:q1_gen}
+\scriptsize
+\setlength{\tabcolsep}{1.55pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\multicolumn{9}{@{}l}{\textbf{Panel A: Query Anchor Sensitivity ($\lambda_q$) and Large-Scale Anchoring (ColQwen2.5, $\eta=1.5\times 10^{-5}$)}} \\
+\midrule
+Configuration & $|D_U|$ & $\lambda_q$ & VI Cln & VI Mld & VI Sev & EN Cln & EN Sev & $q_{\cos}$ \\
+\midrule
+\texttt{cons\_only} (No Anchor) & 1,000 & 0.00 & 83.50 & 82.86 & 79.64 & \textbf{95.57} & 91.80 & 0.805 \\
+\texttt{cons\_only} (Light Anchor) & 1,000 & 0.25 & 82.89 & 82.20 & 78.95 & 95.53 & 92.08 & 0.832 \\
+\texttt{cons\_only} (Default Anchor) & 1,000 & 1.00 & 82.31 & 81.90 & 77.76 & 94.87 & 92.16 & 0.886 \\
+\texttt{cons\_only} (Strong Anchor) & 1,000 & 2.00 & 81.76 & 81.20 & 77.29 & 94.57 & \textbf{92.45} & \textbf{0.922} \\
+\midrule
+\texttt{cons\_only} (No Anchor, s42) & 3,750 & 0.00 & \textbf{83.63} & \textbf{83.76} & \textbf{80.25} & 95.34 & 91.48 & 0.733 \\
+\texttt{cons\_only} (Anchored, s42) & 3,750 & 1.00 & 83.09 & 82.71 & 80.07 & 95.03 & \textbf{92.51} & \textbf{0.882} \\
+\midrule
+\multicolumn{9}{@{}l}{\textbf{Panel B: Second Late-Interaction Backbone Generalization (\texttt{ColSmol-500M} / \texttt{ColIdefics3}, bf16)}} \\
+\midrule
+Variant (\texttt{ColSmol-500M}) & $|D_U|$ & $\lambda_q$ & VI Cln & VI Mld & VI Sev & EN Cln & EN Sev & Sev.\ $p_{\text{ZS}} / p_{\text{sup}}$ \\
+\midrule
+Zero-Shot \texttt{ColSmol-500M} & 0 & -- & 23.68 & 22.06 & 15.94 & 83.79 & 73.27 & -- \\
+\texttt{sup\_only} (Dev-Only, 2 ep) & 0 & 1.00 & 23.88 & 23.08 & 16.81 & \textbf{84.14} & \textbf{73.93} & .0046 / -- \\
+\textbf{AnchorPatch} (\texttt{cons\_only}, 2 ep) & 1,000 & 1.00 & \textbf{24.67} & \textbf{23.87} & \textbf{18.20} & \textbf{84.14} & 73.45 & \textbf{.0002} / \textbf{.0008} \\
+\bottomrule
+\end{tabular}
+\end{table}

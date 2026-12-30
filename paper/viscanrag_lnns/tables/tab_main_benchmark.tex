@@ -1,6 +1,6 @@
 \begin{table}[t]
 \centering
-\caption{Main held-out Vietnamese Test retrieval (\texttt{R@1}, \texttt{NDCG@5}, \%, $n=315$) and full-corpus Severe indexing throughput (s/image) evaluated entirely under the single unified 8\,GB RTX~4060 environment. Fusion latencies sum both branches (P2b+P3). All QLoRA variants share the identical learning rate ($\eta = 1.5\times 10^{-5}$). The final row reports mean$\pm$std over three independent training seeds $\{42, 102, 202\}$. Best mean per column in \textbf{bold}.}
+\caption{Main held-out Vietnamese Test retrieval (\texttt{R@1}, \texttt{NDCG@5}, \%, $n=315$) and full-corpus Severe indexing throughput (s/image) spanning four retrieval paradigms (classical OCR, VLM-OCR, single-vector visual, and late-interaction multi-vector visual) evaluated entirely on the single unified 8\,GB RTX~4060 GPU. Fusion latencies sum both branches (P2b+P3). All QLoRA variants share $\eta = 1.5\times 10^{-5}$. Final row reports mean$\pm$std over three independent training seeds $\{42, 102, 202\}$. Best accuracy and fastest multi-vector latency per column in \textbf{bold}.}
 \label{tab:main_benchmark}
 \scriptsize
 \setlength{\tabcolsep}{1.9pt}
@@ -12,6 +12,7 @@ System / Pipeline (Unified 8\,GB GPU) & R@1 & NDCG@5 & R@1 & NDCG@5 & R@1 & NDCG
 \midrule
 P1: PaddleOCR v3 (GPU) + BGE-M3 & 31.43 & 43.91 & 28.57 & 40.76 & 26.98 & 32.51 & 0.64 \\
 P2b: Qwen2.5-VL OCR + BGE-M3 & 63.17 & 72.42 & 59.68 & 67.96 & 55.56 & 63.45 & 5.38 \\
+SigLIP-2 Base 384 (Single-Vector) & 41.90 & 53.18 & 42.86 & 54.65 & 43.17 & 52.50 & 0.07 \\
 \midrule
 P3: ColQwen2.5 Zero-Shot & 68.25 & 75.82 & 70.16 & 78.35 & 62.54 & 70.11 & \textbf{0.57} \\
 F-MM: CombSUM Min-Max (P2b+P3) & 69.84 & 78.23 & 70.16 & 78.85 & 64.44 & 73.46 & 5.95 \\

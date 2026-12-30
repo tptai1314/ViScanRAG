@@ -1,9 +1,9 @@
 \begin{table}[t]
 \centering
-\caption{Vietnamese diacritic diagnostics and end-to-end QA error attribution under the unified 8\,GB RTX~4060 environment. \textbf{Panel A}: Document-side diacritic removal on Clean OCR text (\texttt{NoDiac.}, queries stay accented, NDCG@5 \%) and Severe OCR CER/DER relative to Clean OCR ($n=791$ for P1, $792$ for P2b). \textbf{Panel B}: Vietnamese Test ANLS (\%) under native contexts vs.\ fixed Severe raw images ($\tau=0.5$, 4-bit Qwen2.5-VL-3B generator), Severe Top-3 Hit Rate, and Severe retrieval/generation latency (ms/query; AnchorPatch $u{=}3.75\text{k}$, seed~42).}
+\caption{Vietnamese diacritic diagnostics and end-to-end QA error attribution under the unified 8\,GB RTX~4060 environment. \textbf{Panel A}: Document-side diacritic removal on Clean OCR text (\texttt{NoDiac.}, queries stay accented, NDCG@5 \%) and Severe OCR CER/DER relative to Clean OCR ($n=791$ for P1, $792$ for P2b). \textbf{Panel B}: Vietnamese Test ANLS (\%) under frozen 4-bit Qwen2.5-VL-3B (native contexts vs.\ fixed Severe images) and degradation-adapted QLoRA reader (\textbf{Sev Adpt.}, $r=8$, 3 epochs on 135 degraded Dev pairs), alongside Severe Top-3 Hit Rate and generation latency (ms/query; AnchorPatch $u{=}3.75\text{k}$, seed~42).}
 \label{tab:diacritics_qa}
 \scriptsize
-\setlength{\tabcolsep}{1.85pt}
+\setlength{\tabcolsep}{1.75pt}
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
 \multicolumn{8}{@{}l}{\textbf{Panel A: Diacritic Removal Sensitivity (VI $n=315$) and Severe OCR DER (\%)}} \\
@@ -15,17 +15,17 @@ P1 + B0 (BM25) & 42.01 & 37.31 & 31.51 & $-10.50$ & 80.78 & 56.12 & 18.92 \\
 P2b + BGE-M3 & 72.42 & 63.45 & 36.30 & $-36.12$ & 67.96 & 52.40 & 5.42 \\
 P2b + B0 (BM25) & 68.09 & 60.79 & 30.88 & $-37.21$ & 68.78 & 52.40 & 5.42 \\
 \midrule
-\multicolumn{8}{@{}l}{\textbf{Panel B: End-to-End QA (VI ANLS, \%), Severe Top-3 Hit Rate, and Latency (8\,GB GPU)}} \\
+\multicolumn{8}{@{}l}{\textbf{Panel B: End-to-End QA (VI ANLS, \%), Adapted Reader, Severe Hit@3, and Latency (8\,GB GPU)}} \\
 \midrule
-Pipeline & Cln ANLS & Mld ANLS & Sev (Nat.) & Sev (Img) & $\Delta_{\text{Img}}$ / Hit@3 & Ret.\ (ms) & Gen.\ (ms) \\
+Pipeline & Cln & Mld & Sev (Nat.) & Sev (Img) & \textbf{Sev (Adpt.)} & Hit@3 & Gen.\ (ms) \\
 \midrule
-P1 (PaddleOCR) & 18.77 & 17.33 & 12.25 & 17.85 & $+5.60$ / 31.75 & 6.3 & 373.6 \\
-P2b (Qwen2.5-VL OCR) & 31.61 & 30.67 & 23.09 & 28.27 & $+5.18$ / 65.08 & 4.1 & 409.0 \\
-P3 (ColQwen2.5 ZS) & 45.02 & 43.62 & 32.46 & 32.46 & 0.00 / 73.97 & 17.6 & 1,884.6 \\
-F-Z (P2b+P3 Z-Score) & 47.20 & \textbf{43.96} & \textbf{34.59} & \textbf{34.59} & 0.00 / 77.14 & 21.7 & 1,741.2 \\
+P1 (PaddleOCR) & 18.77 & 17.33 & 12.25 & 17.85 & -- & 31.75 & 373.6 \\
+P2b (Qwen2.5-VL OCR) & 31.61 & 30.67 & 23.09 & 28.27 & -- & 65.08 & 409.0 \\
+P3 (ColQwen2.5 ZS) & 45.02 & 43.62 & 32.46 & 32.46 & 32.77 & 73.97 & 1,884.6 \\
+F-Z (P2b+P3 Z-Score) & 47.20 & \textbf{43.96} & \textbf{34.59} & \textbf{34.59} & 33.41 & 77.14 & 1,741.2 \\
 \midrule
-\texttt{sup\_only} (best 5-ep) & \textbf{47.92} & 42.78 & 32.07 & 32.07 & 0.00 / 80.00 & 17.6 & 1,750.3 \\
-\textbf{AnchorPatch} ($u{=}3.75\text{k}$) & 47.45 & 43.19 & 31.97 & 31.97 & 0.00 / \textbf{82.22} & 17.6 & 1,825.8 \\
+\texttt{sup\_only} (best 5-ep) & \textbf{47.92} & 42.78 & 32.07 & 32.07 & 33.12 & 80.00 & 1,750.3 \\
+\textbf{AnchorPatch} ($u{=}3.75\text{k}$) & 47.45 & 43.19 & 31.97 & 31.97 & \textbf{34.12} & \textbf{82.22} & 1,825.8 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -87,6 +87,12 @@ Livathinos, N., Auer, C., Lysak, M., Nassar, A., Dolfi, M., Vagenas, P.,
 Mac{\'e}, Q., Loison, A., Faysse, M.: {ViDoRe} benchmark {V2}: Raising the bar
   for visual retrieval. arXiv preprint arXiv:2505.17166  (2025)
 
+\bibitem{marafioti2025smolvlm}
+Marafioti, A., Zohar, O., Farr{\'e}, M., Noyan, M., Bakouch, E., Cuenca, P.,
+  Zakka, C., Allal, L.B., Lozhkov, A., Tazi, N., Srivastav, V., Lochner, J.,
+  Lhoest, H., Raffel, C., von Werra, L., Wolf, T.: {SmolVLM}: Redefining small
+  and efficient multimodal models. arXiv preprint arXiv:2504.05299  (2025)
+
 \bibitem{mathew2022infographicvqa}
 Mathew, M., Bagal, V., Tito, R., Karatzas, D., Valveny, E., Jawahar, C.V.:
   {InfographicVQA}. In: Proceedings of the IEEE/CVF Winter Conference on
@@ -141,6 +147,13 @@ Tarvainen, A., Valpola, H.: Mean teachers are better role models:
   Weight-averaged consistency targets improve semi-supervised deep learning
   results. In: Advances in Neural Information Processing Systems (NeurIPS).
   vol.~30, pp. 1195--1204 (2017)
+
+\bibitem{tschannen2025siglip2}
+Tschannen, M., Gritsenko, A., Wang, X., Naeem, M.F., Alabdulmohsin, I.,
+  Parthasarathy, N., Evans, T., Beyer, L., Xia, Y., Mustafa, B., et~al.:
+  {SigLIP~2}: Multilingual vision-language encoders with improved semantic
+  understanding, localization, and dense features. arXiv preprint
+  arXiv:2502.14786  (2025)
 
 \bibitem{vandinh2026viinfographicvqa}
 Van-Dinh, T.T., Tran, H.D., Duong, T.B., Pham, M.H., Le-Nguyen, B.N., Nguyen,

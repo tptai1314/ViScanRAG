@@ -25,8 +25,10 @@ On Clean transcripts, dense BGE-M3 beats lexical BM25 on both P1 (43.91\% vs.\ 4
 \subsection{Unified Retrieval Comparison and Accuracy-Speed Trade-off}
 \label{sec:main_comp}
 
-Table~\ref{tab:main_benchmark} and Fig.~\ref{fig:main_pareto} compare AnchorPatch with all OCR-first, zero-shot visual, and hybrid fusion baselines on held-out Vietnamese Test ($n=315$), all measured on the same 8\,GB RTX~4060 GPU.
-Among off-the-shelf systems, zero-shot ColQwen2.5 (P3: 75.82\% Clean, 78.35\% Mild, 70.11\% Severe NDCG@5) outperforms PaddleOCR across every tier ($+31.91$ to $+37.60$\,pp, $p=0.0002$) and surpasses same-backbone P2b on Mild ($+10.39$\,pp, $p=0.0002$) and Severe pages ($+6.67$\,pp, $p=0.0070$).
+Table~\ref{tab:main_benchmark} and Fig.~\ref{fig:main_pareto} compare AnchorPatch with OCR-first, single-vector visual, zero-shot multi-vector visual, and hybrid fusion baselines on held-out Vietnamese Test ($n=315$), all measured on the same 8\,GB RTX~4060 GPU.
+Among off-the-shelf systems, the single-vector encoder \textbf{SigLIP-2 Base 384} indexes fastest (0.065\,s/image, 0.88\,ms/query) and remains highly invariant to blur (53.18\% Clean, 54.65\% Mild, 52.50\% Severe NDCG@5), outperforming PaddleOCR P1 by $+19.99$\,pp on Severe pages.
+However, collapsing a dense Vietnamese page into one global vector loses localized character and diacritic detail, leaving SigLIP-2 behind zero-shot multi-vector ColQwen2.5 (P3) by $-17.61$ to $-23.70$\,pp ($p=0.0002$) and behind AnchorPatch by $-27.05$ to $-30.63$\,pp ($p=0.0002$).
+Zero-shot ColQwen2.5 (P3: 75.82\% Clean, 78.35\% Mild, 70.11\% Severe NDCG@5) outperforms PaddleOCR across every tier ($+31.91$ to $+37.60$\,pp, $p=0.0002$) and surpasses same-backbone P2b on Mild ($+10.39$\,pp, $p=0.0002$) and Severe pages ($+6.67$\,pp, $p=0.0070$).
 Among training-free hybrids, F-Z achieves the strongest baseline scores (79.28\% Clean, 79.55\% Mild, 74.40\% Severe, $+4.29$\,pp Severe over P3, $p=0.0002$).
 Conversely, RRF-Fixed yields no significant gain over P3 ($p \ge 0.1078$), and RRF-Adaptive falls behind F-MM on Mild ($-2.67$\,pp, $p=0.0020$) and Severe ($-4.55$\,pp, $p=0.0002$) because textured backgrounds raise Laplacian variance scores even when OCR fails.
 
@@ -96,6 +98,35 @@ Across seeds $\{42, 102, 202\}$, all runs remain tightly grouped (Clean: 83.09\%
 \label{fig:convergence}
 \end{figure}
 
+\subsection{Hyperparameter Sensitivity, Large-Scale Anchoring, and Cross-Backbone Generalization}
+\label{sec:q1_gen}
+
+Table~\ref{tab:q1_gen} and Fig.~\ref{fig:q1_gen} evaluate sensitivity to the query anchor weight $\lambda_q$, verify unanchored versus anchored behavior at full scale ($|D_U|=3{,}750$), and test architecture-agnostic transfer to a distinct late-interaction backbone.
+
+\paragraph{Query Anchor Sensitivity ($\lambda_q \in \{0.0, 0.25, 1.0, 2.0\}$) and Large-Scale Control.}
+Sweeping $\lambda_q$ across an $8\times$ range at $|D_U|=1{,}000$ ($\eta = 1.5\times 10^{-5}$, 2 epochs) produces a smooth, strictly monotonic trade-off across all three axes (Table~\ref{tab:q1_gen}, Panel~A; Fig.~\ref{fig:q1_gen}a).
+Increasing $\lambda_q$ from $0.0 \to 0.25 \to 1.0 \to 2.0$ tightens alignment with the frozen Teacher query subspace monotonically ($q_{\cos}: 0.805 \to 0.832 \to 0.886 \to 0.922$) and raises cross-lingual English Severe retention monotonically ($91.80\% \to 92.08\% \to 92.16\% \to 92.45\%$).
+Meanwhile, Vietnamese Severe NDCG@5 stays within a narrow 2.35\,pp band ($79.64\% \to 78.95\% \to 77.76\% \to 77.29\%$), beating zero-shot P3 by $+7.17$ to $+9.53$\,pp at every setting ($p=0.0002$).
+At full scale ($|D_U|=3{,}750$, seed~42, $\eta = 1.5\times 10^{-5}$), removing the anchor lets query drift widen further ($q_{\cos}=0.733$, a $-0.267$ shift from Teacher) and nudges English Severe below zero-shot P3 (91.48\% vs.\ 91.89\%), while offering no significant gain on Vietnamese Severe over anchored AnchorPatch (80.25\% vs.\ 80.07\%, $+0.18$\,pp, $p=0.8482$).
+With $\lambda_q = 1.0$, AnchorPatch cuts query drift in half ($q_{\cos}=0.882$) and retains stronger English Severe performance (92.51\% on seed~42; 92.16\% 3-seed mean) alongside catastrophic-collapse protection at higher learning rates ($\eta=10^{-4}$).
+
+\paragraph{Second-Backbone Generalization (\texttt{ColSmol-500M} / \texttt{ColIdefics3}).}
+To confirm that AnchorPatch is not tied to Qwen2.5-VL, Panel~B of Table~\ref{tab:q1_gen} and Fig.~\ref{fig:q1_gen}b report the same adaptation recipe on \texttt{vidore/\allowbreak colSmol-500M} (a 500M-parameter SmolVLM late-interaction model trained in \texttt{bfloat16} at 1.92\,GB peak VRAM).
+Because SmolVLM is heavily English-centric, zero-shot \texttt{ColSmol-500M} scores 83.79\% Clean / 73.27\% Severe on English InfoVQA-EN but only 23.68\% Clean, 22.06\% Mild, and 15.94\% Severe on Vietnamese Test.
+Supervised Dev-only adaptation (\texttt{sup\_only}, $u=0$, 2 epochs) yields modest gains (23.88\% Clean $p=0.4821$, 23.08\% Mild $p=0.0116$, 16.81\% Severe $p=0.0046$).
+Adding 1,000 unlabeled Vietnamese documents via AnchorPatch (\texttt{cons\_only}, $\lambda_q=1.0$) delivers statistically significant gains over \emph{both} zero-shot and \texttt{sup\_only} at every noise tier: \textbf{24.67\%} Clean ($+0.99$\,pp vs.\ ZS $p=0.0278$; $+0.79$\,pp vs.\ \texttt{sup\_only} $p=0.0404$), \textbf{23.87\%} Mild ($+1.81$\,pp vs.\ ZS $p=0.0004$; $+0.79$\,pp vs.\ \texttt{sup\_only} $p=0.0096$), and \textbf{18.20\%} Severe ($+2.26$\,pp or $+14.2\%$ relative vs.\ ZS $p=0.0002$; $+1.39$\,pp vs.\ \texttt{sup\_only} $p=0.0008$), while preserving English accuracy (84.14\% Clean, 73.45\% Severe).
+
+\input{tables/tab_q1_generalization.tex}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig7_q1_sensitivity_and_backbone.pdf}
+\caption{%
+  (a) Four-point sensitivity sweep over query anchor weight $\lambda_q$ ($|D_U|=1{,}000$, $\eta=1.5\times 10^{-5}$): increasing $\lambda_q$ monotonically improves Teacher query alignment $q_{\cos}$ and English Severe retention while keeping Vietnamese Severe NDCG@5 within a narrow 2.35\,pp band.
+  (b) Cross-backbone transfer on \texttt{ColSmol-500M} (\texttt{ColIdefics3}): AnchorPatch ($u=1\text{k}$) outperforms both zero-shot and \texttt{sup\_only} across every degradation tier ($p \le 0.0404$).}
+\label{fig:q1_gen}
+\end{figure}
+
 \subsection{Per-Domain Gains, Cross-Lingual Retention, and Qualitative Cases}
 \label{sec:domains_qual}
 
@@ -140,4 +171,8 @@ Evaluating adapted retrievers end-to-end with the same frozen 4-bit Qwen2.5-VL-3
 On Clean pages, lifting Top-3 Hit Rate from 79.05\% (zero-shot P3) to 84.44\% (best \texttt{sup\_only}) and \textbf{86.35\%} (AnchorPatch $u=3.75\text{k}$, seed~42; 28 rescued vs.\ 5 lost) raises Clean ANLS to \textbf{47.45\%} ($+2.43$\,pp over P3 at 45.02\%, $p=0.0806$; $+0.25$\,pp over two-stage F-Z at 47.20\%, with best \texttt{sup\_only} reaching 47.92\%).
 Under Severe noise, even though AnchorPatch lifts Top-3 Hit Rate by \textbf{$+8.25$\,pp} over zero-shot P3 (73.97\% to \textbf{82.22\%}, rescuing 29 gold pages while losing 3, and beating F-Z's 77.14\% by $+5.08$\,pp), Severe ANLS levels off near 32\% across all single-stage visual retrievers (32.46\% P3, 32.07\% best \texttt{sup\_only}, 31.97\% AnchorPatch, $p=0.7131$).
 Conditional accuracy on rescued pages explains this ceiling: on the 29 heavily blurred pages newly rescued by AnchorPatch, the frozen 3B reader scores only 18.58\% ANLS (compared with 40.55\% on newly rescued Clean pages and 40.36\% on shared Severe hits).
-AnchorPatch therefore resolves the retrieval limit under Severe noise, shifting the remaining bottleneck to the unadapted reader's perception of blurred text.
+
+To test this bottleneck causally, the \textbf{Sev (Adpt.)} column in Table~\ref{tab:diacritics_qa} (Panel~B) evaluates a lightweight degradation-adapted QLoRA reader ($r=8$, 3.69M parameters, 3 epochs on the 135 degraded Vietnamese Dev pairs, $\approx 5$\,min on RTX~4060) across all four top visual pipelines using the exact same Severe Top-3 retrieved images.
+Whereas P3 ($32.46\% \to 32.77\%$, $+0.31$\,pp) and two-stage F-Z ($34.59\% \to 33.41\%$, $-1.18$\,pp) shift little, AnchorPatch gains \textbf{$+2.15$\,pp} ($31.97\% \to \textbf{34.12\%}$ ANLS), rising to \textbf{first place} among all evaluated pipelines ($+1.35$\,pp over P3, $+1.00$\,pp over converged \texttt{sup\_only} at 33.12\%, and $+0.71$\,pp over two-stage F-Z at 33.41\%, with faster 1,440\,ms generation).
+Conditional breakdown confirms the mechanism directly: on the 29 heavily blurred pages newly rescued by AnchorPatch over P3, the adapted reader jumps by \textbf{$+11.24$\,pp} (from 18.58\% to 29.82\% ANLS), while shared hits also improve ($40.36\% \to 41.88\%$, $+1.52$\,pp).
+Lightweight degradation-aware reader adaptation thus unlocks the upstream retrieval gains delivered by AnchorPatch end-to-end.
